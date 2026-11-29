@@ -67,7 +67,7 @@ begin
         when 'apple_caldav' then 'sync-apple'
       end as fn
       from public.sync_queue q
-      join public.integrations i on i.user_id = q.user_id and i.status = 'conectada'
+      join public.integrations i on i.id = q.integration_id and i.status = 'conectada'
      where i.provider in ('google_calendar', 'microsoft', 'notion', 'todoist', 'apple_caldav')
        and q.attempts < 8
   loop

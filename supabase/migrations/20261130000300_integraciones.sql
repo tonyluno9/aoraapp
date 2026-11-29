@@ -95,19 +95,23 @@ create table public.oauth_states (
 
 create index oauth_states_expires_idx on public.oauth_states (expires_at);
 
--- Cola de salida AORAA → proveedor. La llena un trigger de tasks; la vacían las funciones sync-*
--- (cron aoraa-sync-push cada minuto, solo si hay filas). Sin FK a tasks: un borrado definitivo
--- también debe llegar al proveedor. Sin políticas RLS.
+-- Cola de salida AORAA → proveedor, una fila por tarea y por integración de dos sentidos. La
+-- llena un trigger de tasks; la vacían las funciones sync-* (cron aoraa-sync-push cada minuto,
+-- solo si hay filas). Sin FK a tasks: un borrado definitivo también debe llegar al proveedor
+-- (external_id se copia del vínculo antes de borrar). Sin políticas RLS.
 create table public.sync_queue (
-  task_id uuid primary key,
+  task_id uuid not null,
+  integration_id uuid not null references public.integrations (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   op text not null check (op in ('upsert', 'delete')),
+  external_id text,
   enqueued_at timestamptz not null default now(),
   attempts smallint not null default 0,
-  last_error text
+  last_error text,
+  primary key (task_id, integration_id)
 );
 
-create index sync_queue_user_idx on public.sync_queue (user_id, enqueued_at);
+create index sync_queue_integration_idx on public.sync_queue (integration_id, enqueued_at);
 
 -- Idempotencia de webhooks (docs/08 §5). Sin políticas RLS.
 create table public.webhook_events (
@@ -119,8 +123,10 @@ create table public.webhook_events (
 
 create index webhook_events_received_idx on public.webhook_events (received_at);
 
--- Encola cambios de tareas AORAA (no bloqueadas) hacia los proveedores de dos sentidos.
+-- Encola cambios de tareas AORAA (no bloqueadas) hacia cada integración de dos sentidos.
 -- No encola lo que escribe el propio servicio (las funciones sync-*), para no hacer eco.
+-- Insert/update: AFTER (op 'delete' si se borró lógicamente). Delete: BEFORE, para copiar el
+-- external_id del vínculo antes de que la FK lo suelte.
 create or replace function public.enqueue_task_sync()
 returns trigger
 language plpgsql
@@ -132,10 +138,6 @@ declare
   v_row public.tasks;
   v_op text;
 begin
-  if coalesce(v_claims ->> 'role', '') = 'service_role' then
-    return null;
-  end if;
-
   if tg_op = 'DELETE' then
     v_row := old;
     v_op := 'delete';
@@ -144,29 +146,35 @@ begin
     v_op := case when new.deleted_at is not null then 'delete' else 'upsert' end;
   end if;
 
-  if v_row.locked then
-    return null;
+  if coalesce(v_claims ->> 'role', '') = 'service_role' or v_row.locked then
+    return case when tg_op = 'DELETE' then old else null end;
   end if;
 
-  if not exists (
-    select 1 from public.integrations i
-    where i.user_id = v_row.user_id
-      and i.status = 'conectada'
-      and i.provider in ('google_calendar', 'microsoft', 'notion', 'todoist', 'apple_caldav')
-  ) then
-    return null;
-  end if;
+  insert into public.sync_queue (task_id, integration_id, user_id, op, external_id)
+  select v_row.id, i.id, v_row.user_id, v_op,
+         (select l.external_id from public.external_links l
+           where l.integration_id = i.id and l.task_id = v_row.id limit 1)
+    from public.integrations i
+   where i.user_id = v_row.user_id
+     and i.status = 'conectada'
+     and i.provider in ('google_calendar', 'microsoft', 'notion', 'todoist', 'apple_caldav')
+  on conflict (task_id, integration_id) do update
+    set op = excluded.op,
+        external_id = coalesce(excluded.external_id, public.sync_queue.external_id),
+        enqueued_at = now(),
+        attempts = 0,
+        last_error = null;
 
-  insert into public.sync_queue (task_id, user_id, op)
-  values (v_row.id, v_row.user_id, v_op)
-  on conflict (task_id) do update
-    set op = excluded.op, enqueued_at = now(), attempts = 0, last_error = null;
-  return null;
+  return case when tg_op = 'DELETE' then old else null end;
 end;
 $$;
 
 create trigger tasks_enqueue_sync
-  after insert or update or delete on public.tasks
+  after insert or update on public.tasks
+  for each row execute function public.enqueue_task_sync();
+
+create trigger tasks_enqueue_sync_delete
+  before delete on public.tasks
   for each row execute function public.enqueue_task_sync();
 
 revoke execute on function public.enqueue_task_sync() from public, anon, authenticated;

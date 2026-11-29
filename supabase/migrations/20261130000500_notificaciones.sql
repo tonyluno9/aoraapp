@@ -42,6 +42,8 @@ create table public.notifications (
   ),
   dedupe_key text not null check (char_length(dedupe_key) <= 200),
   attempts smallint not null default 0,
+  -- notify reserva el aviso 2 min para que dos ejecuciones no lo manden dos veces.
+  claimed_until timestamptz,
   traffic_checked_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -127,3 +129,32 @@ create trigger tasks_cancel_notifications
   for each row execute function public.cancel_task_notifications();
 
 revoke execute on function public.cancel_task_notifications() from public, anon, authenticated;
+
+-- Reserva los avisos que toca mandar (send_at ≤ ahora + 1 min) con for update skip locked, para
+-- que dos ejecuciones de notify no tomen los mismos. Solo service_role.
+create or replace function public.claim_due_notifications(p_limit integer default 500)
+returns setof public.notifications
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.notifications n
+     set attempts = n.attempts + 1,
+         claimed_until = now() + interval '2 minutes'
+   where n.id in (
+     select d.id
+       from public.notifications d
+      where d.send_at <= now() + interval '1 minute'
+        and d.sent_at is null
+        and d.canceled_at is null
+        and d.attempts < 5
+        and (d.claimed_until is null or d.claimed_until < now())
+      order by d.send_at
+      limit greatest(1, least(coalesce(p_limit, 500), 1000))
+      for update skip locked
+   )
+  returning n.*;
+$$;
+
+revoke execute on function public.claim_due_notifications(integer) from public, anon, authenticated;
+grant execute on function public.claim_due_notifications(integer) to service_role;

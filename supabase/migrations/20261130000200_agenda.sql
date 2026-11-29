@@ -201,8 +201,8 @@ create table public.tasks (
 create index tasks_user_scheduled_idx on public.tasks (user_id, scheduled_at);
 create index tasks_user_deadline_open_idx on public.tasks (user_id, deadline)
   where completed_at is null and deleted_at is null;
-create unique index tasks_series_occurrence_key on public.tasks (series_id, occurrence_date)
-  where series_id is not null;
+-- Sin predicado para que sirva a "on conflict (series_id, occurrence_date)" (los null no chocan).
+create unique index tasks_series_occurrence_key on public.tasks (series_id, occurrence_date);
 create index tasks_parent_idx on public.tasks (parent_id) where parent_id is not null;
 create index tasks_series_root_idx on public.tasks (user_id) where recurrence is not null and deleted_at is null;
 create index tasks_deleted_idx on public.tasks (deleted_at) where deleted_at is not null;
