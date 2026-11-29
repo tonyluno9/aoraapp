@@ -16,11 +16,26 @@ describe('migración del store v3 → v4', () => {
       onboarded: true,
     }
     const migrated = migratePersistedState(saved, 3) as Record<string, unknown>
-    expect(STORE_VERSION).toBe(4)
+    expect(STORE_VERSION).toBe(5)
     expect(migrated.locationReminders).toEqual([])
     for (const key of Object.keys(saved)) {
       expect(migrated[key], key).toEqual(saved[key as keyof typeof saved])
     }
+  })
+
+  it('v4 → v5: tema del sistema y sin lugares silenciados, sin tocar lo demás', () => {
+    const saved = { tasks: [{ id: 't' }], locationReminders: [], profile: { sleepTargetMin: 480 } }
+    const migrated = migratePersistedState(saved, 4) as Record<string, unknown>
+    expect(migrated.theme).toBe('sistema')
+    expect(migrated.arrivalMutedPlaceIds).toEqual([])
+    expect(migrated.tasks).toEqual(saved.tasks)
+    expect(migrated.profile).toEqual(saved.profile)
+  })
+
+  it('v4 → v5 conserva un tema ya elegido', () => {
+    const migrated = migratePersistedState({ theme: 'claro', arrivalMutedPlaceIds: ['p1'] }, 4) as Record<string, unknown>
+    expect(migrated.theme).toBe('claro')
+    expect(migrated.arrivalMutedPlaceIds).toEqual(['p1'])
   })
 
   it('no toca recordatorios que ya existen', () => {

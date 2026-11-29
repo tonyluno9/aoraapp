@@ -43,7 +43,7 @@ export function Field({ label, hint, error, hiddenLabel, className, children }: 
 }
 
 const CONTROL =
-  'w-full rounded-button border border-line bg-elevated px-3 py-2.5 text-body text-text placeholder:text-muted transition-colors duration-150 ease-out hover:border-muted/40 focus:border-accent'
+  'w-full rounded-button border border-lineStrong bg-elevated px-3 py-2.5 text-body text-text placeholder:text-muted transition-colors duration-150 ease-out hover:border-muted focus:border-accent'
 
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...rest }, ref) {

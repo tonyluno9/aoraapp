@@ -35,7 +35,7 @@ export function Toggle({
       className={cn(
         'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border',
         'transition-colors duration-150 ease-out disabled:opacity-40 aria-busy:cursor-progress',
-        checked ? 'border-accent bg-accent' : 'border-line bg-elevated',
+        checked ? 'border-accent bg-accent' : 'border-lineStrong bg-elevated',
         className,
       )}
     >

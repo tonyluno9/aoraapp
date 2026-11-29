@@ -14,6 +14,7 @@ import { ConnectionsScreen } from '@/screens/ConnectionsScreen'
 import { PlansScreen } from '@/screens/PlansScreen'
 import { ProfileScreen } from '@/screens/ProfileScreen'
 import { useAppStore } from '@/store/useAppStore'
+import { useThemeSync } from '@/lib/theme'
 
 function Start() {
   const onboarded = useAppStore((state) => state.onboarded)
@@ -24,6 +25,8 @@ function Start() {
 }
 
 export default function App() {
+  const theme = useAppStore((state) => state.theme)
+  useThemeSync(theme)
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter

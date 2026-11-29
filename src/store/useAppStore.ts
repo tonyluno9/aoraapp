@@ -31,12 +31,13 @@ import {
 } from '@/lib/scheduler'
 import { dayKey, toDate } from '@/lib/dates'
 import { uid } from '@/lib/id'
+import { isThemePreference, type ThemePreference } from '@/lib/theme'
 
 /**
  * Versión de los datos guardados. Si cambias su forma, súbela y agrega el paso en
  * `migratePersistedState`: sin migración, zustand descarta lo guardado y vuelve al ejemplo.
  */
-export const STORE_VERSION = 4
+export const STORE_VERSION = 5
 
 /** Registros de sueño que se guardan como máximo. */
 const MAX_SLEEP_LOGS = 90
@@ -71,6 +72,11 @@ export function migratePersistedState(persisted: unknown, version: number): unkn
     // v3 → v4: recordatorios por lugar. Lo demás se queda igual.
     if (!Array.isArray(state.locationReminders)) state.locationReminders = []
   }
+  if (version < 5) {
+    // v4 → v5: tema (sigue al sistema por defecto) y lugares donde no se pregunta al llegar.
+    if (!isThemePreference(state.theme)) state.theme = 'sistema'
+    if (!Array.isArray(state.arrivalMutedPlaceIds)) state.arrivalMutedPlaceIds = []
+  }
   return state
 }
 
@@ -88,6 +94,10 @@ interface AppState {
   dayConstraints: DayConstraint[]
   /** "Recuérdame el pan cuando pase cerca de la panadería". */
   locationReminders: LocationReminder[]
+  /** Tema de la app: sistema (por defecto), claro u oscuro. */
+  theme: ThemePreference
+  /** Lugares donde la persona pidió "No preguntar otra vez aquí" al llegar. */
+  arrivalMutedPlaceIds: string[]
   authed: boolean
   onboarded: boolean
   scheduleConfigured: boolean
@@ -123,6 +133,11 @@ interface AppState {
   /** Quita el lugar y lo desliga de tareas, bloques fijos y recursos. */
   removePlace: (id: string) => void
   setTransport: (mode: TransportModeId, patch: Partial<Omit<TransportMode, 'mode'>>) => void
+  /** "No lo uso": quita el medio de la lista. */
+  removeTransport: (mode: TransportModeId) => void
+  setTheme: (theme: ThemePreference) => void
+  muteArrivalPlace: (placeId: string) => void
+  unmuteArrivalPlace: (placeId: string) => void
   addResource: (resource: Omit<Resource, 'id'>) => Resource
   updateResource: (id: string, patch: Partial<Omit<Resource, 'id'>>) => void
   /** Quita el recurso y lo desliga de las tareas. */
@@ -191,6 +206,8 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       ...initialState(),
+      theme: 'sistema' as ThemePreference,
+      arrivalMutedPlaceIds: [] as string[],
       authed: false,
       onboarded: false,
       scheduleConfigured: false,
@@ -363,6 +380,7 @@ export const useAppStore = create<AppState>()(
       removePlace: (id) =>
         set((state) => ({
           places: state.places.filter((place) => place.id !== id),
+          arrivalMutedPlaceIds: state.arrivalMutedPlaceIds.filter((item) => item !== id),
           locationReminders: state.locationReminders.filter((item) => item.placeId !== id),
           tasks: state.tasks.map((task) => (task.placeId === id ? { ...task, placeId: undefined } : task)),
           resources: state.resources.map((item) =>
@@ -382,6 +400,21 @@ export const useAppStore = create<AppState>()(
             ? state.transport.map((item) => (item.mode === mode ? { ...item, ...patch } : item))
             : [...state.transport, { available: true, ...patch, mode }],
         })),
+
+      removeTransport: (mode) =>
+        set((state) => ({ transport: state.transport.filter((item) => item.mode !== mode) })),
+
+      setTheme: (theme) => set({ theme }),
+
+      muteArrivalPlace: (placeId) =>
+        set((state) =>
+          state.arrivalMutedPlaceIds.includes(placeId)
+            ? state
+            : { arrivalMutedPlaceIds: [...state.arrivalMutedPlaceIds, placeId] },
+        ),
+
+      unmuteArrivalPlace: (placeId) =>
+        set((state) => ({ arrivalMutedPlaceIds: state.arrivalMutedPlaceIds.filter((id) => id !== placeId) })),
 
       addResource: (resource) => {
         const created: Resource = { ...resource, id: uid('resource') }
@@ -493,6 +526,8 @@ export const useAppStore = create<AppState>()(
         sleepLogs: state.sleepLogs,
         dayConstraints: state.dayConstraints,
         locationReminders: state.locationReminders,
+        theme: state.theme,
+        arrivalMutedPlaceIds: state.arrivalMutedPlaceIds,
         authed: state.authed,
         onboarded: state.onboarded,
         scheduleConfigured: state.scheduleConfigured,

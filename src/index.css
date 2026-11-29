@@ -2,9 +2,51 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Tokens de color (docs/09-diseno.md §14). Mismos nombres en los dos temas; los valores
+ * van en canales RGB para que Tailwind aplique opacidades (`bg-accent/90`).
+ * Oscuro es el de siempre (con `accentDim` más oscuro para pasar AA); claro es nuevo.
+ */
 @layer base {
-  :root {
+  :root,
+  [data-theme='dark'] {
     color-scheme: dark;
+    --ink: 11 11 11; /* #0B0B0B */
+    --surface: 22 22 22; /* #161616 */
+    --elevated: 30 30 30; /* #1E1E1E */
+    --line: 38 38 38; /* #262626 */
+    --line-strong: 107 107 104; /* #6B6B68 */
+    --text: 245 245 243; /* #F5F5F3 */
+    --muted: 138 138 135; /* #8A8A87 */
+    --accent: 139 130 240; /* #8B82F0 */
+    --accent-dim: 38 35 58; /* #26233A */
+    --warn: 240 169 59; /* #F0A93B */
+    --warn-dim: 58 46 24; /* #3A2E18 */
+    --danger: 200 107 107; /* #C86B6B */
+    --scrim: 11 11 11;
+    --scrim-alpha: 0.7;
+    --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.64);
+    --shadow-card: none;
+  }
+
+  [data-theme='light'] {
+    color-scheme: light;
+    --ink: 246 245 242; /* #F6F5F2 */
+    --surface: 255 255 255; /* #FFFFFF */
+    --elevated: 239 238 234; /* #EFEEEA */
+    --line: 221 219 212; /* #DDDBD4 */
+    --line-strong: 135 133 126; /* #87857E */
+    --text: 23 23 27; /* #17171B */
+    --muted: 95 94 89; /* #5F5E59 */
+    --accent: 91 80 214; /* #5B50D6 */
+    --accent-dim: 232 229 252; /* #E8E5FC */
+    --warn: 154 88 0; /* #9A5800 */
+    --warn-dim: 251 235 211; /* #FBEBD3 */
+    --danger: 176 56 59; /* #B0383B */
+    --scrim: 23 23 27;
+    --scrim-alpha: 0.4;
+    --shadow-modal: 0 24px 64px rgba(23, 23, 27, 0.18);
+    --shadow-card: 0 1px 2px rgba(23, 23, 27, 0.06);
   }
 
   html,
@@ -17,6 +59,7 @@
     @apply bg-ink text-text font-sans text-body antialiased;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    font-feature-settings: 'ss01';
   }
 
   * {
@@ -44,18 +87,24 @@
   }
 
   input[type='range']::-webkit-slider-thumb {
-    @apply h-4 w-4 appearance-none rounded-full border border-line bg-text;
+    @apply h-4 w-4 appearance-none rounded-full border border-lineStrong bg-text;
   }
 
   input[type='range']::-moz-range-thumb {
     @apply h-4 w-4 appearance-none rounded-full border-0 bg-text;
+  }
+
+  /* El selector de fecha y hora del navegador sigue el tema. */
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='time']::-webkit-calendar-picker-indicator {
+    opacity: 0.7;
   }
 }
 
 @layer utilities {
   .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: theme('colors.line') transparent;
+    scrollbar-color: rgb(var(--line)) transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar {
@@ -69,6 +118,46 @@
 
   .scrollbar-thin::-webkit-scrollbar-track {
     background: transparent;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Tiempo de máquina: trama diagonal en acento al 40% (docs/09 §8). */
+  .pattern-machine {
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgb(var(--accent) / 0.4) 0 3px,
+      transparent 3px 6px
+    );
+  }
+
+  /* Sueño protegido: trama suave en `line` (docs/09 §9). */
+  .pattern-sleep {
+    background-color: rgb(var(--line) / 0.35);
+    background-image: repeating-linear-gradient(
+      135deg,
+      rgb(var(--line) / 0.9) 0 1px,
+      transparent 1px 7px
+    );
+  }
+
+  /* Restricción de un día ("hoy no puedo después de las 8"). */
+  .pattern-blocked {
+    background-image: repeating-linear-gradient(
+      45deg,
+      rgb(var(--muted) / 0.14) 0 1px,
+      transparent 1px 9px
+    );
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
   }
 }
 

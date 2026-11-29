@@ -1,4 +1,11 @@
 /** @type {import('tailwindcss').Config} */
+
+/**
+ * Los colores salen de variables CSS (src/index.css) con los canales RGB, para que sigan
+ * funcionando las opacidades (`bg-accent/90`, `border-muted/40`) en los dos temas.
+ */
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`
+
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
@@ -7,17 +14,20 @@ export default {
         nav: '900px',
       },
       colors: {
-        ink: '#0B0B0B',
-        surface: '#161616',
-        elevated: '#1E1E1E',
-        line: '#262626',
-        text: '#F5F5F3',
-        muted: '#8A8A87',
-        accent: '#8B82F0',
-        accentDim: '#2A2740',
-        warn: '#F0A93B',
-        warnDim: '#3A2E18',
-        danger: '#C86B6B',
+        ink: token('ink'),
+        surface: token('surface'),
+        elevated: token('elevated'),
+        line: token('line'),
+        lineStrong: token('line-strong'),
+        text: token('text'),
+        muted: token('muted'),
+        accent: token('accent'),
+        accentDim: token('accent-dim'),
+        warn: token('warn'),
+        warnDim: token('warn-dim'),
+        danger: token('danger'),
+        // Fondo detrás de modales y hojas: lleva su propia opacidad por tema.
+        scrim: 'rgb(var(--scrim) / var(--scrim-alpha))',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
@@ -39,7 +49,8 @@ export default {
         modal: '16px',
       },
       boxShadow: {
-        modal: '0 24px 64px rgba(0, 0, 0, 0.64)',
+        modal: 'var(--shadow-modal)',
+        card: 'var(--shadow-card)',
       },
       transitionTimingFunction: {
         out: 'cubic-bezier(0.16, 1, 0.3, 1)',
@@ -49,9 +60,14 @@ export default {
           from: { opacity: '0', transform: 'translateY(8px)' },
           to: { opacity: '1', transform: 'translateY(0)' },
         },
+        breathe: {
+          '0%, 100%': { transform: 'scale(1)', opacity: '0.55' },
+          '50%': { transform: 'scale(1.08)', opacity: '1' },
+        },
       },
       animation: {
         'fade-in': 'fade-in 250ms cubic-bezier(0.16, 1, 0.3, 1) both',
+        breathe: 'breathe 1.8s cubic-bezier(0.45, 0, 0.55, 1) infinite',
       },
     },
   },
