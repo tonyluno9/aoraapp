@@ -6,6 +6,7 @@ import type {
   FixedBlock,
   Integration,
   IntegrationId,
+  LocationReminder,
   Place,
   Profile,
   ProfileUpdate,
@@ -18,7 +19,8 @@ import type {
 } from '@/lib/types'
 import type { Suggestion } from '@/lib/capacity'
 import { SEED_INTEGRATIONS, SEED_PLACES, SEED_TRANSPORT, buildSeed } from '@/lib/seed'
-import { DEFAULT_PROFILE, applyProfileUpdatesToState } from '@/lib/profile'
+import { DEFAULT_PROFILE, applyExtraUpdates, applyProfileUpdatesToState } from '@/lib/profile'
+import { getTravelLookup } from '@/lib/travel/cache'
 import { deriveStatus } from '@/lib/status'
 import { expandRecurring } from '@/lib/recurrence'
 import {
@@ -34,7 +36,7 @@ import { uid } from '@/lib/id'
  * Versión de los datos guardados. Si cambias su forma, súbela y agrega el paso en
  * `migratePersistedState`: sin migración, zustand descarta lo guardado y vuelve al ejemplo.
  */
-const STORE_VERSION = 3
+export const STORE_VERSION = 4
 
 /** Registros de sueño que se guardan como máximo. */
 const MAX_SLEEP_LOGS = 90
@@ -65,6 +67,10 @@ export function migratePersistedState(persisted: unknown, version: number): unkn
     if (!Array.isArray(state.dayConstraints)) state.dayConstraints = []
     if (!Array.isArray(state.tasks)) state.tasks = []
   }
+  if (version < 4) {
+    // v3 → v4: recordatorios por lugar. Lo demás se queda igual.
+    if (!Array.isArray(state.locationReminders)) state.locationReminders = []
+  }
   return state
 }
 
@@ -80,6 +86,8 @@ interface AppState {
   sleepLogs: SleepLog[]
   /** Restricciones de un solo día ("hoy no puedo después de las 8"). */
   dayConstraints: DayConstraint[]
+  /** "Recuérdame el pan cuando pase cerca de la panadería". */
+  locationReminders: LocationReminder[]
   authed: boolean
   onboarded: boolean
   scheduleConfigured: boolean
@@ -124,6 +132,11 @@ interface AppState {
   /** Aplica lo que se entendió de una frase: el coche en el taller, "hoy no puedo después de las 8"… */
   applyProfileUpdates: (updates: ProfileUpdate[]) => void
   removeDayConstraint: (date: string) => void
+  addLocationReminder: (reminder: Omit<LocationReminder, 'id' | 'active'> & { active?: boolean }) => LocationReminder
+  updateLocationReminder: (id: string, patch: Partial<Omit<LocationReminder, 'id'>>) => void
+  removeLocationReminder: (id: string) => void
+  /** Reemplaza el estado con lo que llegó del servidor (modo nube). */
+  hydrateFromCloud: (patch: Partial<CloudHydration>) => void
   /** Crea las repeticiones de las tareas que se repiten en los próximos días. */
   expandRecurrences: (horizonDays?: number) => void
 
@@ -144,7 +157,22 @@ function initialState() {
     resources: [] as Resource[],
     sleepLogs: [] as SleepLog[],
     dayConstraints: [] as DayConstraint[],
+    locationReminders: [] as LocationReminder[],
   }
+}
+
+/** Lo que puede llegar del servidor al iniciar sesión. */
+export interface CloudHydration {
+  user: User
+  availability: Availability
+  tasks: Task[]
+  profile: Profile
+  places: Place[]
+  transport: TransportMode[]
+  resources: Resource[]
+  sleepLogs: SleepLog[]
+  dayConstraints: DayConstraint[]
+  locationReminders: LocationReminder[]
 }
 
 export const useAppStore = create<AppState>()(
@@ -323,6 +351,7 @@ export const useAppStore = create<AppState>()(
       removePlace: (id) =>
         set((state) => ({
           places: state.places.filter((place) => place.id !== id),
+          locationReminders: state.locationReminders.filter((item) => item.placeId !== id),
           tasks: state.tasks.map((task) => (task.placeId === id ? { ...task, placeId: undefined } : task)),
           resources: state.resources.map((item) =>
             item.placeId === id ? { ...item, placeId: undefined } : item,
@@ -372,10 +401,32 @@ export const useAppStore = create<AppState>()(
         })),
 
       applyProfileUpdates: (updates) =>
-        set((state) => applyProfileUpdatesToState(state, updates, new Date())),
+        set((state) => {
+          const base = applyProfileUpdatesToState(state, updates, new Date())
+          const extra = applyExtraUpdates({ ...state, places: base.places }, updates)
+          return { ...base, ...extra, sleepLogs: extra.sleepLogs.slice(-MAX_SLEEP_LOGS) }
+        }),
 
       removeDayConstraint: (date) =>
         set((state) => ({ dayConstraints: state.dayConstraints.filter((item) => item.date !== date) })),
+
+      addLocationReminder: (reminder) => {
+        const created: LocationReminder = { active: true, ...reminder, id: uid('reminder') }
+        set((state) => ({ locationReminders: [...state.locationReminders, created] }))
+        return created
+      },
+
+      updateLocationReminder: (id, patch) =>
+        set((state) => ({
+          locationReminders: state.locationReminders.map((item) =>
+            item.id === id ? { ...item, ...patch } : item,
+          ),
+        })),
+
+      removeLocationReminder: (id) =>
+        set((state) => ({ locationReminders: state.locationReminders.filter((item) => item.id !== id) })),
+
+      hydrateFromCloud: (patch) => set(() => ({ ...patch })),
 
       expandRecurrences: (horizonDays = 14) =>
         set((state) => {
@@ -423,6 +474,7 @@ export const useAppStore = create<AppState>()(
         resources: state.resources,
         sleepLogs: state.sleepLogs,
         dayConstraints: state.dayConstraints,
+        locationReminders: state.locationReminders,
         authed: state.authed,
         onboarded: state.onboarded,
         scheduleConfigured: state.scheduleConfigured,
@@ -440,7 +492,7 @@ export function planContextFrom(
   from: Date,
 ): PlanContext {
   const today = dayKey(from)
-  return {
+  const context: PlanContext = {
     availability: state.availability,
     profile: state.profile,
     places: state.places,
@@ -449,6 +501,10 @@ export function planContextFrom(
     dayConstraints: state.dayConstraints.filter((item) => item.date >= today),
     from,
   }
+  // Traslados calculados con Google Maps (modo nube); sin ellos, las reglas de siempre.
+  const lookup = getTravelLookup()
+  if (lookup.size > 0) context.travelLookup = lookup
+  return context
 }
 
 /** Tareas visibles: las de un calendario desconectado no se muestran. */

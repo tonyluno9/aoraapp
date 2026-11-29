@@ -1,0 +1,139 @@
+import type { Session } from '@supabase/supabase-js'
+import { useAppStore } from '@/store/useAppStore'
+import { CLOUD_ENABLED } from './mode'
+import { getSupabase } from './supabase'
+import { onAuthChange } from './auth'
+import { createOutbox } from './outbox'
+import { diffToOps, loadAll, supabaseSender, type SyncedState } from './repos'
+import { alreadyMigrated, migrateLocal } from './migrateLocal'
+
+/**
+ * Integración del store con la nube (solo en modo nube).
+ *
+ * - El store sigue siendo la fuente para la UI y `localStorage` su caché: nada cambia en las
+ *   acciones. Aquí se escucha cada cambio, se calcula la diferencia y se encola.
+ * - La cola se manda en orden cuando hay red (y cada 30 s mientras queden cambios).
+ * - Al iniciar sesión: sube lo local la primera vez y luego trae lo del servidor.
+ * En modo local este archivo no se carga.
+ */
+
+export const outbox = createOutbox()
+
+let userId: string | null = null
+let unsubscribeStore: (() => void) | null = null
+let hydrating = false
+let timer: number | null = null
+
+function synced(state: ReturnType<typeof useAppStore.getState>): SyncedState {
+  return {
+    user: state.user,
+    availability: state.availability,
+    tasks: state.tasks,
+    profile: state.profile,
+    places: state.places,
+    transport: state.transport,
+    resources: state.resources,
+    sleepLogs: state.sleepLogs,
+    dayConstraints: state.dayConstraints,
+    locationReminders: state.locationReminders,
+  }
+}
+
+export async function flushOutbox(): Promise<void> {
+  const client = await getSupabase()
+  if (!client || !userId || outbox.size() === 0) return
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return
+  await outbox.flush(supabaseSender(client))
+}
+
+function scheduleFlush(delayMs = 800) {
+  if (timer !== null) window.clearTimeout(timer)
+  timer = window.setTimeout(() => {
+    timer = null
+    void flushOutbox().then(() => {
+      if (outbox.size() > 0) scheduleFlush(30000)
+    })
+  }, delayMs)
+}
+
+function watchStore() {
+  unsubscribeStore?.()
+  unsubscribeStore = useAppStore.subscribe((next, prev) => {
+    if (!userId || hydrating) return
+    const ops = diffToOps(synced(prev), synced(next), userId)
+    if (ops.length === 0) return
+    for (const op of ops) outbox.enqueue(op)
+    scheduleFlush()
+  })
+}
+
+/** Trae lo del servidor y reemplaza el estado (sin volver a encolarlo). */
+export async function pullFromServer(): Promise<boolean> {
+  const client = await getSupabase()
+  if (!client || !userId) return false
+  // Lo pendiente sale primero, para no pisarlo con datos viejos.
+  await flushOutbox()
+  if (outbox.size() > 0) return false
+  try {
+    const data = await loadAll(client, userId, synced(useAppStore.getState()))
+    hydrating = true
+    useAppStore.getState().hydrateFromCloud(data)
+    useAppStore.getState().refreshStatuses()
+    return true
+  } catch (error) {
+    console.warn('No se pudo leer del servidor; sigo con lo guardado en el navegador.', error)
+    return false
+  } finally {
+    hydrating = false
+  }
+}
+
+async function onSession(session: Session | null) {
+  if (!session) {
+    userId = null
+    unsubscribeStore?.()
+    unsubscribeStore = null
+    return
+  }
+  if (userId === session.user.id) return
+  userId = session.user.id
+  const store = useAppStore.getState()
+  store.signIn(session.user.email ?? store.user.email)
+  if (!alreadyMigrated(userId)) {
+    await migrateLocal(synced(useAppStore.getState()), userId, outbox)
+  }
+  await pullFromServer()
+  watchStore()
+  scheduleFlush(0)
+}
+
+let started = false
+
+/** Arranca la sincronización. Se llama una vez desde main.tsx en modo nube. */
+export async function startCloudSync(): Promise<void> {
+  if (!CLOUD_ENABLED || started) return
+  started = true
+  const client = await getSupabase()
+  if (!client) return
+  const { data } = await client.auth.getSession()
+  await onSession(data.session)
+  await onAuthChange((event, session) => {
+    if (event === 'SIGNED_OUT') {
+      void onSession(null)
+      useAppStore.getState().signOut()
+      return
+    }
+    if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'USER_UPDATED') void onSession(session)
+  })
+  window.addEventListener('online', () => {
+    outbox.wake()
+    scheduleFlush(0)
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') scheduleFlush(0)
+  })
+}
+
+export function currentCloudUserId(): string | null {
+  return userId
+}

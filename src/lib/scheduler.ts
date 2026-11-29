@@ -260,7 +260,7 @@ function createPlanner(ctx: PlanContext) {
       const constraint = ctx.dayConstraints?.find((item) => item.date === key)
       if (constraint?.startMin !== undefined) start = Math.max(start, constraint.startMin)
       if (constraint?.endMin !== undefined) end = Math.min(end, constraint.endMin)
-      if (end > start) slots = [{ startMin: start, endMin: end }]
+      if (end > start && !constraint?.blocked) slots = [{ startMin: start, endMin: end }]
       if (sleep && sleep.durationMin > 0) {
         // El sueño se protege aunque el horario disponible sea más amplio.
         if (sleep.startMin > sleep.endMin) {
@@ -719,6 +719,8 @@ export function scheduleTasks(
 export interface CapturedItem {
   task: Task
   preferredDay: string | null
+  /** Va después de esta otra tarea de la misma captura ("lo imprimo y luego lo entrego"). */
+  afterId?: string
 }
 
 function mergeTravel(target: ScheduleResult, source: ScheduleResult) {
@@ -749,16 +751,29 @@ export function planCaptured(
   const withTime = items.filter((item) => item.task.scheduledAt).map((item) => item.task)
   const busy: Task[] = [...existing, ...withTime]
   const result: ScheduleResult = { placements: [], conflicts: [], travelBlocks: [] }
+  /** Cuándo queda terminada cada tarea ya colocada (en desatendidas, al retirar). */
+  const doneAt = new Map<string, number>()
+  for (const task of withTime) {
+    if (task.scheduledAt) doneAt.set(task.id, toDate(task.scheduledAt).getTime() + task.durationMin * 60000)
+  }
   for (const item of items) {
     if (item.task.scheduledAt) continue
     const dayStart = item.preferredDay ? startOfDay(toDate(item.preferredDay)) : null
-    const from = dayStart && dayStart.getTime() > now.getTime() ? dayStart : now
+    let from = dayStart && dayStart.getTime() > now.getTime() ? dayStart : now
+    const after = item.afterId ? doneAt.get(item.afterId) : undefined
+    if (after !== undefined && after > from.getTime()) from = new Date(after)
     const single = planTasks([item.task], busy, { ...ctx, from, now })
     result.placements.push(...single.placements)
     result.conflicts.push(...single.conflicts)
     mergeTravel(result, single)
     const placement = single.placements[0]
-    if (placement) busy.push({ ...item.task, scheduledAt: placement.scheduledAt, status: 'programada' })
+    if (placement) {
+      busy.push({ ...item.task, scheduledAt: placement.scheduledAt, status: 'programada' })
+      const end = placement.resourceUntil
+        ? toDate(placement.resourceUntil).getTime()
+        : toDate(placement.scheduledAt).getTime() + item.task.durationMin * 60000
+      doneAt.set(item.task.id, end)
+    }
   }
   return result
 }

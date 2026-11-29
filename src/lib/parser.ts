@@ -5,6 +5,7 @@ import type {
   PlaceKind,
   Priority,
   ProfileUpdate,
+  RecurrenceRule,
   Resource,
   TransportModeId,
 } from './types'
@@ -33,6 +34,8 @@ export interface ParsedTask {
   teardownMin?: number
   /** Recurso guardado que se mencionó ("con Claude", "en la impresora"). */
   resourceId?: string
+  /** Repetición que entendió la IA ("cada martes"). */
+  recurrenceRule?: RecurrenceRule
 }
 
 /** Quita acentos sin cambiar la longitud del texto, para poder mapear índices. */
@@ -1134,4 +1137,47 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
  */
 export function parsePhrase(text: string, now: Date = new Date(), ctx: ParseContext = {}): ParsedTask[] {
   return analyzePhrase(text, now, ctx).tasks
+}
+
+// ---------------------------------------------------------------------------
+// Ayudas para el enrutador de IA (src/lib/ai/confidence.ts)
+// ---------------------------------------------------------------------------
+
+/** Texto en minúsculas, sin acentos y en NFC: así se comparan las reglas. */
+export function normalizeText(text: string): string {
+  return normalize(text.normalize('NFC'))
+}
+
+/** ¿La tabla de duraciones del intérprete conoce alguna palabra del texto normalizado? */
+export function hasKnownDuration(norm: string): boolean {
+  return DURATION_BY_VERB.some(([word]) => hasWord(norm, word))
+}
+
+/** ¿Alguna palabra clave decidió la categoría? (Si no, cayó en "personal" por defecto.) */
+export function hasCategoryKeyword(norm: string): boolean {
+  return CATEGORY_KEYWORDS.some(([, words]) => words.some((word) => hasWord(norm, word)))
+}
+
+/** ¿El texto dice una duración explícita ("2 horas", "media hora", "de 9 a 5")? */
+export function hasExplicitDuration(raw: string): boolean {
+  const fragment = new Fragment(raw)
+  if (extractRange(fragment)) return true
+  return extractDuration(new Fragment(raw)) !== null
+}
+
+/** Duración de la tabla del intérprete para una actividad (o null si no la conoce). */
+export function durationForActivity(text: string): number | null {
+  const norm = normalizeText(text)
+  for (const [word, minutes] of DURATION_BY_VERB) if (hasWord(norm, word)) return minutes
+  return null
+}
+
+/** Día que dice un texto ("el jueves", "mañana"), o null. */
+export function dayFromText(text: string, now: Date): { date: Date; isDeadline: boolean } | null {
+  return extractDay(new Fragment(text), now)
+}
+
+/** Hora que dice un texto ("a las 8", "en la noche" = 20:00), o null. */
+export function timeFromText(text: string): number | null {
+  return extractTime(new Fragment(text))
 }

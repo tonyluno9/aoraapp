@@ -1,12 +1,26 @@
 import type {
+  Availability,
   DayConstraint,
+  LocationReminder,
   Place,
   Profile,
   ProfileUpdate,
   Resource,
+  SleepLog,
+  Task,
   TransportMode,
+  User,
 } from './types'
-import { dayKey, formatRelativeDay, formatDuration, minutesToClock, toDate } from './dates'
+import { CATEGORY_LABEL } from './types'
+import {
+  DAY_NAME,
+  atMinutes,
+  dayKey,
+  formatRelativeDay,
+  formatDuration,
+  minutesToClock,
+  toDate,
+} from './dates'
 import { MODE_LABEL } from './travel'
 import { uid } from './id'
 
@@ -45,7 +59,8 @@ export interface ProfileSlice {
   dayConstraints: DayConstraint[]
 }
 
-function sameName(a: string, b: string): boolean {
+/** Compara nombres sin mayúsculas ni acentos. */
+export function sameName(a: string, b: string): boolean {
   const clean = (value: string) =>
     value
       .normalize('NFD')
@@ -62,10 +77,26 @@ function upsertDayConstraint(list: DayConstraint[], next: DayConstraint): DayCon
   return list.map((item) => (item.date === next.date ? { ...item, ...next } : item))
 }
 
+/** Lugar de un recordatorio o de un lugar nuevo: el guardado por nombre o el id preasignado. */
+function ensurePlace(
+  places: Place[],
+  name: string,
+  kind: Place['kind'],
+  placeId?: string,
+): { places: Place[]; id: string } {
+  if (placeId && places.some((item) => item.id === placeId)) return { places, id: placeId }
+  const byName = places.find((item) => sameName(item.name, name))
+  if (byName) return { places, id: byName.id }
+  const created: Place = { id: placeId ?? uid('place'), name, kind, radiusM: 150 }
+  return { places: [...places, created], id: created.id }
+}
+
 /**
  * Aplica lo que se entendió de una frase ("el coche está en el mecánico", "hoy no puedo
  * después de las 8"…) a una copia del estado. Pura: no toca el store.
- * Las restricciones de días ya pasados se limpian de paso.
+ * Las restricciones de días ya pasados se limpian de paso. Lo que vive fuera de este
+ * pedazo del estado (nombre, registros de sueño, recordatorios, bloques) lo aplica
+ * `applyExtraUpdates`.
  */
 export function applyProfileUpdatesToState(
   slice: ProfileSlice,
@@ -97,14 +128,34 @@ export function applyProfileUpdatesToState(
         dayConstraints = upsertDayConstraint(dayConstraints, next)
         break
       }
+      case 'bloqueo-dia':
+        if (update.date >= today) {
+          dayConstraints = upsertDayConstraint(dayConstraints, { date: update.date, blocked: true })
+        }
+        break
       case 'sueno':
         profile = { ...profile, sleepTargetMin: update.sleepTargetMin }
         break
       case 'despertar':
         profile = { ...profile, wakeMin: update.wakeMin }
         break
+      case 'dormir':
+        profile = { ...profile, bedtimeMin: update.bedtimeMin }
+        break
       case 'edad':
         profile = { ...profile, age: update.age }
+        break
+      case 'ocupacion':
+        profile = { ...profile, occupation: update.occupation }
+        break
+      case 'ventana-categoria':
+        profile = {
+          ...profile,
+          preferredWindows: {
+            ...profile.preferredWindows,
+            [update.category]: { startMin: update.startMin, endMin: update.endMin },
+          },
+        }
         break
       case 'limite-recurso': {
         const existing = resources.find((item) => sameName(item.name, update.resourceName))
@@ -123,20 +174,141 @@ export function applyProfileUpdatesToState(
         }
         break
       }
+      case 'ventana-recurso': {
+        const window = { days: update.days, startMin: update.startMin, endMin: update.endMin }
+        const existing = resources.find((item) => sameName(item.name, update.resourceName))
+        resources = existing
+          ? resources.map((item) =>
+              item.id === existing.id ? { ...item, windows: [...(item.windows ?? []), window] } : item,
+            )
+          : [...resources, { id: uid('resource'), name: update.resourceName, windows: [window] }]
+        break
+      }
+      case 'recurso': {
+        if (resources.some((item) => item.id === update.resourceId || sameName(item.name, update.name))) break
+        const created: Resource = { id: update.resourceId, name: update.name }
+        if (update.placeId) created.placeId = update.placeId
+        resources = [...resources, created]
+        break
+      }
       case 'lugar': {
         if (update.known) break
         if (places.some((item) => sameName(item.name, update.name))) break
-        places = [...places, { id: uid('place'), name: update.name, kind: update.placeKind, radiusM: 150 }]
+        places = [
+          ...places,
+          { id: update.placeId ?? uid('place'), name: update.name, kind: update.placeKind, radiusM: 150 },
+        ]
         break
       }
+      case 'recordatorio-lugar':
+        places = ensurePlace(places, update.placeName, update.placeKind, update.placeId).places
+        break
+      default:
+        // nombre, registro-sueno, bloque-ocupado, bloque-fijo: los aplica `applyExtraUpdates`.
+        break
     }
   }
 
   return { profile, places, transport, resources, dayConstraints }
 }
 
+/** Lo que tocan las actualizaciones que no caben en `ProfileSlice`. */
+export interface ExtraSlice {
+  user: User
+  sleepLogs: SleepLog[]
+  locationReminders: LocationReminder[]
+  tasks: Task[]
+  availability: Availability
+  places: Place[]
+}
+
+/**
+ * Segunda parte de aplicar una frase: nombre, registro de sueño, recordatorios por lugar,
+ * bloques ocupados de un día y bloques fijos. Usa `places` ya actualizado por
+ * `applyProfileUpdatesToState` para encontrar el lugar de un recordatorio.
+ */
+export function applyExtraUpdates(
+  slice: ExtraSlice,
+  updates: ProfileUpdate[],
+): Omit<ExtraSlice, 'places'> {
+  let { user, sleepLogs, locationReminders, tasks, availability } = slice
+  for (const update of updates) {
+    switch (update.kind) {
+      case 'nombre':
+        user = { ...user, name: update.name }
+        break
+      case 'registro-sueno':
+        sleepLogs = [
+          ...sleepLogs.filter((log) => log.date !== update.date),
+          { date: update.date, minutes: update.minutes },
+        ].sort((a, b) => a.date.localeCompare(b.date))
+        break
+      case 'recordatorio-lugar': {
+        const place =
+          slice.places.find((item) => item.id === update.placeId) ??
+          slice.places.find((item) => sameName(item.name, update.placeName))
+        if (!place) break
+        locationReminders = [
+          ...locationReminders,
+          { id: uid('reminder'), text: update.text, placeId: place.id, trigger: update.trigger, active: true },
+        ]
+        break
+      }
+      case 'bloque-ocupado': {
+        const day = toDate(`${update.date}T00:00:00`)
+        tasks = [
+          ...tasks,
+          {
+            id: uid('task'),
+            title: update.label,
+            category: 'personal',
+            priority: 'media',
+            status: 'programada',
+            durationMin: Math.max(5, update.endMin - update.startMin),
+            scheduledAt: atMinutes(day, update.startMin).toISOString(),
+            deadline: null,
+            locked: true,
+            source: 'manual',
+          },
+        ]
+        break
+      }
+      case 'bloque-fijo':
+        availability = {
+          ...availability,
+          fixedBlocks: [
+            ...availability.fixedBlocks,
+            {
+              id: uid('block'),
+              label: update.label,
+              days: update.days,
+              startMin: update.startMin,
+              endMin: update.endMin,
+            },
+          ],
+        }
+        break
+      default:
+        break
+    }
+  }
+  return { user, sleepLogs, locationReminders, tasks, availability }
+}
+
+const TRIGGER_TEXT: Record<'cerca' | 'en' | 'en_ruta', string> = {
+  cerca: 'cuando pases cerca de',
+  en: 'cuando llegues a',
+  en_ruta: 'cuando vayas hacia',
+}
+
+function daysText(days: number[]): string {
+  if (days.length === 0 || days.length === 7) return 'todos los días'
+  return days.map((day) => DAY_NAME[day]).join(', ')
+}
+
 /** Frase corta para confirmar lo entendido: "el coche no está disponible hasta el viernes". */
 export function describeProfileUpdate(update: ProfileUpdate, now: Date = new Date()): string {
+  const relative = (date: string) => formatRelativeDay(toDate(`${date}T12:00:00`), now)
   switch (update.kind) {
     case 'transporte': {
       const label = MODE_LABEL[update.mode]
@@ -147,24 +319,42 @@ export function describeProfileUpdate(update: ProfileUpdate, now: Date = new Dat
         : `${subject} no está disponible por ahora`
     }
     case 'disponibilidad-dia': {
-      const day = formatRelativeDay(toDate(`${update.date}T12:00:00`), now)
       const parts: string[] = []
       if (update.startMin !== undefined) parts.push(`antes de las ${minutesToClock(update.startMin)}`)
       if (update.endMin !== undefined) parts.push(`después de las ${minutesToClock(update.endMin)}`)
-      return `${day} no puedes ${parts.join(' ni ')}`
+      return `${relative(update.date)} no puedes ${parts.join(' ni ')}`
     }
+    case 'bloqueo-dia':
+      return `${relative(update.date)} no planeo nada`
     case 'sueno':
       return `quieres dormir ${formatDuration(update.sleepTargetMin)}`
     case 'despertar':
       return `te levantas a las ${minutesToClock(update.wakeMin)}`
+    case 'dormir':
+      return `te duermes a las ${minutesToClock(update.bedtimeMin)}`
     case 'edad':
       return `tienes ${update.age} años`
+    case 'nombre':
+      return `te llamas ${update.name}`
+    case 'ocupacion':
+      return `te dedicas a ${update.occupation}`
+    case 'registro-sueno':
+      return `dormiste ${formatDuration(update.minutes)}`
+    case 'ventana-categoria':
+      return `lo de ${CATEGORY_LABEL[update.category]} va de preferencia de ${minutesToClock(update.startMin)} a ${minutesToClock(update.endMin)}`
     case 'limite-recurso':
-      return `${update.resourceName} solo está disponible hasta las ${minutesToClock(update.untilMin)} ${formatRelativeDay(
-        toDate(`${update.date}T12:00:00`),
-        now,
-      )}`
+      return `${update.resourceName} solo está disponible hasta las ${minutesToClock(update.untilMin)} ${relative(update.date)}`
+    case 'ventana-recurso':
+      return `${update.resourceName} se puede usar de ${minutesToClock(update.startMin)} a ${minutesToClock(update.endMin)} (${daysText(update.days)})`
+    case 'recurso':
+      return `guardaré "${update.name}" como un recurso nuevo`
+    case 'bloque-ocupado':
+      return `${relative(update.date)} estás ocupado de ${minutesToClock(update.startMin)} a ${minutesToClock(update.endMin)}`
+    case 'bloque-fijo':
+      return `${update.label}: ${minutesToClock(update.startMin)} a ${minutesToClock(update.endMin)} (${daysText(update.days)})`
     case 'lugar':
       return update.known ? `vas a ${update.name}` : `guardaré "${update.name}" como un lugar nuevo`
+    case 'recordatorio-lugar':
+      return `te recuerdo "${update.text}" ${TRIGGER_TEXT[update.trigger]} ${update.placeName}`
   }
 }

@@ -127,6 +127,32 @@ export interface Profile {
   /** Traslado por defecto entre lugares distintos cuando no hay mapa. */
   travelBufferMin: number
   autoCompleteOnArrival: 'preguntar' | 'automatico'
+  /** Ubicación activada por la persona (opt-in explícito). */
+  locationEnabled?: boolean
+  /** Avisos locales (y push si hay llaves) activados por la persona. */
+  notificationsEnabled?: boolean
+  /** Minutos de aviso antes de cada tarea (por defecto 10). */
+  reminderLeadMin?: number
+  /** A qué se dedica ("estudiante", "impresión 3D"…). */
+  occupation?: string
+  /** Bloques de concentración preferidos, en minutos. */
+  focusBlockMin?: number
+}
+
+export type LocationTrigger = 'cerca' | 'en' | 'en_ruta'
+
+/** "Recuérdame el pan cuando pase cerca de la panadería". */
+export interface LocationReminder {
+  id: string
+  text: string
+  placeId: string
+  /** cerca: al pasar cerca · en: al llegar o estar ahí · en_ruta: al ir hacia ese lugar. */
+  trigger: LocationTrigger
+  active: boolean
+  /** ISO de la última vez que se avisó (para no repetir). */
+  lastFiredAt?: string
+  /** Radio propio en metros (por defecto, 300 para "cerca" y el del lugar para "en"). */
+  radiusM?: number
 }
 
 export interface SleepLog {
@@ -143,6 +169,8 @@ export interface DayConstraint {
   startMin?: number
   /** Hasta qué hora puede (minutos desde medianoche). */
   endMin?: number
+  /** true: ese día no se planea nada ("el sábado no puedo", vacaciones). */
+  blocked?: boolean
   note?: string
 }
 
@@ -155,6 +183,25 @@ export type ProfileUpdate =
   | { kind: 'edad'; age: number }
   | { kind: 'limite-recurso'; resourceName: string; untilMin: number; date: string }
   | { kind: 'lugar'; name: string; placeKind: PlaceKind; known: boolean; placeId?: string }
+  | { kind: 'bloqueo-dia'; date: string }
+  | { kind: 'dormir'; bedtimeMin: number }
+  | { kind: 'nombre'; name: string }
+  | { kind: 'registro-sueno'; date: string; minutes: number }
+  | { kind: 'ventana-categoria'; category: Category; startMin: number; endMin: number }
+  | { kind: 'recurso'; resourceId: string; name: string; placeId?: string }
+  | { kind: 'ventana-recurso'; resourceName: string; days: number[]; startMin: number; endMin: number }
+  | { kind: 'bloque-ocupado'; date: string; startMin: number; endMin: number; label: string }
+  | { kind: 'bloque-fijo'; label: string; days: number[]; startMin: number; endMin: number }
+  | { kind: 'ocupacion'; occupation: string }
+  | {
+      kind: 'recordatorio-lugar'
+      text: string
+      placeName: string
+      placeKind: PlaceKind
+      trigger: LocationTrigger
+      /** Lugar guardado que se reconoció (o el id con el que se creará). */
+      placeId?: string
+    }
 
 export interface FixedBlock {
   id: string
