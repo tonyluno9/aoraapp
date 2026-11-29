@@ -18,7 +18,16 @@ function CloudSignIn() {
   const scheduleConfigured = useAppStore((state) => state.scheduleConfigured)
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState<'correo' | 'google' | 'apple' | 'anonimo' | null>(null)
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(() => {
+    // Si Google o Apple regresaron con error (por ejemplo, cancelaste), se muestra aquí.
+    const error = sessionStorage.getItem('aoraa-auth-error')
+    return error ? { ok: false, text: `No se pudo entrar: ${error}` } : null
+  })
+
+  // Se borra después de mostrarlo (no en el inicializador: React lo puede llamar dos veces).
+  useEffect(() => {
+    sessionStorage.removeItem('aoraa-auth-error')
+  }, [])
 
   // La sesión llega por el enlace o al volver de Google/Apple: la sincronización marca `authed`.
   useEffect(() => {
