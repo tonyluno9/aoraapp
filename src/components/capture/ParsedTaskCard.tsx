@@ -1,5 +1,5 @@
-import { Sparkles, TriangleAlert } from 'lucide-react'
-import type { Category, Priority } from '@/lib/types'
+import { MapPin, Printer, Repeat, Sparkles, TriangleAlert, Wrench } from 'lucide-react'
+import type { Attendance, Category, Place, Priority, RecurrenceRule, Resource } from '@/lib/types'
 import { CATEGORIES } from '@/lib/types'
 import type { ReviewField } from '@/lib/ai/confidence'
 import { cn } from '@/lib/cn'
@@ -15,6 +15,9 @@ import {
   toDate,
   addDays,
 } from '@/lib/dates'
+import { isUnattended } from '@/lib/scheduler'
+import { describeRule } from '@/lib/recurrenceLabel'
+import { MachineSummary, TaskExtrasFields } from '@/components/task/TaskExtrasFields'
 
 export interface CaptureDraft {
   id: string
@@ -27,6 +30,12 @@ export interface CaptureDraft {
   deadline: string | null
   explanation: string
   conflict?: string
+  placeId?: string
+  attendance?: Attendance
+  setupMin?: number
+  teardownMin?: number
+  resourceId?: string
+  recurrenceRule?: RecurrenceRule
 }
 
 interface ParsedTaskCardProps {
@@ -36,6 +45,10 @@ interface ParsedTaskCardProps {
   warning?: string | null
   /** Campos dudosos (se marcan en ámbar). */
   review?: ReviewField[]
+  places?: Place[]
+  resources?: Resource[]
+  /** Se marca un instante con borde de acento (corrección de palabra). */
+  highlight?: boolean
   onChange: (patch: Partial<CaptureDraft>) => void
 }
 
@@ -54,14 +67,29 @@ function reviewText(fields: ReviewField[]): string {
   return `${labels.slice(0, -1).join(', ')} y ${labels[labels.length - 1]}`
 }
 
-export function ParsedTaskCard({ draft, adjusting, warning, review = [], onChange }: ParsedTaskCardProps) {
+export function ParsedTaskCard({
+  draft,
+  adjusting,
+  warning,
+  review = [],
+  places = [],
+  resources = [],
+  highlight = false,
+  onChange,
+}: ParsedTaskCardProps) {
   const flagged = (field: ReviewField) => review.includes(field)
   const amber = (field: ReviewField) => (flagged(field) ? 'text-warn' : undefined)
   const scheduled = draft.scheduledAt ? toDate(draft.scheduledAt) : null
   const dayOptions = Array.from({ length: 14 }, (_, index) => addDays(startOfDay(new Date()), index))
 
   return (
-    <Card className={cn('flex flex-col gap-3', review.length > 0 && 'border-warnDim')}>
+    <Card
+      className={cn(
+        'flex animate-fade-in flex-col gap-3 transition-colors duration-300 ease-out',
+        review.length > 0 && 'border-warn/50',
+        highlight && 'border-accent',
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <p className="text-body text-text">{draft.title}</p>
         <Chip>{draft.category}</Chip>
@@ -92,6 +120,8 @@ export function ParsedTaskCard({ draft, adjusting, warning, review = [], onChang
           {formatDuration(draft.durationMin)}
         </p>
       )}
+
+      {!adjusting && <ExtrasSummary draft={draft} places={places} resources={resources} />}
 
       {!adjusting && !scheduled && (
         <p className="text-aux text-warn">
@@ -184,6 +214,13 @@ export function ParsedTaskCard({ draft, adjusting, warning, review = [], onChang
               </Select>
             )}
           </Field>
+          <TaskExtrasFields
+            className="sm:col-span-3"
+            value={draft}
+            places={places}
+            resources={resources}
+            onChange={(patch) => onChange(patch)}
+          />
         </div>
       )}
     </Card>
@@ -193,4 +230,42 @@ export function ParsedTaskCard({ draft, adjusting, warning, review = [], onChang
 /** Las duraciones de la lista más la que ya tiene la tarea (p. ej. 20 min o 1 h 15). */
 function withCurrent(options: number[], current: number): number[] {
   return options.includes(current) ? options : [...options, current].sort((a, b) => a - b)
+}
+
+/** Lugar, máquina, recurso y repetición, en una línea de chips. */
+function ExtrasSummary({ draft, places, resources }: { draft: CaptureDraft; places: Place[]; resources: Resource[] }) {
+  const place = places.find((item) => item.id === draft.placeId)
+  const resource = resources.find((item) => item.id === draft.resourceId)
+  const unattended = isUnattended({
+    attendance: draft.attendance,
+    durationMin: draft.durationMin,
+    setupMin: draft.setupMin,
+    teardownMin: draft.teardownMin,
+  })
+  if (!place && !resource && !unattended && !draft.recurrenceRule) return null
+  return (
+    <div className="flex flex-col gap-2">
+      {unattended && <MachineSummary value={draft} />}
+      <div className="flex flex-wrap gap-1.5">
+        {place && (
+          <Chip>
+            <MapPin size={12} aria-hidden="true" />
+            {place.name}
+          </Chip>
+        )}
+        {resource && (
+          <Chip>
+            {unattended ? <Printer size={12} aria-hidden="true" /> : <Wrench size={12} aria-hidden="true" />}
+            {resource.name}
+          </Chip>
+        )}
+        {draft.recurrenceRule && (
+          <Chip>
+            <Repeat size={12} aria-hidden="true" />
+            {describeRule(draft.recurrenceRule)}
+          </Chip>
+        )}
+      </div>
+    </div>
+  )
 }

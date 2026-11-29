@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Keyboard, Mic, Sparkles } from 'lucide-react'
+import { Inbox, Keyboard, Mic, Pencil, Sparkles, WifiOff } from 'lucide-react'
 import { Button, Chip, Field, Sheet, Textarea, useToast } from '@/components/ui'
 import { CapacityRing } from '@/components/brand/CapacityRing'
 import { planContextFrom, useAppStore, visibleTasks } from '@/store/useAppStore'
+import { useUIStore } from '@/store/useUIStore'
+import { QuotaMeter } from '@/components/ui/QuotaMeter'
+import { usePlanContext } from '@/lib/usePlanContext'
+import { analyzePhrase } from '@/lib/parser'
+import { WeekImpact } from './WeekImpact'
 import { DEMO_DICTATION, STAGE_LABEL, type AIStage } from '@/lib/fakeAI'
 import type { ParsedTask, PhraseAnalysis } from '@/lib/parser'
 import { decideRoute, needsAI, routeCapture, type CaptureOutcome } from '@/lib/ai/router'
 import { currentRouterDeps } from '@/lib/ai/deps'
 import type { ReviewField } from '@/lib/ai/confidence'
-import { AIBadge, QuotaNote } from '@/components/assistant/AIBadge'
+import { AIBadge } from '@/components/assistant/AIBadge'
 import { AssistantResult } from '@/components/assistant/AssistantResult'
 import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
 import { findTimeClash, planCaptured } from '@/lib/scheduler'
@@ -54,8 +59,13 @@ interface CaptureSheetProps {
 
 export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const toast = useToast()
-  const navigate = useNavigate()
   const reduceMotion = useReducedMotion()
+  const captureRequest = useUIStore((state) => state.captureRequest)
+  const clearCaptureRequest = useUIStore((state) => state.clearCaptureRequest)
+  const places = useAppStore((state) => state.places)
+  const resources = useAppStore((state) => state.resources)
+  const { capacity: capacityOptions } = usePlanContext()
+  const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine))
   const tasks = useAppStore((state) => state.tasks)
   const integrations = useAppStore((state) => state.integrations)
   const availability = useAppStore((state) => state.availability)
@@ -99,6 +109,32 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   }, [open])
 
   useEffect(() => () => stopDictation(), [])
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
+
+  // Lo que pidió Inicio: dictar de una vez o acomodar lo que escribió en la caja.
+  useEffect(() => {
+    if (!open || !captureRequest) return
+    const request = captureRequest
+    clearCaptureRequest()
+    if (request.mode === 'voz') {
+      startDictationRef.current()
+      return
+    }
+    setMode('texto')
+    if (request.text) {
+      setText(request.text)
+      if (request.autorun) void runRef.current(request.text, false)
+    }
+  }, [open, captureRequest, clearCaptureRequest])
 
   /** Detiene cualquier dictado en curso: el del micrófono y el de demostración. */
   function stopDictation() {
@@ -232,6 +268,12 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const runRef = useRef(run)
   runRef.current = run
 
+  /** Vista previa en vivo mientras se dicta: el intérprete local, sin IA (docs/09 §5.2). */
+  const liveTitles =
+    phase === 'dictando' && text.trim().split(/\s+/).length >= 3
+      ? analyzePhrase(text, new Date(), { places, resources }).tasks.map((item) => item.title)
+      : []
+
   /** Graba con el micrófono; si el navegador no tiene dictado, usa la demostración. */
   const startDictation = () => {
     // Si ya se está dictando, un segundo toque no arranca otro dictado encima.
@@ -278,6 +320,9 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setPhase('dictando')
   }
 
+  const startDictationRef = useRef(startDictation)
+  startDictationRef.current = startDictation
+
   /** "Detener y acomodar": corta el micrófono e interpreta lo que se alcanzó a escuchar. */
   const finishDictation = () => {
     const heard = voiceSource === 'micro' ? transcript.current.trim() : text
@@ -311,8 +356,21 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   }
 
   const confirm = () => {
+    // Lo de antes, para poder deshacer exactamente lo que se guardó.
+    const before = useAppStore.getState()
+    const snapshot = {
+      profile: before.profile,
+      places: before.places,
+      transport: before.transport,
+      resources: before.resources,
+      sleepLogs: before.sleepLogs,
+      dayConstraints: before.dayConstraints,
+      locationReminders: before.locationReminders,
+      availability: before.availability,
+    }
+    const created: string[] = []
     for (const draft of drafts) {
-      addTask({
+      const task = addTask({
         title: draft.title.trim() || 'Tarea nueva',
         category: draft.category,
         priority: draft.priority,
@@ -330,6 +388,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         resourceId: draft.resourceId,
         ...(draft.recurrenceRule ? { recurrenceRule: draft.recurrenceRule } : {}),
       })
+      created.push(task.id)
     }
     const updates = analysis?.profileUpdates ?? []
     if (updates.length > 0) applyProfileUpdates(updates)
@@ -337,15 +396,45 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     onClose()
     toast({
       message:
-        count === 0
-          ? 'Listo, guardé lo que me dijiste'
-          : count === 1
-            ? 'Se agregó 1 tarea'
-            : `Se agregaron ${count} tareas`,
-      actionLabel: 'Ver semana',
-      onAction: () => navigate('/semana'),
+        count === 0 ? 'Guardé lo que me dijiste' : count === 1 ? 'Guardé 1 tarea' : `Guardé ${count} tareas`,
+      actionLabel: 'Deshacer',
+      durationMs: 8000,
+      onAction: () => {
+        const state = useAppStore.getState()
+        for (const id of created) state.removeTask(id)
+        if (updates.length > 0) useAppStore.setState(snapshot)
+        toast({ message: 'Deshice lo que guardé' })
+      },
     })
   }
+
+  /** Lo que no tiene hueco o no quieres agendar aún: a Pendientes sin hora. */
+  const sendToPending = () => {
+    setDrafts((current) => current.map((item) => ({ ...item, scheduledAt: null })))
+  }
+
+  const quotaOut = outcome?.failure?.error === 'quota_exceeded'
+
+  /** Las tareas que se van a guardar, para "Así queda tu semana". */
+  const draftTasks: Task[] = drafts
+    .filter((draft) => draft.scheduledAt)
+    .map((draft) => ({
+      id: draft.id,
+      title: draft.title,
+      category: draft.category,
+      priority: draft.priority,
+      status: 'programada',
+      durationMin: draft.durationMin,
+      scheduledAt: draft.scheduledAt,
+      deadline: draft.deadline,
+      locked: false,
+      source: 'texto',
+      placeId: draft.placeId,
+      attendance: draft.attendance,
+      setupMin: draft.setupMin,
+      teardownMin: draft.teardownMin,
+      resourceId: draft.resourceId,
+    }))
 
   /** "Entendí: el coche no está disponible hasta el viernes; te levantas a las 06:00." */
   const understood =
@@ -367,7 +456,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
           {adjusting ? 'Listo' : 'Ajustar'}
         </Button>
         <Button variant="primary" fullWidth onClick={confirm}>
-          Confirmar todo
+          {drafts.length > 1 ? `Guardar ${drafts.length}` : 'Guardar'}
         </Button>
       </div>
     ) : phase === 'idle' && mode === 'texto' ? (
@@ -398,6 +487,13 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
               label="Voz"
             />
           </div>
+        )}
+
+        {!online && phase !== 'revision' && (
+          <p role="status" className="flex items-center gap-2 rounded-card border border-line px-3 py-2 text-aux text-muted">
+            <WifiOff size={14} aria-hidden="true" />
+            Sin conexión: entiendo lo básico sin internet.
+          </p>
         )}
 
         {phase === 'idle' && mode === 'texto' && (
@@ -431,9 +527,22 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
 
         {phase === 'dictando' && (
           <div className="flex flex-col gap-4">
-            <VoiceState text={text} source={voiceSource} />
-            <Button variant="secondary" fullWidth onClick={finishDictation}>
-              Detener y acomodar
+            <VoiceState text={text} source={voiceSource} onFinish={finishDictation} />
+            {liveTitles.length > 0 && (
+              <ul className="flex flex-col gap-2" aria-live="polite" aria-label="Lo que voy entendiendo">
+                {liveTitles.map((title, index) => (
+                  <li
+                    key={`${title}-${index}`}
+                    className="flex animate-fade-in items-center justify-between gap-3 rounded-card border border-line bg-surface px-3 py-2"
+                  >
+                    <span className="truncate text-aux text-text">{title}</span>
+                    <span className="shrink-0 text-micro text-muted">entendiendo…</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button variant="primary" fullWidth onClick={finishDictation}>
+              Listo, acomódalo
             </Button>
           </div>
         )}
@@ -470,7 +579,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
             {stage === 'revisando' && (
               <>
                 <p className="text-aux text-muted">{STAGE_LABEL.revisando}</p>
-                <QuotaNote />
+                <QuotaMeter compact />
                 <Button size="sm" variant="ghost" onClick={cancelAI}>
                   Cancelar
                 </Button>
@@ -501,7 +610,27 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 {outcome.model && <Chip>{outcome.model === 'claude-sonnet-5-5' ? 'Sonnet' : 'Haiku'}</Chip>}
               </div>
             )}
-            {outcome?.notice && (
+            {quotaOut && (
+              <div role="status" className="flex flex-col gap-3 rounded-card border border-warn/40 bg-warnDim p-3">
+                <p className="text-aux text-text">
+                  Ya usaste tus frases con IA de hoy. Guardé lo que entendí; puedes editarlo o mandarlo a Pendientes.
+                  Mañana tienes más.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" onClick={() => setAdjusting(true)}>
+                    <Pencil size={14} aria-hidden="true" />
+                    Editar
+                  </Button>
+                  <Button size="sm" onClick={sendToPending}>
+                    <Inbox size={14} aria-hidden="true" />A Pendientes
+                  </Button>
+                  <Link to="/planes" onClick={onClose} className="ml-auto text-aux text-text underline underline-offset-4">
+                    Ver Pro
+                  </Link>
+                </div>
+              </div>
+            )}
+            {outcome?.notice && !quotaOut && (
               <p role="status" className={cn('text-aux', outcome.badge === 'revisar' ? 'text-warn' : 'text-muted')}>
                 {outcome.notice}
               </p>
@@ -556,6 +685,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 }
                 adjusting={adjusting}
                 review={draft.review}
+                places={places}
+                resources={resources}
                 onChange={(patch) =>
                   setDrafts((current) =>
                     current.map((item) => (item.id === draft.id ? { ...item, ...patch } : item)),
@@ -563,7 +694,16 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 }
               />
             ))}
-            {outcome?.usedAI && <QuotaNote />}
+            {draftTasks.length > 0 && (
+              <WeekImpact
+                tasks={visibleTasks(tasks, integrations)}
+                added={draftTasks}
+                availability={availability}
+                options={capacityOptions}
+                onNavigate={onClose}
+              />
+            )}
+            {outcome?.usedAI && <QuotaMeter compact />}
           </div>
         )}
       </div>
@@ -571,23 +711,36 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   )
 }
 
-function VoiceState({ text, source }: { text: string; source: 'micro' | 'demo' }) {
+function VoiceState({
+  text,
+  source,
+  onFinish,
+}: {
+  text: string
+  source: 'micro' | 'demo'
+  onFinish: () => void
+}) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-card border border-line bg-surface p-4">
-      <VoiceWave active className="w-full" />
-      <p className="min-h-[72px] text-center text-body text-text">
-        {text}
+    <div className="flex flex-col items-center gap-3 rounded-card border border-line bg-surface p-5">
+      <button
+        type="button"
+        onClick={onFinish}
+        aria-label="Terminar de dictar"
+        className="relative my-2 flex h-20 w-20 items-center justify-center rounded-full bg-accent text-ink"
+      >
+        {/* Anillo que respira; con menos movimiento se queda fijo. */}
         <span
           aria-hidden="true"
-          className="ml-0.5 inline-block h-4 w-[2px] animate-pulse bg-accent align-middle"
+          className="absolute -inset-2.5 animate-breathe rounded-full border-2 border-accent/70 motion-reduce:animate-none"
         />
+        <Mic size={30} aria-hidden="true" />
+      </button>
+      <VoiceWave active className="h-10 w-full" bars={22} />
+      <p className="min-h-[48px] text-center text-body text-text" aria-live="polite">
+        {text || <span className="text-muted">Te escucho…</span>}
       </p>
       <p className="text-micro text-muted">
-        {source === 'micro'
-          ? text.length === 0
-            ? 'Escuchando… habla y luego toca "Detener y acomodar".'
-            : 'Escuchando con tu micrófono.'
-          : 'Frase de demostración: no se usa el micrófono.'}
+        {source === 'micro' ? 'Te escucho · toca el micrófono para terminar' : 'Frase de demostración: no se usa el micrófono.'}
       </p>
     </div>
   )
