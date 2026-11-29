@@ -644,3 +644,42 @@ Calculado con la fórmula de luminancia relativa de WCAG 2.x.
 - **Tipografía sin cambios:** Inter 400 y 500, cinco tamaños. El número grande del anillo de la semana usa `text-title`.
 - **El anillo es la marca:** cualquier medida de carga (día, semana, sueño contra meta en Repaso) se dibuja con `CapacityRing` o una variante de la misma geometría, no con barras de otro estilo. Las barras quedan solo para el medidor de cuota y las noches del repaso.
 - **Las cifras de la frase del tablero las calcula la app** (`capacity.ts`); la IA no interviene en Inicio.
+
+---
+
+## 17. Lo que quedó construido (29 de noviembre de 2026, noche)
+
+Resumen de la implementación en la rama `noche-aoraa`. Donde se apartó de lo de arriba, se dice por qué.
+
+### 17.1 Tema
+
+- `src/index.css` define los tokens de la sección 14 como variables con canales RGB en `:root, [data-theme='dark']` y `[data-theme='light']`; `tailwind.config.js` los lee con `rgb(var(--token) / <alpha-value>)`, así que las opacidades (`bg-accent/90`) siguen funcionando. Tokens nuevos `lineStrong` y `scrim` (este con su propia opacidad por tema), `accentDim` oscuro en `#26233A`, sombras por tema.
+- Preferencia `theme` (`sistema` por defecto, `claro`, `oscuro`) en el store, **versión 5** con migración que conserva todo. `src/lib/theme.ts` la aplica en `<html data-theme>` y en `theme-color`, y escucha el modo del sistema. Un script en línea de `index.html` la pone antes de pintar.
+- Contraste medido con la fórmula de WCAG: todos los pares de la tabla 14.2 pasan en los dos temas; el único que no pasa sigue siendo `muted` sobre `accentDim` en oscuro (4.38:1), y no se usa.
+- Bordes de campos e interruptores con `lineStrong`; modales, hojas y paleta con `bg-scrim`.
+
+### 17.2 Navegación y rutas
+
+- **Inicio se queda en `/hoy`** (y `/inicio` redirige ahí): así no se rompen los avisos ya enviados, el `start_url` del manifiesto ni los enlaces de los documentos.
+- Barra inferior: Inicio · Semana · (micrófono) · Pendientes · Tú; el micrófono del centro se oculta en Inicio y abre la captura dictando. Barra lateral: Inicio, Semana, Pendientes, Repaso, Conexiones, Planes, Tú.
+- Rutas nuevas: `/dia/:fecha`, `/repaso`, `/ajustes` y `/ajustes/{perfil,sueno,horario,preferencias,lugares,transporte,recursos,recordatorios,ubicacion,notificaciones,apariencia,plan,cuenta}`. `/perfil` redirige a `/ajustes`; `/configurar-horario` sigue siendo el paso del primer uso; `/planes` es la comparación de planes y `/ajustes/plan` el uso de IA.
+- Espacio dicta en Inicio; la paleta suma Ajustes, Repaso, Lugares, dictar y cambiar el tema.
+
+### 17.3 Pantallas
+
+- **Inicio** (`HomeScreen`, `CaptureHero`, `WeekPulse`, `NextUpCard`): micrófono de 96 px con halo, caja «O escríbelo aquí…» que abre la hoja con el texto y lo acomoda al dar Enter, medidor de IA (`QuotaMeter`, `role="meter"`, solo Gratis en modo nube), tablero con el anillo de los próximos 7 días, frase principal (sobrecarga > sueño > no cupo > día apretado > vas bien, en `lib/weekInsights.ts`) y siete anillos que llevan a `/dia/:fecha`, «Lo que sigue» con «Sal a las…» y la lista de hoy plegada. **El tablero usa hoy y los 6 días siguientes**, no la semana de lunes a domingo: el domingo la semana calendario ya pasó.
+- **Captura**: dictado con anillo que respira, vista previa en vivo con el intérprete local, aviso sin conexión, insignias, aclaraciones, sin cuota (Editar · A Pendientes · Ver Pro), «Así queda tu semana» con antes y después, tarjetas con lugar, presencia (arranque, recoger y tiempo de máquina), recurso y repetición, y «Deshacer» al guardar (quita las tareas y regresa el perfil).
+- **Semana**: traslados punteados con medio, minutos y «Google Maps» o «estimado» (ámbar si no alcanzas), carril de máquina con trama y bloques sólidos de arrancar y recoger, franja de sueño y sombreado de restricciones del día (`lib/dayPlan.ts`). En móvil, tira de siete anillos y la línea del día elegido **a escala** (no lista), con deslizar para cambiar de día y mantener presionado medio segundo para mover; Alt + flechas sigue igual. «Reorganizar» abre el asistente plegado.
+- **Ajustes**: índice agrupado (Tú · Moverte · App · Plan y datos) con resúmenes; en escritorio, índice a la izquierda. Lugares con paso a paso (casa, escuela o trabajo, gimnasio, cómo te mueves → calcular traslados), buscador con la función `places` en modo nube y solo nombre en local. «Al llegar» tiene **dos** opciones (Preguntarme · Completarla sola): el tipo `autoCompleteOnArrival` no tiene «No hacer nada»; en su lugar está «No preguntar otra vez aquí» por lugar.
+- **Llegada y avisos**: tarjeta «Sí, ya · Todavía no · No preguntar otra vez aquí»; la app aplica `?accion=` (hecho, posponer-15, abrir…) de los avisos, con Deshacer.
+- **Conexiones**: Calendarios · Escuela · Tareas · Próximamente, cada servicio una sola vez, glifos propios genéricos (no logotipos).
+- **Planes**: Gratis, Pro y Pro estudiante con mensual o anual; el botón de pago queda desactivado con «Disponible pronto» hasta `VITE_BILLING_ENABLED=true`.
+- **Tarea**: lugar, presencia, recurso, repetición nueva, pasos (`parentId`) y compartir por correo (en local avisa que se envía al iniciar sesión).
+- **Repaso** (`/repaso`): hechas contra planeadas, horas por categoría, traslados, días sobrecargados, 7 noches y «Explícamelo» (IA `analyze_day` en modo nube; plantillas sin IA si no).
+
+### 17.4 Pendiente
+
+- La pantalla del sistema de diseño sigue sin ruta.
+- La lista «¿Dónde es "Natación"?» al capturar tareas nuevas (docs/06 §2) y la sugerencia de lugares en Inicio.
+- «Mover la siguiente» y «Cambiar transporte» dentro del bloque de traslado que no alcanza.
+- Ajuste «preguntarme antes de usar IA» (§5.3) y horas de silencio configurables (§10).

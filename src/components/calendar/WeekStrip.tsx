@@ -15,7 +15,7 @@ export function WeekStrip({ days, capacities, selected, onSelect }: WeekStripPro
   const today = new Date()
   return (
     <div
-      role="tablist"
+      role="group"
       aria-label="Días de la semana"
       className="grid grid-cols-7 gap-1"
       onKeyDown={(event) => {
@@ -38,8 +38,7 @@ export function WeekStrip({ days, capacities, selected, onSelect }: WeekStripPro
           <button
             key={day.toISOString()}
             type="button"
-            role="tab"
-            aria-selected={active}
+            aria-pressed={active}
             tabIndex={active ? 0 : -1}
             data-strip-day={day.toDateString()}
             onClick={() => onSelect(day)}
