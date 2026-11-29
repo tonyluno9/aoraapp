@@ -1,0 +1,646 @@
+# 09 · Diseño
+
+Fecha: 29 de noviembre de 2026. Fuente de verdad: [`00-decisiones.md`](00-decisiones.md). Patrones de otras apps: [`investigacion-apps.md`](investigacion-apps.md). Límites y cuotas: [`07-modelo-de-negocio.md`](07-modelo-de-negocio.md).
+
+**Regla de este documento:** se conserva la identidad actual (fondo oscuro, acento morado `#8B82F0`, anillo de carga, Inter en dos pesos) y se mejora. Se agrega un tema claro con los **mismos nombres de tokens**. No se copia la apariencia de ninguna otra app.
+
+---
+
+## 1. Resumen para el dueño
+
+**Qué cambia al abrir la app.** Hoy, la pantalla Hoy abre con el anillo del día y la lista de tareas; el micrófono es un botón chico en la barra de abajo. Con el rediseño, la pantalla de inicio tiene **dos cosas al frente**:
+
+1. **Un botón grande de micrófono**, con una caja para escribir justo debajo. Es lo primero que ves y lo que más usas.
+2. **El tablero de tu semana:** siete anillos chicos (uno por día), un anillo grande con cómo va la semana entera, y una frase que te dice lo importante ("El jueves ya no te cabe", "Esta semana has dormido 1 h menos de lo que quieres").
+
+Debajo, solo lo que sigue: tu próxima tarea y, si hay que moverse, a qué hora salir.
+
+**Qué se queda:** el oscuro, el morado, el anillo, el tono de los textos, el arrastre en la semana, la paleta de comandos y los atajos.
+
+**Qué se agrega:**
+- **Tema claro** (y "usar el del sistema").
+- **Bloques de traslado** en la semana, con el medio de transporte.
+- **Tareas que corren solas** (la impresora de 9 a 17) dibujadas aparte de tu tiempo, con solo el inicio y el final marcados como tuyos.
+- **Sueño** en la semana y en el tablero.
+- **Medidor de IA** para el plan Gratis ("te quedan 2 de 3 frases con IA hoy").
+- **Lugares** y **transporte** en Ajustes, con el interruptor de "completar al llegar".
+- Avisos de **"sal ahora"** y recordatorios por lugar.
+
+## 2. Cómo se usa, en pocas palabras
+
+1. Abres la app y tocas el micrófono.
+2. Dices: "Tengo un encargo de impresión 3D para Juan que entrego el viernes y el martes voy al gimnasio en la tarde".
+3. Mientras hablas, aparecen tarjetas con lo que la app entendió.
+4. Si algo no lo entendió sola, te dice "Lo reviso con IA" y te muestra cuántas frases con IA te quedan.
+5. Ves cómo queda tu semana (los anillos cambian) y confirmas. Si no te gusta, deshaces con un toque.
+
+---
+
+## 3. Arquitectura de información
+
+### 3.1 Pantallas
+
+| Ruta | Pantalla | Estado |
+| --- | --- | --- |
+| `/hoy` | **Inicio**: captura + tablero de la semana + lo que sigue | Cambia (antes "Hoy") |
+| `/capturar` | Abre la hoja de captura sobre Inicio | Se conserva |
+| `/semana` | Semana con anillos por día, traslados, sueño y tareas que corren solas | Cambia |
+| `/dia/:fecha` | Día en detalle (lo que antes era la lista de Hoy) | Nueva |
+| `/sobrecarga?dia=` | Sobrecarga y arreglos | Se conserva |
+| `/pendientes` | Por acomodar: sin hueco, vencidas y "no cupo" con su motivo | Cambia |
+| `/tarea/:id` | Detalle y edición | Cambia: lugar, tiempo de máquina |
+| `/repaso` | Repaso semanal: planeado contra hecho, sueño, lo que se movió | Nueva |
+| `/ajustes` | Índice de ajustes | Nueva (Perfil pasa a ser una sección) |
+| `/ajustes/perfil` | Nombre, edad, ocupación | Cambia (antes `/perfil`) |
+| `/ajustes/horario` | Días, horas y bloques fijos | Se conserva (antes `/configurar-horario`) |
+| `/ajustes/sueno` | Horas de sueño, hora de dormir y despertar | Nueva |
+| `/ajustes/lugares` | Lugares guardados y distancias | Nueva |
+| `/ajustes/transporte` | Medios y su estado | Nueva |
+| `/ajustes/ubicacion` | Permiso, completar al llegar, recordatorios por lugar | Nueva |
+| `/ajustes/notificaciones` | Tipos de aviso, horas de silencio | Nueva |
+| `/ajustes/apariencia` | Tema: sistema, oscuro, claro | Nueva |
+| `/ajustes/plan` | Plan, uso de IA y cuotas | Cambia (antes `/planes`) |
+| `/conexiones` | Calendarios y apps | Se conserva |
+
+Las rutas viejas (`/perfil`, `/planes`, `/configurar-horario`) redirigen a las nuevas para no romper enlaces.
+
+### 3.2 Navegación
+
+```mermaid
+flowchart TD
+  Inicio["Inicio (/hoy)"] --> Captura["Hoja de captura"]
+  Inicio --> Semana
+  Inicio --> Dia["Día en detalle"]
+  Inicio --> Sobrecarga
+  Semana --> Dia
+  Semana --> Tarea["Detalle de tarea"]
+  Pendientes --> Tarea
+  Ajustes --> Perfil & Horario & Sueno["Sueño"] & Lugares & Transporte & Ubicacion["Ubicación"] & Notificaciones & Apariencia & Plan["Plan y uso de IA"] & Conexiones
+  Inicio --> Repaso["Repaso semanal"]
+```
+
+**Móvil (menos de 900 px):** barra inferior con 4 destinos y el micrófono al centro.
+
+```
+┌──────────────────────────────────────────────┐
+│  Inicio   Semana   ( 🎙 )   Pendientes   Tú   │
+└──────────────────────────────────────────────┘
+```
+
+"Tú" abre Ajustes. En Inicio el micrófono central de la barra se oculta, porque ya está el grande; en las demás pantallas sí aparece.
+
+**Escritorio (900 px o más):** barra lateral como hoy, con el botón Capturar arriba, y los destinos: Inicio, Semana, Pendientes, Repaso, Conexiones, Ajustes. El anillo de hoy se queda abajo de la barra lateral.
+
+---
+
+## 4. Pantalla de inicio
+
+### 4.1 Móvil
+
+```
+┌──────────────────────────────────────┐
+│ Sábado 29 de noviembre        ⚙  👤 │
+│ Buenas tardes, Valeria               │
+│                                      │
+│            ╭──────────╮              │
+│            │          │              │
+│            │    🎙    │  96 px       │  ← botón principal
+│            │          │              │
+│            ╰──────────╯              │
+│        Toca y dime qué tienes        │
+│  ┌────────────────────────────────┐  │
+│  │ O escríbelo aquí…           ⏎  │  │  ← caja de texto
+│  └────────────────────────────────┘  │
+│  IA hoy: ●●○  te quedan 2 de 3       │  ← solo en Gratis
+│                                      │
+│  Tu semana                    Ver →  │
+│  ┌────────────────────────────────┐  │
+│  │  ╭────╮   Vas al 72%           │  │
+│  │  │72% │   El jueves no te cabe │  │
+│  │  ╰────╯   Duermes 6 h 40 de 8  │  │
+│  │                                │  │
+│  │  L   M   M   J   V   S   D     │  │
+│  │  ◔   ◑   ◕   ●!  ◑   ○   ○     │  │  ← 7 anillos chicos
+│  │ 40  65  82 112  58   0   0     │  │
+│  └────────────────────────────────┘  │
+│                                      │
+│  Lo que sigue                        │
+│  ┌────────────────────────────────┐  │
+│  │ 🚌 Sal a las 14:20 · 35 min    │  │  ← traslado
+│  │ 15:00 Clase de Estadística     │  │
+│  │ Escuela · 1 h 30               │  │
+│  └────────────────────────────────┘  │
+│  ┌────────────────────────────────┐  │
+│  │ 17:00 Retirar impresión y      │  │
+│  │ lanzar la de Ana · en casa     │  │
+│  └────────────────────────────────┘  │
+│                                      │
+│  Hoy: 4 tareas · Ver el día →        │
+├──────────────────────────────────────┤
+│ Inicio  Semana        Pendientes  Tú │
+└──────────────────────────────────────┘
+```
+
+Orden de bloques, de arriba abajo: saludo, **captura**, medidor de IA (solo Gratis), **tablero de la semana**, lo que sigue (máximo 2 tarjetas), enlace al día. Los avisos (sobrecarga, sueño, tareas por acomodar) van **dentro** del tablero como la frase principal, no como tarjetas sueltas, para que la pantalla no se sature.
+
+**Reglas de la frase del tablero** (una sola línea, la de mayor prioridad):
+1. Un día de los próximos 7 pasa de 100%: "El jueves no te cabe: vas al 112%".
+2. Sueño promedio de la semana 45 min o más por debajo de tu meta: "Duermes 6 h 40 de 8".
+3. Hay tareas que no cupieron: "3 tareas no cupieron".
+4. Si nada de lo anterior: "Vas bien: te quedan 9 h libres esta semana".
+
+Las líneas 2 y 3 del tablero muestran las siguientes en prioridad.
+
+### 4.2 Escritorio
+
+```
+┌───────────┬──────────────────────────────────────────────────────────────┐
+│ AORAA     │ Sábado 29 de noviembre                          ⌘K Buscar    │
+│           │ Buenas tardes, Valeria                                       │
+│ [🎙 Capturar]                                                            │
+│           │ ┌──────────────────────────────┐ ┌─────────────────────────┐ │
+│ ▸ Inicio  │ │        ╭──────╮              │ │ Tu semana        Ver →  │ │
+│   Semana  │ │        │  🎙  │              │ │ ╭────╮ Vas al 72%       │ │
+│   Pendien.│ │        ╰──────╯              │ │ │72% │ El jueves no cabe│ │
+│   Repaso  │ │  Toca o presiona Espacio     │ │ ╰────╯ Duermes 6h40 de 8│ │
+│   Conex.  │ │ ┌──────────────────────────┐ │ │                         │ │
+│   Ajustes │ │ │ O escríbelo aquí…     ⏎  │ │ │ L  M  M  J  V  S  D     │ │
+│           │ │ └──────────────────────────┘ │ │ ◔  ◑  ◕  ●! ◑  ○  ○     │ │
+│           │ │ IA hoy: 2 de 3               │ │                         │ │
+│  ╭──╮ Hoy │ └──────────────────────────────┘ └─────────────────────────┘ │
+│  │40│ 40% │                                                              │
+│  ╰──╯     │ Lo que sigue                       Hoy                       │
+│           │ ┌───────────────────────────┐ ┌───────────────────────────┐  │
+│           │ │ 🚌 Sal 14:20 · Clase 15:00│ │ Lista del día (TaskList)  │  │
+│           │ └───────────────────────────┘ │ …                         │  │
+│           │                               └───────────────────────────┘  │
+└───────────┴──────────────────────────────────────────────────────────────┘
+```
+
+Dos columnas iguales arriba (captura y semana), y abajo lo que sigue y la lista del día. Con el foco en Inicio, **Espacio** empieza a dictar (y `N` sigue abriendo la captura desde cualquier pantalla).
+
+### 4.3 Botón de micrófono
+
+| Estado | Aspecto | Texto |
+| --- | --- | --- |
+| Listo | Círculo de 96 px (móvil) u 80 px (escritorio), `bg-accent`, ícono `text-ink` | "Toca y dime qué tienes" |
+| Escuchando | Mismo círculo con anillo exterior que respira (sin animación si se pide menos movimiento: anillo fijo) y onda de voz (`VoiceWave`) | "Te escucho… toca para terminar" |
+| Sin permiso o sin soporte | Círculo `bg-elevated` con borde `lineStrong` | "Activa el micrófono" o "Tu navegador no dicta: escribe abajo" |
+| Sin conexión | Igual que listo | "Sin conexión: entiendo lo básico sin internet" |
+
+Área tocable mínima de 48 × 48 px en todo control; el micrófono la rebasa por mucho.
+
+---
+
+## 5. Flujo de captura
+
+### 5.1 Flujo
+
+```mermaid
+flowchart TD
+  A[Toca el micrófono o escribe] --> B[Escuchando: texto en vivo]
+  B --> C[El intérprete local arma tarjetas en vivo]
+  C --> D{¿Todas con confianza alta?}
+  D -- Sí --> R[Revisión]
+  D -- No --> E{¿Quedan frases con IA?}
+  E -- Sí --> F[Lo reviso con IA · usa 1 de tus 3]
+  F --> G{¿Es sobre tu agenda?}
+  G -- No --> X[Solo te ayudo con tu agenda · cuenta como frase]
+  G -- Sí --> R
+  E -- No --> H[Sin IA por hoy: guardo lo que entendí, edítalo o pásalo a Pendientes]
+  H --> R
+  R --> S[Así queda tu semana: anillos antes y después]
+  S --> T{Confirmar}
+  T -- Sí --> U[Guardado · aviso con Deshacer]
+  T -- Ajustar --> V[Editar tarjeta] --> S
+```
+
+### 5.2 Pantallas del flujo (hoja de captura)
+
+```
+Escuchando                         Revisión
+┌──────────────────────────────┐   ┌──────────────────────────────┐
+│ ▁▃▅▇▅▃▁   Te escucho…        │   │ Entendí 2 cosas              │
+│                              │   │ ┌──────────────────────────┐ │
+│ "tengo un encargo de         │   │ │ Impresión 3D para Juan   │ │
+│  impresión 3D para Juan que  │   │ │ Entrega viernes          │ │
+│  entrego el viernes y…"      │   │ │ Máquina 8 h · tú 45 min  │ │
+│                              │   │ │ ✦ Revisado con IA        │ │
+│ ┌──────────────────────────┐ │   │ └──────────────────────────┘ │
+│ │ Impresión 3D · viernes   │ │   │ ┌──────────────────────────┐ │
+│ │ (entendiendo…)           │ │   │ │ Gimnasio · martes 18:00  │ │
+│ └──────────────────────────┘ │   │ │ 🚲 15 min desde casa     │ │
+│                              │   │ └──────────────────────────┘ │
+│ Di "listo" o toca para       │   │ Así queda tu semana          │
+│ terminar          [ Listo ]  │   │ L  M  M  J  V                │
+└──────────────────────────────┘   │ 40 65→78 82 112 58→71        │
+                                   │ [ Ajustar ]  [ Confirmar ]   │
+                                   │ IA hoy: te queda 1 de 3      │
+                                   └──────────────────────────────┘
+```
+
+Detalles:
+- **Tarjetas en vivo:** aparecen con `fade-in` (o sin animación con menos movimiento). La tarjeta en proceso dice "entendiendo…" en `text-muted`.
+- **Correcciones de palabra:** "no, mejor el jueves" cambia la última tarjeta y la marca un instante con borde `accent`.
+- **Marca de IA:** las tarjetas que pasaron por la IA llevan "✦ Revisado con IA" en `text-micro text-muted`. Así la persona sabe cuándo gastó cuota.
+- **Antes y después:** fila de días con el porcentaje anterior y el nuevo; si un día pasa de 100% se pinta en `warn` y aparece "Ver cómo aliviarlo".
+- **Confirmar:** cierra la hoja y muestra un aviso (`Toast`) "Guardé 2 tareas · Deshacer" durante 8 segundos.
+
+### 5.3 Cuando hace falta la IA
+
+- Antes de llamar a la IA, la hoja muestra "Esta parte la reviso con IA" y, en Gratis, el medidor ("usa 1 de tus 3 de hoy"). No se pide confirmación cada vez: estorbaría. Hay un ajuste para "preguntarme antes de usar IA".
+- Mientras la IA trabaja: esqueleto de tarjeta y texto "Revisando…", con botón "Cancelar" (si se cancela antes de la respuesta, no cuenta).
+- **Sin cuota:** "Ya usaste tus 3 frases con IA de hoy. Guardé lo que entendí; puedes editarlo o mandarlo a Pendientes. Mañana tienes 3 más." Botones: "Editar", "A Pendientes", y un enlace discreto "Ver Pro". Nunca se bloquea guardar.
+- **Fuera de tema:** "Solo te puedo ayudar con tu agenda." Sin tarjetas.
+- **Sin llaves o sin conexión:** la app trabaja solo con el intérprete local, sin mencionar la IA.
+
+---
+
+## 6. Semana
+
+### 6.1 Escritorio
+
+```
+        Lun 24    Mar 25    Mié 26    Jue 27     Vie 28
+        ◔ 40%     ◑ 65%     ◕ 82%     ● 112% !   ◑ 58%
+ 06 ░░░░ sueño ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+ 07 ─────────────────────────────────────────────────────────
+ 08 ┃ Arrancar ┃
+ 09 ┃ impresión┃┊           ┌────────┐
+ 10           ┊▓ impresora │ Clase  │
+ 11           ┊▓ trabajando│ Cálculo│
+ 12           ┊▓ 9:00–17:00└────────┘
+ 13           ┊▓                       ╌╌╌╌╌╌╌╌╌╌
+ 14           ┊▓           ╌ 🚌 35 min ╌  (traslado)
+ 15           ┊▓           ┌────────┐
+ 16           ┊▓           │ Estad. │
+ 17 ┃ Retirar y ┃          └────────┘
+    ┃ lanzar    ┃
+ 23 ░░░░ sueño ░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░
+```
+
+- Encabezado de cada día con su anillo chico (`CapacityRing size="sm"`) y su porcentaje; el día sobrecargado en `warn` con "!" y enlace a Sobrecarga.
+- **Sueño:** franja de fondo con trama suave al inicio y al final del día (sección 9).
+- **Traslados:** bloques con borde punteado (sección 7).
+- **Tareas que corren solas:** carril angosto a un lado de la columna (sección 8).
+- Botón arriba a la derecha: **"Reorganizar semana"**, que abre una hoja con preferencias rápidas ("todo lo de la escuela en la mañana", "libera el viernes") y un campo libre. Si la petición la resuelven las reglas, no gasta IA; si no, la hoja lo dice y muestra el medidor.
+
+### 6.2 Móvil
+
+La cuadrícula de 7 columnas no cabe en 375 px. En móvil, la semana es una **tira de 7 anillos** arriba (tocas un día para verlo) y debajo la **agenda del día elegido** como línea de tiempo vertical, con desliz lateral para cambiar de día.
+
+```
+┌──────────────────────────────────────┐
+│ Semana del 24 al 30 nov     ‹  ›     │
+│  L    M    M    J    V    S    D     │
+│  ◔    ◑   [◕]   ●!   ◑    ○    ○     │
+│ 40   65   82  112   58    0    0     │
+├──────────────────────────────────────┤
+│ Miércoles 26 · 82%                   │
+│ 07:00 ░ despiertas                   │
+│ 08:00 ┃ Arrancar impresión (15 min)  │
+│       ┊ impresora 9:00–17:00         │
+│ 10:00 ┌ Clase de Cálculo ─────────┐  │
+│ 14:20 ╌ 🚌 traslado 35 min ╌╌╌╌╌╌  │
+│ 15:00 ┌ Estadística ──────────────┐  │
+│ 17:00 ┃ Retirar y lanzar la de Ana │  │
+│ 23:00 ░ a dormir                    │
+└──────────────────────────────────────┘
+```
+
+Arrastrar en móvil: mantener presionado medio segundo y mover. Con teclado, se conserva `Alt` + flechas.
+
+---
+
+## 7. Lugares y traslados
+
+### 7.1 Bloque de traslado
+
+```
+╭╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╮
+┆ 🚌  35 min · Casa → Escuela     ┆   borde punteado, fondo transparente
+┆ Sal a las 14:20 · Google Maps   ┆   (o "estimado" si salió de la regla)
+╰╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╯
+```
+
+- Estilo: `border border-dashed border-lineStrong`, texto `text-aux text-muted`, ícono del medio (`Car`, `Bike`, `Bus`, `Footprints`, y moto) de `lucide-react`.
+- Si el tiempo viene de Google Maps, el bloque dice **"Google Maps"**: es requisito de atribución ([políticas de Routes API](https://developers.google.com/maps/documentation/routes/policies)). Si viene de la regla de 15 a 20 minutos, dice **"estimado"**.
+- Si el traslado no cabe entre dos tareas, el bloque se pinta con borde `warn` y texto "No alcanzas: faltan 10 min", con acciones "Mover la siguiente" y "Cambiar transporte".
+- Los traslados **cuentan en la carga del día** (el anillo los incluye) y se ven en el detalle del día como "Traslados: 1 h 10".
+
+### 7.2 Pantalla de lugares
+
+```
+┌──────────────────────────────────────┐
+│ Tus lugares                  + Nuevo │
+│ 🏠 Casa                  Coyoacán  › │
+│ 🎓 Escuela               CU        › │
+│ 🏋 Gimnasio              Av. Univ. › │
+│ 🥖 Panadería             ↺ recordar  │
+│                                      │
+│ Entre tus lugares                    │
+│ Casa → Escuela   🚌 35  🚲 25  🚗 20 │
+│ Casa → Gimnasio  🚌 15  🚲 10  🚗 8  │
+│ (Google Maps · calculado hoy 12:10)  │
+└──────────────────────────────────────┘
+```
+
+- Al agregar un lugar: búsqueda con autocompletado y la opción "Usar mi ubicación actual".
+- La app puede sugerir lugares que faltan: "¿En qué gimnasio entrenas?" como tarjeta en Inicio, una sola vez.
+- **Supuesto técnico:** la tabla "Entre tus lugares" se calcula al abrirla y no se guarda, porque no encontramos permiso de Google para guardar duraciones (ver [`07-modelo-de-negocio.md`](07-modelo-de-negocio.md#44-google-maps-por-usuario)).
+
+### 7.3 Transporte
+
+Lista de medios con interruptor de "lo uso" y un estado: **Disponible**, **No disponible hoy**, **En el taller hasta…**. Si dices "el coche está en el mecánico", la app cambia el estado sola y muestra un aviso: "Ya no planeo traslados en coche. Recalculé 3 traslados · Ver".
+
+---
+
+## 8. Tareas que corren solas (tiempo de máquina)
+
+Ejemplo de `00-decisiones.md`: una impresión 3D que corre de 9 a 17 y solo necesita a la persona al inicio y al final.
+
+**Modelo visual:**
+- **Tiempo de la persona:** bloques normales, sólidos (`bg-accentDim`, borde `accent`), por ejemplo "Arrancar impresión, 15 min" a las 8:45 y "Retirar y lanzar la siguiente, 30 min" a las 17:00. **Solo estos cuentan en el anillo.**
+- **Tiempo de máquina:** un carril angosto (8 px de ancho en escritorio, 4 px en móvil) pegado al borde izquierdo de la columna del día, con trama diagonal en `accent` al 40%, de 9:00 a 17:00. Al pasar el cursor o enfocarlo: "Impresora trabajando · 9:00 a 17:00 · no necesitas estar".
+- **Restricción de lugar:** los bloques de la persona llevan el lugar ("en casa"), y el motor deja el traslado de regreso antes de las 17:00. Si no alcanzas, aparece el bloque de traslado en `warn`.
+- Mientras corre la máquina **puedes tener otras tareas**; el carril no las bloquea.
+
+En el detalle de la tarea:
+
+```
+┌──────────────────────────────────────┐
+│ Impresión 3D para Juan               │
+│ Entrega: viernes 28                  │
+│ ┌─ Tiempo de máquina ──────────────┐ │
+│ │ ▓▓▓▓▓▓▓▓  8 h  (estimado por IA) │ │
+│ └──────────────────────────────────┘ │
+│ Tu tiempo                            │
+│  • Arrancar  15 min  mié 8:45 · casa │
+│  • Retirar   30 min  mié 17:00 · casa│
+│ [ Cambiar horas ]                    │
+└──────────────────────────────────────┘
+```
+
+---
+
+## 9. Sueño y bienestar
+
+- **En la semana:** el tiempo de sueño se dibuja como franja de fondo con trama suave (`bg-line` al 50% con rayas), arriba y abajo de cada día. Es un **bloque protegido**: el motor no pone nada ahí y el arrastre no lo deja soltar ahí ("Ese es tu tiempo de sueño").
+- **En el tablero de Inicio:** "Duermes 6 h 40 de 8" como frase cuando estás 45 min o más por debajo de tu meta en promedio de la semana.
+- **En Repaso:** barras de 7 noches (horas planeadas de sueño contra la meta); las noches por debajo en `warn`. Texto sin regaños: "Tres noches te quedaste corto. El jueves es el día más cargado; ¿lo aligeramos?"
+- **Saturación:** se usa el anillo que ya existe. Más de 100% = `warn`. No se agrega un color nuevo.
+- **Fuente de datos:** la meta de sueño y las horas de dormir y despertar vienen de Ajustes → Sueño. **No** se leen datos de salud del teléfono en esta versión.
+
+---
+
+## 10. Notificaciones
+
+| Tipo | Cuándo | Texto de ejemplo | Acciones |
+| --- | --- | --- | --- |
+| Sal ahora | Hora de salida menos 5 min | "Sal ahora para llegar a Estadística a las 15:00 · 35 min en camión" | "Ya salí" · "Posponer 5 min" |
+| Al llegar | Entras al radio de un lugar con tarea | "Llegaste a la escuela. ¿Ya hiciste "Entregar ensayo"?" | "Sí, hecha" · "Todavía no" |
+| Completar sola | Igual, con el ajuste encendido | "Marqué "Ir a la escuela" como hecha" | "Deshacer" |
+| Al pasar cerca | A menos del radio de un lugar con recordatorio | "Vas pasando por la panadería: pan para mañana" | "Listo" · "Recordar al salir" |
+| Máquina lista | Termina un tiempo de máquina | "Tu impresión de Juan terminó. Toca lanzar la de Ana" | "Abrir" |
+| Aviso de semana | En la mañana, si un día de los próximos 7 pasa de 100% | "El jueves no te cabe (112%). Tengo 3 arreglos" | "Ver arreglos" |
+| Plan del día | Hora elegida, opcional | "Hoy vas al 65%. Primero: Cálculo a las 10" | "Abrir" |
+
+Reglas:
+- **Horas de silencio** (por defecto, tu horario de sueño): solo "sal ahora" y "máquina lista" pueden sonar, y solo si tú lo permites.
+- **Máximo 6 avisos no urgentes al día**; los demás se agrupan.
+- **Pedir permiso en contexto,** nunca al abrir la app por primera vez: el de notificaciones al guardar la primera tarea con hora; el de ubicación al guardar el primer lugar ("Para avisarte al llegar necesito tu ubicación. Solo guardo tus lugares, no tu recorrido").
+- En la web, los avisos por lugar solo funcionan con la app abierta; la pantalla de Ubicación lo dice claramente.
+
+---
+
+## 11. Ajustes
+
+```
+┌──────────────────────────────────────┐
+│ Ajustes                              │
+│ Tú                                   │
+│   Perfil                           › │
+│   Horario                          › │
+│   Sueño y bienestar                › │
+│ Moverte                              │
+│   Lugares                     4    › │
+│   Transporte          Coche en taller│
+│   Ubicación                        › │
+│ App                                  │
+│   Notificaciones                   › │
+│   Apariencia            Sistema    › │
+│   Conexiones            2 activas  › │
+│ Plan                                 │
+│   Gratis · IA hoy 2 de 3           › │
+│ Datos                                │
+│   Exportar · Reiniciar · Salir       │
+└──────────────────────────────────────┘
+```
+
+**Perfil:** nombre, edad, ocupación ("¿A qué te dedicas?" con sugerencias: estudiante, impresión 3D, turnos, otro). Texto: "Mientras más me cuentes, mejor planeo".
+
+**Ubicación:**
+- Permiso (estado y botón para darlo).
+- **Al llegar a un lugar con tarea:** control segmentado de 3 opciones: **Preguntarme** (por defecto) · **Completarla sola** · **No hacer nada**.
+- Recordatorios al pasar cerca: interruptor y radio (100, 250 o 500 m).
+- Nota fija: "Solo guardamos tus lugares, no tu recorrido."
+
+**Apariencia:** Sistema (por defecto) · Oscuro · Claro. Vista previa en miniatura de cada uno.
+
+**Plan y uso de IA:**
+
+```
+┌──────────────────────────────────────┐
+│ Plan Gratis                          │
+│ Frases con IA hoy        ██░  2 de 3 │
+│ Reorganizaciones esta semana █░ 1 de 2│
+│ Traslados con Maps este mes  4 de 10 │
+│ Se renuevan: frases a medianoche,    │
+│ reorganizaciones el lunes.           │
+│                                      │
+│ Lo que la app entiende sola no gasta │
+│ nada y es ilimitado.                 │
+│ [ Pasar a Pro · $99 al mes ]         │
+└──────────────────────────────────────┘
+```
+
+Barras con `role="meter"`, `aria-valuenow`, `aria-valuemax` y texto visible. En Pro se muestra "Uso justo" con el mismo medidor contra los topes de Pro, solo si pasas del 80%.
+
+---
+
+## 12. Estados vacíos
+
+| Dónde | Título | Texto | Acción |
+| --- | --- | --- | --- |
+| Inicio, primera vez | "Dime qué tienes esta semana" | "Habla como le hablarías a un amigo: 'el viernes entrego el reporte y el martes voy al dentista a las 4'" | Micrófono (ya está arriba) + "Probar con un ejemplo" |
+| Semana vacía | "Tu semana está libre" | "Cuando me digas tus pendientes, aquí verás cómo se acomodan" | "Capturar" |
+| Pendientes vacío | "Todo tiene su lugar" | "Lo que no quepa en tu semana llegará aquí" | — |
+| Lugares vacío | "¿Dónde pasas tu semana?" | "Guarda tu casa, tu escuela o tu trabajo y calculo los traslados" | "Agregar casa" |
+| Conexiones vacío | "Trae tus calendarios" | "Tus eventos se vuelven bloques fijos y la app planea alrededor" | "Conectar" |
+| Repaso sin datos | "Tu primer repaso llega el domingo" | "Usa la app esta semana y te enseño cómo te fue" | — |
+| Sin IA por hoy | (ver 5.3) | | |
+
+Tono: corto, en tú, sin signos de admiración, sin culpa.
+
+---
+
+## 13. Accesibilidad
+
+Se conserva todo lo de la fase 9 (ver `README.md`) y se agrega:
+
+- **Contraste WCAG AA** en ambos temas: texto normal 4.5:1, texto grande y elementos de interfaz 3:1. Tabla en la sección 14.
+- **Regla:** sobre fondos `accentDim` y `warnDim`, el texto va en `text-text`, nunca en `text-muted` (en oscuro, `muted` sobre `warnDim` da 3.83:1 y no pasa).
+- **Bordes de campos y controles** usan el token nuevo `lineStrong` (3:1 o más contra el fondo). `line` queda para separadores decorativos (hoy `line` da 1.2:1 y no sirve para identificar un campo).
+- **Teclado:** Espacio dicta en Inicio; `N` captura; `T` Inicio; `W` Semana; `Alt` + flechas mueve bloques; `Esc` cierra hojas. El carril de máquina y los traslados son enfocables y anuncian su texto.
+- **Lector de pantalla:** el tablero de la semana se anuncia como lista: "Lunes, 40 por ciento. Jueves, 112 por ciento, sobrecargado". Las tarjetas en vivo usan `aria-live="polite"`; el resultado de la IA, también. El medidor de IA es `role="meter"`.
+- **Movimiento reducido:** se respeta `prefers-reduced-motion` (ya está en `index.css` y en `CapacityRing`). El anillo "que respira" del micrófono se vuelve fijo; la onda de voz se reemplaza por un punto que cambia de opacidad sin moverse.
+- **No depender solo del color:** sobrecarga lleva "!" y texto; traslado "estimado" contra "Google Maps" lleva texto; máquina lleva trama además del color.
+- **Objetivos táctiles** de 48 px como mínimo.
+- **Tema claro y oscuro** siguen `prefers-color-scheme` por defecto.
+
+---
+
+## 14. Tokens del tema claro
+
+### 14.1 Valores
+
+Mismos nombres que `tailwind.config.js`. La columna "Oscuro" es la actual salvo los cambios marcados.
+
+| Token | Uso | Oscuro | Claro |
+| --- | --- | --- | --- |
+| `ink` | Fondo de la página; texto sobre `accent` | `#0B0B0B` | `#F6F5F2` |
+| `surface` | Tarjetas, barra lateral y barra inferior | `#161616` | `#FFFFFF` |
+| `elevated` | Campos, chips, estados de hover | `#1E1E1E` | `#EFEEEA` |
+| `line` | Separadores decorativos | `#262626` | `#DDDBD4` |
+| `lineStrong` **(nuevo)** | Bordes de campos y controles, traslados | `#6B6B68` | `#87857E` |
+| `text` | Texto principal | `#F5F5F3` | `#17171B` |
+| `muted` | Texto secundario | `#8A8A87` | `#5F5E59` |
+| `accent` | Botón principal, anillo, foco | `#8B82F0` | `#5B50D6` |
+| `accentDim` | Fondo de selección y chips de acento | `#2A2740` → **`#26233A`** | `#E8E5FC` |
+| `warn` | Sobrecarga | `#F0A93B` | `#9A5800` |
+| `warnDim` | Fondo de avisos | `#3A2E18` | `#FBEBD3` |
+| `danger` | Borrar, errores | `#C86B6B` | `#B0383B` |
+| `scrim` **(nuevo)** | Fondo detrás de modales | `#0B0B0B` al 70% | `#17171B` al 40% |
+
+**Por qué cambia `accentDim` en oscuro:** `accent` sobre `#2A2740` da 4.48:1, apenas debajo de 4.5:1 (se usa en chips con texto morado). `#26233A` da 4.73:1 y a la vista casi no cambia.
+
+**Por qué `scrim` es nuevo:** hoy se usa `bg-ink/70` detrás de los modales. En claro, `ink` es casi blanco y el fondo no se oscurecería.
+
+**Sombras en claro:** `shadow-modal` pasa a `0 24px 64px rgba(23, 23, 27, 0.18)`; en claro las tarjetas pueden llevar `0 1px 2px rgba(23, 23, 27, 0.06)` porque `surface` y `ink` se parecen más.
+
+### 14.2 Contraste medido
+
+Calculado con la fórmula de luminancia relativa de WCAG 2.x.
+
+| Par | Oscuro | Claro | Mínimo |
+| --- | --- | --- | --- |
+| `text` sobre `ink` | 18.03 | 16.40 | 4.5 |
+| `text` sobre `surface` | 16.58 | 17.88 | 4.5 |
+| `text` sobre `elevated` | 15.27 | 15.40 | 4.5 |
+| `muted` sobre `ink` | 5.69 | 5.96 | 4.5 |
+| `muted` sobre `surface` | 5.23 | 6.50 | 4.5 |
+| `muted` sobre `elevated` | 4.82 | 5.60 | 4.5 |
+| `accent` sobre `ink` | 6.14 | 5.41 | 4.5 |
+| `accent` sobre `surface` | 5.64 | 5.89 | 4.5 |
+| `accent` sobre `elevated` | 5.20 | 5.08 | 4.5 |
+| `accent` sobre `accentDim` | 4.73 (nuevo valor) | 4.78 | 4.5 |
+| `text` sobre `accentDim` | 13.90 | 14.51 | 4.5 |
+| `ink` sobre `accent` (botón principal) | 6.14 | 5.41 | 4.5 |
+| `warn` sobre `surface` | 9.00 | 5.57 | 4.5 |
+| `warn` sobre `elevated` | 8.29 | 4.80 | 4.5 |
+| `warn` sobre `warnDim` | 6.59 | 4.75 | 4.5 |
+| `text` sobre `warnDim` | 12.15 | 15.26 | 4.5 |
+| `danger` sobre `surface` | 4.97 | 6.04 | 4.5 |
+| `danger` sobre `elevated` | 4.58 | 5.21 | 4.5 |
+| `ink` sobre `danger` | 5.41 | 5.54 | 4.5 |
+| `lineStrong` sobre `surface` | 3.38 | 3.69 | 3 (interfaz) |
+| `lineStrong` sobre `elevated` | 3.12 | 3.18 | 3 (interfaz) |
+| `accent` (anillo) contra `line` (pista) | 4.72 | 4.25 | 3 (interfaz) |
+| `muted` sobre `warnDim` | **3.83, no usar** | 5.55 | 4.5 |
+| `line` sobre `surface` | 1.20 (decorativo) | 1.39 (decorativo) | no aplica |
+
+### 14.3 Implementación
+
+1. En `src/index.css`, definir variables con los canales RGB, para que sigan funcionando las opacidades como `bg-accent/90` y `border-muted/40`:
+
+```css
+:root, [data-theme='dark'] {
+  color-scheme: dark;
+  --ink: 11 11 11;          /* #0B0B0B */
+  --surface: 22 22 22;      /* #161616 */
+  --elevated: 30 30 30;     /* #1E1E1E */
+  --line: 38 38 38;         /* #262626 */
+  --line-strong: 107 107 104; /* #6B6B68 */
+  --text: 245 245 243;      /* #F5F5F3 */
+  --muted: 138 138 135;     /* #8A8A87 */
+  --accent: 139 130 240;    /* #8B82F0 */
+  --accent-dim: 38 35 58;   /* #26233A */
+  --warn: 240 169 59;       /* #F0A93B */
+  --warn-dim: 58 46 24;     /* #3A2E18 */
+  --danger: 200 107 107;    /* #C86B6B */
+  --scrim: 11 11 11 / 0.7;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --ink: 246 245 242;       /* #F6F5F2 */
+  --surface: 255 255 255;   /* #FFFFFF */
+  --elevated: 239 238 234;  /* #EFEEEA */
+  --line: 221 219 212;      /* #DDDBD4 */
+  --line-strong: 135 133 126; /* #87857E */
+  --text: 23 23 27;         /* #17171B */
+  --muted: 95 94 89;        /* #5F5E59 */
+  --accent: 91 80 214;      /* #5B50D6 */
+  --accent-dim: 232 229 252; /* #E8E5FC */
+  --warn: 154 88 0;         /* #9A5800 */
+  --warn-dim: 251 235 211;  /* #FBEBD3 */
+  --danger: 176 56 59;      /* #B0383B */
+  --scrim: 23 23 27 / 0.4;
+}
+```
+
+2. En `tailwind.config.js`, cambiar cada color a `'rgb(var(--ink) / <alpha-value>)'` y así con todos. Agregar `lineStrong` y `scrim`.
+3. Un `useTheme` (en `useUIStore` o `useAppStore`, persistido) con `'system' | 'dark' | 'light'`. En `'system'`, escuchar `matchMedia('(prefers-color-scheme: dark)')`. Poner `data-theme` en `<html>`.
+4. Script en línea en `index.html` que ponga `data-theme` antes de pintar, para que no parpadee el tema equivocado.
+5. Actualizar `<meta name="theme-color">` según el tema (para la barra del navegador y la PWA).
+6. Reemplazar `bg-ink/70` y `bg-ink/90` de modales y hojas por `bg-scrim`.
+7. La pantalla del sistema de diseño (`DesignSystemScreen.tsx`, hoy sin ruta en `App.tsx`) muestra los dos temas lado a lado; se le puede dar una ruta solo de desarrollo.
+
+---
+
+## 15. Cambios concretos, en orden de prioridad
+
+**P0 · Lo que pidió el dueño para la pantalla principal**
+
+1. **Inicio nuevo** (`src/screens/TodayScreen.tsx`): botón de micrófono grande + caja de texto arriba; tablero de la semana con anillo de la semana y 7 anillos chicos; "Lo que sigue" con máximo 2 tarjetas; la lista del día pasa a `/dia/:fecha` con enlace. Componentes nuevos: `components/capture/CaptureHero.tsx`, `components/brand/WeekPulse.tsx`.
+2. **Hoja de captura con tarjetas en vivo** (`CaptureSheet.tsx`): la caja de texto de Inicio y el micrófono abren la hoja ya en modo voz o con el texto; tarjetas mientras hablas; marca "Revisado con IA"; vista "Así queda tu semana" con antes y después; aviso con Deshacer.
+3. **Medidor de IA** (`components/ui/QuotaMeter.tsx`) en Inicio (solo Gratis), en la hoja de captura y en Ajustes → Plan.
+4. **Estados sin cuota, fuera de tema y sin conexión** en la hoja de captura (sección 5.3).
+5. **Barra inferior**: Inicio, Semana, micrófono, Pendientes, Tú (`BottomNav.tsx`, `navItems.ts`); ocultar el micrófono central en Inicio.
+
+**P1 · Lo que hace que AORAA sea distinto**
+
+6. **Tema claro** con variables CSS, `lineStrong`, `scrim` y el ajuste `accentDim` (sección 14).
+7. **Bloques de traslado** en `WeekGrid`/`DayColumn` con ícono del medio, "Google Maps" o "estimado", y estado `warn` si no alcanza.
+8. **Carril de tiempo de máquina** y bloques de presencia en la semana y en el detalle de tarea (`TaskBlock.tsx`, `TaskDetail.tsx`).
+9. **Franja de sueño** como bloque protegido en la semana; frase de sueño en el tablero.
+10. **Semana en móvil**: tira de anillos + línea de tiempo del día con desliz.
+11. **Ajustes reorganizados** (`/ajustes/*`): Lugares, Transporte, Ubicación (con el control de 3 opciones de "al llegar"), Notificaciones, Apariencia, Plan y uso de IA. Redirecciones desde `/perfil`, `/planes` y `/configurar-horario`.
+12. **Pendientes con motivo** de "no cupo" y botón "Acomodar".
+
+**P2 · Pulido y hábito**
+
+13. **Repaso semanal** (`/repaso`): planeado contra hecho, sueño, lo que se movió.
+14. **Notificaciones** con acciones (sección 10) y petición de permisos en contexto.
+15. **Pantalla de Planes** con los precios y límites de `07-modelo-de-negocio.md` ($99, $899, estudiante $59) y la lista de funciones nueva (voz y calendarios en Gratis).
+16. **Bordes de campos** con `lineStrong` en `Field.tsx`, `Toggle.tsx` y similares.
+17. **Pantalla del sistema de diseño** con los dos temas lado a lado.
+
+---
+
+## 16. Notas para quien implemente
+
+- **No escribir colores hexadecimales en componentes** (regla vigente del README). Todo sale de tokens.
+- **No agregar colores nuevos** más allá de `lineStrong` y `scrim`. Traslado = borde punteado neutro; máquina = trama en `accent`; sueño = trama en `line`; sobrecarga = `warn`.
+- **Tipografía sin cambios:** Inter 400 y 500, cinco tamaños. El número grande del anillo de la semana usa `text-title`.
+- **El anillo es la marca:** cualquier medida de carga (día, semana, sueño contra meta en Repaso) se dibuja con `CapacityRing` o una variante de la misma geometría, no con barras de otro estilo. Las barras quedan solo para el medidor de cuota y las noches del repaso.
+- **Las cifras de la frase del tablero las calcula la app** (`capacity.ts`); la IA no interviene en Inicio.
