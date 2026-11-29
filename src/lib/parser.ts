@@ -1,5 +1,14 @@
-import type { Category, Priority } from './types'
-import { addDays, atMinutes, differenceInCalendarDays, startOfDay } from './dates'
+import type {
+  Attendance,
+  Category,
+  Place,
+  PlaceKind,
+  Priority,
+  ProfileUpdate,
+  Resource,
+  TransportModeId,
+} from './types'
+import { addDays, atMinutes, dayKey, differenceInCalendarDays, startOfDay } from './dates'
 import { uid } from './id'
 
 export interface ParsedTask {
@@ -16,6 +25,14 @@ export interface ParsedTask {
   preferredDay: string | null
   /** Fragmento original del que salió la tarea. */
   raw: string
+  /** Lugar guardado que se mencionó ("al gimnasio"). */
+  placeId?: string
+  /** 'desatendida' cuando una máquina trabaja sola (imprimir, lavadora, render…). */
+  attendance?: Attendance
+  setupMin?: number
+  teardownMin?: number
+  /** Recurso guardado que se mencionó ("con Claude", "en la impresora"). */
+  resourceId?: string
 }
 
 /** Quita acentos sin cambiar la longitud del texto, para poder mapear índices. */
@@ -483,6 +500,8 @@ function cleanTitle(text: string): string {
   // Conectores que quedan colgando al final cuando se quitó la hora, el día o la duración
   // ("junta con mi jefe de [una hora]", "el reporte de Cálculo y el").
   const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o)$/i
+  // Un "de" que quedó en medio al quitar la duración ("impresión 3D de [8 horas] para Juan").
+  title = title.replace(/\s+(?:de|del|durante)\s+(?=(?:para|con|y)\b)/gi, ' ')
   let trimmed = title
   do {
     title = trimmed
@@ -556,7 +575,8 @@ function splitFragments(text: string): string[] {
 /** Un fragmento que solo dice cuándo ("mañana", "a las 5") no es una tarea por sí mismo. */
 function isOnlyWhen(raw: string, now: Date): boolean {
   const fragment = new Fragment(raw)
-  const time = extractTime(fragment)
+  const range = extractRange(fragment)
+  const time = range ? range.startMin : extractTime(fragment)
   const day = extractDay(fragment, now)
   if (time === null && day === null) return false
   return cleanTitle(fragment.rest()) === 'Tarea nueva'
@@ -581,57 +601,537 @@ function attachWhenFragments(pieces: string[], now: Date): string[] {
   return result
 }
 
+// ---------------------------------------------------------------------------
+// Horas sueltas y rangos ("de 9 a 5")
+// ---------------------------------------------------------------------------
+
+const HOUR = '(\\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)'
+/** Minutos, "y media/cuarto" y "de la tarde/pm" después de una hora. Cinco grupos. */
+const CLOCK_TAIL =
+  '(?::(\\d{2}))?(?:\\s+y\\s+(media|cuarto))?(?:\\s*(?:(?:de|por|en)\\s+la\\s+(manana|tarde|noche)|(am|pm)))?'
+
+function hourValue(token: string): number {
+  return /^\d+$/.test(token) ? Number(token) : NUMBER_WORDS[token]
+}
+
+/** Convierte los grupos de HOUR + CLOCK_TAIL a minutos. `defaultMorning`: sin "tarde", es de mañana. */
+function clockFromGroups(
+  groups: Array<string | undefined>,
+  defaultMorning = false,
+): number | null {
+  const [hourToken, minuteToken, extra, meridiemWord, ampm] = groups
+  if (!hourToken) return null
+  const hour = hourValue(hourToken)
+  const minutes = Number(minuteToken ?? 0) + (extra === 'media' ? 30 : extra === 'cuarto' ? 15 : 0)
+  if (hour > 23 || minutes > 59) return null
+  const meridiem = meridiemWord ?? ampm
+  if (!meridiem && defaultMorning) return (hour % 24) * 60 + minutes
+  return resolveHour(hour, minutes, meridiem)
+}
+
+interface Range {
+  startMin: number
+  endMin: number
+}
+
+/** "de 9 a 5", "de 3 a 5 de la tarde", "desde las 10 hasta las 12:30". */
+function extractRange(fragment: Fragment): Range | null {
+  const match = fragment.find(
+    new RegExp(
+      `\\b(?:de|desde)\\s+(?:las?\\s+)?${HOUR}(?::(\\d{2}))?\\s*(am|pm)?\\s+(?:a|hasta)\\s+(?:las?\\s+)?${HOUR}(?::(\\d{2}))?` +
+        `(?:\\s*(?:(?:de|por|en)\\s+la\\s+(manana|tarde|noche)|(am|pm)))?(?!\\s*(?:h\\b|hrs?\\b|horas?\\b|min|:|\\d))`,
+    ),
+  )
+  if (!match) return null
+  const [, startToken, startMinutes, startAmPm, endToken, endMinutes, endWord, endAmPm] = match
+  const startHour = hourValue(startToken)
+  const endHour = hourValue(endToken)
+  if (startHour > 23 || endHour > 23 || Number(startMinutes ?? 0) > 59 || Number(endMinutes ?? 0) > 59) {
+    return null
+  }
+  const endMeridiem = endWord ?? endAmPm
+  let endMin = resolveHour(endHour, Number(endMinutes ?? 0), endMeridiem)
+  let startMin = resolveHour(startHour, Number(startMinutes ?? 0), startAmPm)
+  // "de 8 a 10 de la noche": la tarde/noche también aplica a la primera hora.
+  if (!startAmPm && endMeridiem && endMeridiem !== 'manana' && endMeridiem !== 'am') {
+    if (startMin < 12 * 60 && startMin + 12 * 60 < endMin) startMin += 12 * 60
+  }
+  // "de 11 a 1": la segunda hora es de la tarde.
+  if (endMin <= startMin && endMin < 12 * 60 && endMin + 12 * 60 > startMin) endMin += 12 * 60
+  if (endMin <= startMin) return null
+  fragment.consume(match)
+  return { startMin, endMin }
+}
+
+// ---------------------------------------------------------------------------
+// Lugares, tareas desatendidas y recursos
+// ---------------------------------------------------------------------------
+
+/** Lo que puede tener la frase además de la tarea. */
+export interface ParseContext {
+  places?: Place[]
+  resources?: Resource[]
+}
+
+const PLACE_KIND_WORDS: Array<[PlaceKind, string[]]> = [
+  ['gimnasio', ['gimnasio', 'gym', 'alberca']],
+  ['escuela', ['escuela', 'universidad', 'uni', 'facultad', 'prepa', 'preparatoria', 'colegio', 'biblioteca']],
+  ['trabajo', ['trabajo', 'oficina', 'chamba']],
+  ['casa', ['casa']],
+  [
+    'tienda',
+    [
+      'tienda',
+      'super',
+      'supermercado',
+      'mercado',
+      'panaderia',
+      'farmacia',
+      'tortilleria',
+      'papeleria',
+      'ferreteria',
+      'tianguis',
+      'oxxo',
+    ],
+  ],
+]
+
+/** Las preposiciones con las que se nombra un lugar: "al gimnasio", "en la escuela", "a casa". */
+const PLACE_PREFIX =
+  '(?:al|a la|a el|a mi|a|en la|en el|en mi|en|hacia la|hacia el|hasta la|hasta el|para la|para el)'
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+interface PlaceMatch {
+  placeId?: string
+  update?: ProfileUpdate
+}
+
 /**
- * Intérprete determinista: convierte una frase en español en tareas estructuradas.
- * No llama a ningún servicio externo.
+ * Busca un lugar en el fragmento. Primero los lugares guardados por nombre; luego palabras
+ * comunes ("al gimnasio"). Si la palabra no corresponde a un lugar guardado, devuelve una
+ * mención de lugar nuevo para que la app pueda preguntar dónde está.
  */
-export function parsePhrase(text: string, now: Date = new Date()): ParsedTask[] {
-  const clean = text.normalize('NFC').trim()
-  if (clean.length === 0) return []
+function detectPlace(raw: string, norm: string, ctx: ParseContext): PlaceMatch {
+  const places = ctx.places ?? []
+  for (const place of places) {
+    const name = normalize(place.name).trim()
+    if (!name) continue
+    // Un nombre de una palabra ("Trabajo") necesita preposición para no confundirse con
+    // "entregar el trabajo"; uno de varias ("Smart Fit Coyoacán") se reconoce donde sea.
+    const pattern =
+      name.split(/\s+/).length >= 2
+        ? new RegExp(`\\b${escapeRegExp(name)}\\b`)
+        : new RegExp(`\\b${PLACE_PREFIX}\\s+${escapeRegExp(name)}\\b`)
+    if (pattern.test(norm)) return { placeId: place.id }
+  }
 
-  return attachWhenFragments(splitFragments(clean), now).map((raw) => {
-    const fragment = new Fragment(raw)
-    const time = extractTime(fragment)
-    const day = extractDay(fragment, now)
-    const duration = extractDuration(fragment)
-    const norm = fragment.norm
+  for (const [kind, words] of PLACE_KIND_WORDS) {
+    for (const word of words) {
+      const match = norm.match(new RegExp(`\\b${PLACE_PREFIX}\\s+(${word})\\b`))
+      if (!match || match.index === undefined) continue
+      const byName = places.find((place) => normalize(place.name).trim() === word)
+      // Una tienda cualquiera no es "la panadería": en tiendas solo cuenta el nombre.
+      const byKind = kind === 'tienda' ? undefined : places.find((place) => place.kind === kind)
+      const known = byName ?? byKind
+      if (known) return { placeId: known.id }
+      const start = match.index + match[0].length - word.length
+      const original = raw.slice(start, start + word.length)
+      const name = original.charAt(0).toUpperCase() + original.slice(1)
+      return { update: { kind: 'lugar', name, placeKind: kind, known: false } }
+    }
+  }
+  return {}
+}
 
-    const durationMin = duration ?? estimateDuration(norm)
+/** Palabras que dicen que una máquina trabaja sola. */
+const UNATTENDED =
+  /\b(?:impresion(?:es)?\s*3d|imprimir|impresion(?:es)?|impresora|lavadora|secadora|horno|hornear|renderizar|render|exportar|cargar\s+(?:el|la|mi)\s+(?:coche|carro|auto|moto|bici|bateria|laptop|celular))\b/
 
-    let scheduledAt: Date | null = null
-    let deadline: Date | null = null
-    let preferredDay: Date | null = null
+/** Duración por defecto de una tarea desatendida cuando no se dijo. */
+const UNATTENDED_DEFAULT_MIN = 120
 
-    if (day) {
-      if (day.isDeadline) {
-        deadline = atMinutes(day.date, time ?? 23 * 60 + 59)
-      } else if (time !== null) {
-        // El día lo dijo la persona: se respeta aunque la hora ya haya pasado ("hoy a las 9"
-        // dicho a las 10). Saltar a la semana siguiente la escondía.
-        const candidate = atMinutes(day.date, time)
-        scheduledAt = candidate
-        deadline = atMinutes(candidate, 23 * 60 + 59)
-      } else {
-        deadline = atMinutes(day.date, 23 * 60 + 59)
-        preferredDay = day.date
+function detectResource(norm: string, ctx: ParseContext, unattendedWord: string | null): Resource | undefined {
+  const resources = ctx.resources ?? []
+  const byName = resources.find((resource) => {
+    const name = normalize(resource.name).trim()
+    return name.length > 0 && new RegExp(`\\b${escapeRegExp(name)}\\b`).test(norm)
+  })
+  if (byName || !unattendedWord) return byName
+  // "impresión 3D" usa la "Impresora 3D" guardada: basta con la raíz de la palabra.
+  const stem = unattendedWord.slice(0, 5)
+  return resources.find((resource) =>
+    normalize(resource.name)
+      .split(/\s+/)
+      .some((word) => word.startsWith(stem)),
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Datos del perfil dichos en una frase
+// ---------------------------------------------------------------------------
+
+const VEHICLE = '(coche|carro|auto|camioneta|moto|motocicleta|bici|bicicleta)'
+const VEHICLE_MODE: Record<string, TransportModeId> = {
+  coche: 'coche',
+  carro: 'coche',
+  auto: 'coche',
+  camioneta: 'coche',
+  moto: 'moto',
+  motocicleta: 'moto',
+  bici: 'bici',
+  bicicleta: 'bici',
+}
+const OWNER = '(?:mi|el|la)'
+const SHOP = '(?:mecanico|taller|servicio|reparacion|agencia|verificacion)'
+
+const VEHICLE_OUT: Array<[RegExp, string]> = [
+  [new RegExp(`\\b${OWNER}\\s+${VEHICLE}\\s+(?:ya\\s+)?(?:esta|sigue|se quedo)\\s+en\\s+(?:el\\s+|la\\s+)?${SHOP}`), 'en el taller'],
+  [new RegExp(`\\b(?:lleve|deje)\\s+${OWNER}\\s+${VEHICLE}\\s+(?:al|en el|en la|a la)\\s+${SHOP}`), 'en el taller'],
+  [new RegExp(`\\bse\\s+(?:me\\s+)?descompuso\\s+${OWNER}\\s+${VEHICLE}`), 'descompuesto'],
+  [new RegExp(`\\b${OWNER}\\s+${VEHICLE}\\s+se\\s+(?:me\\s+)?descompuso`), 'descompuesto'],
+  [new RegExp(`\\bno\\s+tengo\\s+(?:${OWNER}\\s+)?${VEHICLE}`), 'sin vehículo'],
+  [new RegExp(`\\bme\\s+quede\\s+sin\\s+${VEHICLE}`), 'sin vehículo'],
+]
+
+const VEHICLE_BACK: RegExp[] = [
+  new RegExp(`\\bya\\s+(?:me\\s+)?(?:regresaron|devolvieron|entregaron|arreglaron)\\s+${OWNER}\\s+${VEHICLE}`),
+  new RegExp(`\\bya\\s+tengo\\s+(?:${OWNER}\\s+)?${VEHICLE}`),
+  new RegExp(`\\b${OWNER}\\s+${VEHICLE}\\s+ya\\s+(?:esta|quedo)\\s+(?:listo|lista|arreglado|arreglada|bien)`),
+  new RegExp(`\\bya\\s+(?:salio|saque)\\s+${OWNER}\\s+${VEHICLE}\\s+del\\s+${SHOP}`),
+]
+
+const DAY_LIMIT = new RegExp(
+  `\\bno\\s+(?:puedo|podre|voy a poder|estoy disponible|estare disponible|tengo tiempo)\\s+(despues de|a partir de|antes de)\\s+(?:las?\\s+)?${HOUR}${CLOCK_TAIL}`,
+)
+const DAY_LIMIT_ONLY_UNTIL = new RegExp(`\\bsolo\\s+puedo\\s+hasta\\s+(?:las?\\s+)?${HOUR}${CLOCK_TAIL}`)
+
+const SLEEP_HOURS =
+  '(\\d{1,2}(?:[.,]\\d)?|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\\s+horas?(\\s+y\\s+media)?'
+const SLEEP_TARGET = [
+  new RegExp(`\\b(?:quiero|necesito|debo|me gustaria|tengo que)\\s+dormir\\s+(?:unas\\s+)?${SLEEP_HOURS}`),
+  new RegExp(`\\bduermo\\s+(?:unas\\s+|como\\s+)?${SLEEP_HOURS}`),
+]
+const WAKE = new RegExp(`\\bme\\s+(?:levanto|despierto)\\s+(?:como\\s+)?a\\s+las?\\s+${HOUR}${CLOCK_TAIL}`)
+const AGE = /\btengo\s+(\d{1,3})\s+anos\b/
+
+const LIMIT_VERB = '(?:acaba|termina|vence|agota)'
+const RESOURCE_LIMIT = [
+  new RegExp(
+    `\\blimite\\s+de\\s+([a-z0-9][a-z0-9.]*(?:\\s+[a-z0-9][a-z0-9.]*)?)\\s+(?:se\\s+(?:me\\s+)?${LIMIT_VERB}|es|llega|dura)\\s+(?:hasta\\s+)?(?:a\\s+)?las?\\s+${HOUR}${CLOCK_TAIL}`,
+  ),
+  new RegExp(
+    `\\bse\\s+(?:me\\s+)?${LIMIT_VERB}\\s+(?:el|mi)\\s+limite\\s+de\\s+([a-z0-9][a-z0-9.]*)\\s+(?:hasta\\s+)?(?:a\\s+)?las?\\s+${HOUR}${CLOCK_TAIL}`,
+  ),
+]
+
+/** Día que dice el fragmento ("hoy", "el viernes") o, si no dice, hoy. */
+function dayOf(raw: string, now: Date): Date {
+  return extractDay(new Fragment(raw), now)?.date ?? startOfDay(now)
+}
+
+/** Lo que está en el texto original en la posición del grupo (conserva mayúsculas y acentos). */
+function originalGroup(raw: string, match: RegExpMatchArray, group: number): string {
+  const value = match[group] ?? ''
+  const start = (match.index ?? 0) + match[0].indexOf(value)
+  return raw.slice(start, start + value.length)
+}
+
+/**
+ * Datos del perfil que trae un fragmento. Si trae alguno, el fragmento no es una tarea.
+ * El texto que se recibe ya está normalizado (sin acentos, en minúsculas).
+ */
+function detectProfileUpdates(raw: string, norm: string, now: Date): ProfileUpdate[] {
+  const updates: ProfileUpdate[] = []
+
+  for (const [pattern, note] of VEHICLE_OUT) {
+    const match = norm.match(pattern)
+    if (!match) continue
+    const update: ProfileUpdate = { kind: 'transporte', mode: VEHICLE_MODE[match[1]], available: false, note }
+    const until = norm.match(/\bhasta\s+.+$/)
+    if (until && until.index !== undefined) {
+      const day = extractDay(new Fragment(raw.slice(until.index)), now)
+      if (day) update.until = startOfDay(day.date).toISOString()
+    }
+    updates.push(update)
+    break
+  }
+  if (updates.length === 0) {
+    for (const pattern of VEHICLE_BACK) {
+      const match = norm.match(pattern)
+      if (!match) continue
+      updates.push({ kind: 'transporte', mode: VEHICLE_MODE[match[1]], available: true })
+      break
+    }
+  }
+
+  const limit = norm.match(DAY_LIMIT)
+  if (limit) {
+    const isStart = limit[1] === 'antes de'
+    // "no puedo después de las 8" sin más contexto es en la noche.
+    const minutes = clockFromGroups(limit.slice(2, 7))
+    if (minutes !== null) {
+      let value = minutes
+      if (!isStart && !limit[5] && !limit[6] && value < 12 * 60 && value >= 60) value += 12 * 60
+      const date = dayKey(dayOf(raw, now))
+      updates.push(isStart ? { kind: 'disponibilidad-dia', date, startMin: value } : { kind: 'disponibilidad-dia', date, endMin: value })
+    }
+  } else {
+    const until = norm.match(DAY_LIMIT_ONLY_UNTIL)
+    if (until) {
+      let value = clockFromGroups(until.slice(1, 6))
+      if (value !== null) {
+        if (!until[4] && !until[5] && value < 12 * 60 && value >= 60) value += 12 * 60
+        updates.push({ kind: 'disponibilidad-dia', date: dayKey(dayOf(raw, now)), endMin: value })
       }
+    }
+  }
+
+  for (const pattern of SLEEP_TARGET) {
+    const match = norm.match(pattern)
+    if (!match) continue
+    const hours = /^\d/.test(match[1]) ? Number(match[1].replace(',', '.')) : NUMBER_WORDS[match[1]]
+    const minutes = Math.round(hours * 60) + (match[2] ? 30 : 0)
+    if (minutes >= 3 * 60 && minutes <= 14 * 60) updates.push({ kind: 'sueno', sleepTargetMin: minutes })
+    break
+  }
+
+  const wake = norm.match(WAKE)
+  if (wake) {
+    const minutes = clockFromGroups(wake.slice(1, 6), true)
+    if (minutes !== null) updates.push({ kind: 'despertar', wakeMin: minutes })
+  }
+
+  const age = norm.match(AGE)
+  if (age) {
+    const value = Number(age[1])
+    if (value >= 5 && value <= 120) updates.push({ kind: 'edad', age: value })
+  }
+
+  for (const pattern of RESOURCE_LIMIT) {
+    const match = norm.match(pattern)
+    if (!match) continue
+    const minutes = clockFromGroups(match.slice(2, 7))
+    if (minutes === null) continue
+    const name = originalGroup(raw, match, 1).trim()
+    updates.push({
+      kind: 'limite-recurso',
+      resourceName: name.charAt(0).toUpperCase() + name.slice(1),
+      untilMin: minutes,
+      date: dayKey(dayOf(raw, now)),
+    })
+    break
+  }
+
+  return updates
+}
+
+// ---------------------------------------------------------------------------
+// Intérprete y nivel de confianza
+// ---------------------------------------------------------------------------
+
+export interface PhraseAnalysis {
+  tasks: ParsedTask[]
+  profileUpdates: ProfileUpdate[]
+  /** 0 a 1: qué tan seguro está el intérprete de haber entendido. */
+  confidence: number
+  /** Por qué bajó la confianza, en palabras para la persona. */
+  reasons: string[]
+  /** true si conviene pedirle ayuda a la IA. */
+  needsAI: boolean
+}
+
+/** Palabras que por sí solas ya son un título claro ("Dentista", "Junta"). */
+const KNOWN_SINGLE_WORDS = new Set<string>([
+  ...CATEGORY_KEYWORDS.flatMap(([, words]) => words),
+  ...DURATION_BY_VERB.map(([word]) => word),
+  ...PLACE_KIND_WORDS.flatMap(([, words]) => words),
+])
+
+function isUnclearTitle(title: string): boolean {
+  if (title === 'Tarea nueva') return true
+  const words = normalize(title).split(/\s+/).filter(Boolean)
+  // "Lo entrego", "Otro para Ana": habla de algo dicho antes; sin contexto no es claro.
+  if (/^(?:lo|la|los|las|le|les|eso|esto|otro|otra|otros|otras)$/.test(words[0] ?? '')) return true
+  if (words.length >= 2) return false
+  const [word = ''] = words
+  return ![...KNOWN_SINGLE_WORDS].some((known) => word.startsWith(known))
+}
+
+/** Planeación que el intérprete no sabe aplicar: necesita a la IA. */
+const VAGUE =
+  /\b(?:adelant\w*|reorganiz\w*|reacomod\w*|sin matarme|lo de|algo de|mueve todo|mover todo|acomoda todo|acomodame todo|equilibr\w*|lo mas pronto posible|lo que se pueda)\b/
+/** Cantidades y horarios que no se pudieron acomodar ("entre las 3 y las 5", "cada martes"). */
+const UNPLACED_PATTERN = /\bentre\s+las?\b|\bcada\s+\w+|\bveces\b|\b\d+\s*(?:semanas?|meses?)\b/
+/** Restricciones que el intérprete detecta pero no sabe convertir. */
+const UNKNOWN_CONSTRAINT =
+  /\b(?:no puedo(?! faltar)|no podre|solo puedo|nada mas puedo|no me da tiempo|mientras|al mismo tiempo|depende|antes de que|despues de que|a menos que|siempre y cuando|tengo que estar|limite)\b/
+
+const LONG_PHRASE = 220
+
+function parseTaskFragment(
+  raw: string,
+  now: Date,
+  ctx: ParseContext,
+): { task: ParsedTask; place?: ProfileUpdate; unplaced: boolean; unknownConstraint: boolean; unknownDuration: boolean } {
+  const fragment = new Fragment(raw)
+  const range = extractRange(fragment)
+  const time = range ? range.startMin : extractTime(fragment)
+  const day = extractDay(fragment, now)
+  const duration = range ? range.endMin - range.startMin : extractDuration(fragment)
+  const norm = fragment.norm
+
+  const unattendedMatch = norm.match(UNATTENDED)
+  const unattended = unattendedMatch !== null
+  const durationMin = duration ?? (unattended ? UNATTENDED_DEFAULT_MIN : estimateDuration(norm))
+
+  let scheduledAt: Date | null = null
+  let deadline: Date | null = null
+  let preferredDay: Date | null = null
+
+  if (day) {
+    if (day.isDeadline) {
+      deadline = atMinutes(day.date, time ?? 23 * 60 + 59)
     } else if (time !== null) {
-      let candidate = atMinutes(now, time)
-      if (candidate.getTime() < now.getTime()) candidate = addDays(candidate, 1)
+      // El día lo dijo la persona: se respeta aunque la hora ya haya pasado ("hoy a las 9"
+      // dicho a las 10). Saltar a la semana siguiente la escondía.
+      const candidate = atMinutes(day.date, time)
       scheduledAt = candidate
       deadline = atMinutes(candidate, 23 * 60 + 59)
+    } else {
+      deadline = atMinutes(day.date, 23 * 60 + 59)
+      preferredDay = day.date
     }
+  } else if (time !== null) {
+    let candidate = atMinutes(now, time)
+    if (candidate.getTime() < now.getTime()) candidate = addDays(candidate, 1)
+    scheduledAt = candidate
+    deadline = atMinutes(candidate, 23 * 60 + 59)
+  }
 
-    return {
-      id: uid('parsed'),
-      title: cleanTitle(fragment.rest()),
-      category: detectCategory(norm),
-      priority: detectPriority(norm, deadline, now),
-      durationMin,
-      scheduledAt: scheduledAt ? scheduledAt.toISOString() : null,
-      deadline: deadline ? deadline.toISOString() : null,
-      preferredDay: preferredDay ? preferredDay.toISOString() : null,
-      raw,
+  const title = cleanTitle(fragment.rest())
+  const place = detectPlace(fragment.raw, norm, ctx)
+  const resource = detectResource(norm, ctx, unattendedMatch?.[0] ?? null)
+
+  const task: ParsedTask = {
+    id: uid('parsed'),
+    title,
+    category: detectCategory(norm),
+    priority: detectPriority(norm, deadline, now),
+    durationMin,
+    scheduledAt: scheduledAt ? scheduledAt.toISOString() : null,
+    deadline: deadline ? deadline.toISOString() : null,
+    preferredDay: preferredDay ? preferredDay.toISOString() : null,
+    raw,
+  }
+  const placeId = place.placeId ?? resource?.placeId
+  if (placeId) task.placeId = placeId
+  if (resource) task.resourceId = resource.id
+  if (unattended) {
+    task.attendance = 'desatendida'
+    task.setupMin = 15
+    task.teardownMin = 15
+  }
+
+  const titleNorm = normalize(title)
+  return {
+    task,
+    place: place.update,
+    // Un número que quedó en el título es una cantidad que no se supo acomodar.
+    unplaced: /\b\d+\b/.test(titleNorm) || UNPLACED_PATTERN.test(norm),
+    unknownConstraint: UNKNOWN_CONSTRAINT.test(norm),
+    unknownDuration: unattended && duration === null,
+  }
+}
+
+/**
+ * Intérprete determinista con nivel de confianza. No llama a ningún servicio externo.
+ *
+ * Reglas de confianza (empieza en 1.0):
+ * - −0.3 si alguna tarea quedó sin título claro: "Tarea nueva", una sola palabra que no es
+ *   conocida ("Dentista" o "Junta" sí cuentan como claras) o un título que empieza con un
+ *   pronombre ("Lo entrego", "Otro para Ana").
+ * - −0.2 si ninguna tarea dice día, hora ni fecha límite.
+ * - −0.25 si la frase pasa de 220 caracteres.
+ * - −0.3 si trae planeación vaga ("adelantar", "reorganiza", "sin matarme", "lo de",
+ *   "algo de"…). "Cuando pueda" no cuenta: solo baja la prioridad.
+ * - −0.4 si quedan cantidades u horarios sin acomodar (un número en el título, "entre las 3
+ *   y las 5", "cada martes", "3 veces"). "De 9 a 5" sí se entiende: hora y duración.
+ * needsAI = confianza < 0.8, o hay una restricción que no se supo convertir ("solo puedo
+ * mientras…"), o una tarea desatendida no dice cuánto tarda la máquina.
+ */
+export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseContext = {}): PhraseAnalysis {
+  const clean = text.normalize('NFC').trim()
+  if (clean.length === 0) {
+    return { tasks: [], profileUpdates: [], confidence: 0, reasons: ['No hay nada que interpretar.'], needsAI: false }
+  }
+
+  const tasks: ParsedTask[] = []
+  const profileUpdates: ProfileUpdate[] = []
+  let unplaced = false
+  let unknownConstraint = false
+  let unknownDuration = false
+
+  for (const raw of attachWhenFragments(splitFragments(clean), now)) {
+    const norm = normalize(raw.normalize('NFC'))
+    const updates = detectProfileUpdates(raw, norm, now)
+    if (updates.length > 0) {
+      profileUpdates.push(...updates)
+      continue
     }
-  })
+    const parsed = parseTaskFragment(raw, now, ctx)
+    tasks.push(parsed.task)
+    const place = parsed.place
+    if (place?.kind === 'lugar' && !profileUpdates.some((item) => item.kind === 'lugar' && item.name === place.name)) {
+      profileUpdates.push(place)
+    }
+    unplaced ||= parsed.unplaced
+    unknownConstraint ||= parsed.unknownConstraint
+    unknownDuration ||= parsed.unknownDuration
+  }
+
+  let confidence = 1
+  const reasons: string[] = []
+  if (tasks.some((task) => isUnclearTitle(task.title))) {
+    confidence -= 0.3
+    reasons.push('Una de las tareas no tiene un título claro.')
+  }
+  if (tasks.length > 0 && !tasks.some((task) => task.scheduledAt || task.deadline || task.preferredDay)) {
+    confidence -= 0.2
+    reasons.push('No dijiste día, hora ni fecha límite.')
+  }
+  if (clean.length > LONG_PHRASE) {
+    confidence -= 0.25
+    reasons.push('La frase es muy larga.')
+  }
+  if (VAGUE.test(normalize(clean))) {
+    confidence -= 0.3
+    reasons.push('Pides reacomodar o priorizar de una forma que no sé aplicar solo.')
+  }
+  if (unplaced) {
+    confidence -= 0.4
+    reasons.push('Hay cantidades u horarios que no supe acomodar.')
+  }
+  if (unknownConstraint) reasons.push('Hay una condición que no sé convertir en regla.')
+  if (unknownDuration) reasons.push('No dijiste cuánto tarda la máquina.')
+
+  confidence = Math.max(0, Math.min(1, Math.round(confidence * 100) / 100))
+  return {
+    tasks,
+    profileUpdates,
+    confidence,
+    reasons,
+    needsAI: confidence < 0.8 || unknownConstraint || unknownDuration,
+  }
+}
+
+/**
+ * Intérprete determinista: convierte una frase en español en tareas estructuradas.
+ * No llama a ningún servicio externo. Los datos del perfil que traiga la frase se ignoran
+ * aquí; para obtenerlos, usa `analyzePhrase`.
+ */
+export function parsePhrase(text: string, now: Date = new Date(), ctx: ParseContext = {}): ParsedTask[] {
+  return analyzePhrase(text, now, ctx).tasks
 }
