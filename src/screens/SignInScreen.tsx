@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Field, Input } from '@/components/ui'
 import { Logo } from '@/components/brand/Logo'
-import { AppleGlyph, GoogleGlyph } from '@/integrations/icons'
+import { MonogramGlyph } from '@/integrations/icons'
 import { useAppStore } from '@/store/useAppStore'
 import { CLOUD_ENABLED } from '@/lib/cloud/mode'
 import { signInAnonymously, signInWithApple, signInWithEmail, signInWithGoogle, type AuthResult } from '@/lib/cloud/auth'
@@ -46,11 +46,11 @@ function CloudSignIn() {
 
         <div className="flex flex-col gap-2">
           <Button size="lg" fullWidth loading={busy === 'google'} onClick={() => void run('google', signInWithGoogle)}>
-            <GoogleGlyph className="h-4 w-4" />
+            <MonogramGlyph letter="G" className="h-4 w-4" />
             Continuar con Google
           </Button>
           <Button size="lg" fullWidth loading={busy === 'apple'} onClick={() => void run('apple', signInWithApple)}>
-            <AppleGlyph className="h-4 w-4" />
+            <MonogramGlyph letter="A" className="h-4 w-4" />
             Continuar con Apple
           </Button>
         </div>
@@ -188,11 +188,11 @@ function DemoSignIn() {
 
         <div className="flex flex-col gap-2">
           <Button size="lg" fullWidth onClick={() => enter('google')}>
-            <GoogleGlyph className="h-4 w-4" />
+            <MonogramGlyph letter="G" className="h-4 w-4" />
             Continuar con Google
           </Button>
           <Button size="lg" fullWidth onClick={() => enter('apple')}>
-            <AppleGlyph className="h-4 w-4" />
+            <MonogramGlyph letter="A" className="h-4 w-4" />
             Continuar con Apple
           </Button>
         </div>
