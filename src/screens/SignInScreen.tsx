@@ -1,11 +1,108 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Field, Input } from '@/components/ui'
 import { Logo } from '@/components/brand/Logo'
 import { AppleGlyph, GoogleGlyph } from '@/integrations/icons'
 import { useAppStore } from '@/store/useAppStore'
+import { CLOUD_ENABLED } from '@/lib/cloud/mode'
+import { signInAnonymously, signInWithApple, signInWithEmail, signInWithGoogle, type AuthResult } from '@/lib/cloud/auth'
 
 export function SignInScreen() {
+  return CLOUD_ENABLED ? <CloudSignIn /> : <DemoSignIn />
+}
+
+/** Acceso real (modo nube): Google, Apple, enlace por correo o probar sin cuenta. */
+function CloudSignIn() {
+  const navigate = useNavigate()
+  const authed = useAppStore((state) => state.authed)
+  const scheduleConfigured = useAppStore((state) => state.scheduleConfigured)
+  const [email, setEmail] = useState('')
+  const [busy, setBusy] = useState<'correo' | 'google' | 'apple' | 'anonimo' | null>(null)
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
+
+  // La sesión llega por el enlace o al volver de Google/Apple: la sincronización marca `authed`.
+  useEffect(() => {
+    if (authed) navigate(scheduleConfigured ? '/hoy' : '/configurar-horario', { replace: true })
+  }, [authed, navigate, scheduleConfigured])
+
+  const run = async (kind: NonNullable<typeof busy>, action: () => Promise<AuthResult>) => {
+    setBusy(kind)
+    setMessage(null)
+    const result = await action()
+    setBusy(null)
+    if (result.message) setMessage({ ok: result.ok, text: result.message })
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center px-6 py-10">
+      <div className="flex w-full max-w-sm flex-col gap-8">
+        <div className="flex flex-col items-center gap-6 text-center">
+          <Logo />
+          <div className="flex flex-col gap-2">
+            <h1 className="text-title font-medium text-text">Entra a tu semana</h1>
+            <p className="text-aux text-muted">Tú dilo, AORAA lo acomoda.</p>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <Button size="lg" fullWidth loading={busy === 'google'} onClick={() => void run('google', signInWithGoogle)}>
+            <GoogleGlyph className="h-4 w-4" />
+            Continuar con Google
+          </Button>
+          <Button size="lg" fullWidth loading={busy === 'apple'} onClick={() => void run('apple', signInWithApple)}>
+            <AppleGlyph className="h-4 w-4" />
+            Continuar con Apple
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="h-px flex-1 bg-line" aria-hidden="true" />
+          <span className="text-micro text-muted">o con tu correo</span>
+          <span className="h-px flex-1 bg-line" aria-hidden="true" />
+        </div>
+
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void run('correo', () => signInWithEmail(email))
+          }}
+        >
+          <Field label="Correo" hint="Te mando un enlace para entrar, sin contraseña.">
+            {(props) => (
+              <Input
+                {...props}
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            )}
+          </Field>
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={busy === 'correo'}>
+            Mándame el enlace
+          </Button>
+        </form>
+
+        {message && (
+          <p role="status" className={message.ok ? 'text-aux text-text' : 'text-aux text-warn'}>
+            {message.text}
+          </p>
+        )}
+
+        <Button variant="ghost" fullWidth loading={busy === 'anonimo'} onClick={() => void run('anonimo', signInAnonymously)}>
+          Probar sin cuenta
+        </Button>
+        <p className="text-center text-micro text-muted">
+          Sin cuenta entras con una sesión de prueba; después puedes vincular Google o Apple sin perder nada.
+        </p>
+      </div>
+    </div>
+  )
+}
+
+/** Acceso simulado (modo local, como siempre). */
+function DemoSignIn() {
   const navigate = useNavigate()
   const signIn = useAppStore((state) => state.signIn)
   const scheduleConfigured = useAppStore((state) => state.scheduleConfigured)

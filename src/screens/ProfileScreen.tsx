@@ -7,6 +7,9 @@ import { CapacityRing } from '@/components/brand/CapacityRing'
 import { useAppStore, useVisibleTasks } from '@/store/useAppStore'
 import { computeDayCapacity } from '@/lib/capacity'
 import { formatDuration } from '@/lib/dates'
+import { LocationSection, NotificationsSection, PlacesSection } from './profile/SmartSettings'
+import { useCloudSession } from '@/lib/cloud/useCloudSession'
+import { linkIdentity, signOutCloud } from '@/lib/cloud/auth'
 
 const LINKS = [
   { to: '/configurar-horario', label: 'Tu horario', hint: 'Días, rango de horas y bloques fijos' },
@@ -28,6 +31,7 @@ export function ProfileScreen() {
   const [name, setName] = useState(user.name)
   const [email, setEmail] = useState(user.email)
   const [errors, setErrors] = useState<{ name?: string; email?: string }>({})
+  const cloud = useCloudSession()
 
   const startEditing = () => {
     setName(user.name)
@@ -155,8 +159,30 @@ export function ProfileScreen() {
           ))}
         </section>
 
+        <PlacesSection />
+        <LocationSection />
+        <NotificationsSection />
+
         <section className="flex flex-col gap-3">
           <h3 className="text-subtitle text-text">Sesión</h3>
+          {cloud.cloud && cloud.anonymous && (
+            <Card className="flex flex-col gap-3">
+              <div className="flex flex-col">
+                <p className="text-body text-text">Guarda tu cuenta</p>
+                <p className="text-aux text-muted">
+                  Estás con una sesión de prueba. Vincula Google o Apple para no perder tus datos.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => void linkIdentity('google')}>
+                  Vincular Google
+                </Button>
+                <Button size="sm" onClick={() => void linkIdentity('apple')}>
+                  Vincular Apple
+                </Button>
+              </div>
+            </Card>
+          )}
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-col">
               <p className="text-body text-text">Modo demostración</p>
@@ -179,6 +205,8 @@ export function ProfileScreen() {
               size="sm"
               variant="danger"
               onClick={() => {
+                // En modo nube también se cierra la sesión real (los datos quedan en tu cuenta).
+                if (cloud.cloud) void signOutCloud()
                 signOut()
                 navigate('/entrar')
               }}
