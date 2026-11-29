@@ -28,7 +28,14 @@ function appPath(url: string): string {
   return `${base}${url}`
 }
 
-export async function showLocalNotification(input: { title: string; body: string; tag?: string; url?: string }): Promise<void> {
+export async function showLocalNotification(input: {
+  title: string
+  body: string
+  tag?: string
+  url?: string
+  /** Botones del aviso (solo con service worker); el clic abre la app con `?accion=`. */
+  actions?: Array<{ action: string; title: string }>
+}): Promise<void> {
   if (!notificationsSupported() || Notification.permission !== 'granted') return
   const options: NotificationOptions = {
     body: input.body,
@@ -40,7 +47,9 @@ export async function showLocalNotification(input: { title: string; body: string
   try {
     const registration = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined
     if (registration) {
-      await registration.showNotification(input.title, options)
+      // Los botones solo existen en avisos del service worker.
+      const withActions = input.actions?.length ? { ...options, actions: input.actions.slice(0, 2) } : options
+      await registration.showNotification(input.title, withActions as NotificationOptions)
       return
     }
     const notification = new Notification(input.title, options)

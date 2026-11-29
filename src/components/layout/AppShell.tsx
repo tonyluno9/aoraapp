@@ -12,6 +12,8 @@ import { computeDayCapacity } from '@/lib/capacity'
 import { useLocationEngine } from '@/lib/location/useLocationEngine'
 import { useNotifications } from '@/lib/notifications/useNotifications'
 import { usePlanContext } from '@/lib/usePlanContext'
+import { useNotificationActions } from '@/lib/notifications/useNotificationActions'
+import { ArrivalPrompt } from '@/components/location/ArrivalPrompt'
 
 export function AppShell() {
   const location = useLocation()
@@ -31,6 +33,8 @@ export function AppShell() {
   // Ubicación (solo si la persona la activó) y avisos con la app abierta.
   useLocationEngine()
   useNotifications()
+  // Botones de los avisos (?accion=hecho, posponer…).
+  useNotificationActions()
 
   // Al cambiar de pantalla, el foco va al contenido para que el lector de pantalla
   // anuncie la nueva vista en lugar de quedarse en el enlace que se pulsó.
@@ -93,6 +97,7 @@ export function AppShell() {
       <BottomNav onCapture={() => startCapture({ mode: 'voz' })} />
       <CaptureSheet open={captureOpen} onClose={closeSheet} />
       <CommandPalette />
+      <ArrivalPrompt />
     </div>
   )
 }

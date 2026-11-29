@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useToast } from '@/components/ui'
 import { useAppStore } from '@/store/useAppStore'
+import { useUIStore } from '@/store/useUIStore'
 import type { Place, Task } from '@/lib/types'
 import { toDate } from '@/lib/dates'
 import { showLocalNotification } from '@/lib/notifications/local'
@@ -102,6 +103,8 @@ export function useLocationEngine(): void {
     function onArrival(event: ArrivalEvent) {
       const state = useAppStore.getState()
       const place = state.places.find((entry) => entry.id === event.placeId)
+      // "No preguntar otra vez aquí": en ese lugar no se pregunta ni se completa sola.
+      if (state.arrivalMutedPlaceIds.includes(event.placeId)) return
       const due = tasksAtArrival(state.tasks, event.placeId, event.at).filter((task) => !silenced.current.has(task.id))
       for (const task of due) {
         if (state.profile.autoCompleteOnArrival === 'automatico') {
@@ -114,20 +117,22 @@ export function useLocationEngine(): void {
           })
         } else {
           silenced.current.add(task.id)
-          toast({
-            message: `Llegaste a ${place?.name ?? 'tu lugar'}. ¿Ya hiciste "${task.title}"?`,
-            actionLabel: 'Sí, ya',
-            durationMs: 20000,
-            onAction: () => {
-              const current = useAppStore.getState().tasks.find((entry) => entry.id === task.id)
-              if (current && current.status !== 'completada') useAppStore.getState().toggleComplete(task.id)
-            },
+          // Tarjeta con "Sí, ya", "Todavía no" y "No preguntar otra vez aquí" (docs/09 §10).
+          useUIStore.getState().pushArrival({
+            taskId: task.id,
+            taskTitle: task.title,
+            placeId: event.placeId,
+            placeName: place?.name ?? 'tu lugar',
           })
           void showLocalNotification({
             title: `Llegaste a ${place?.name ?? 'tu lugar'}`,
             body: `¿Ya hiciste "${task.title}"?`,
             tag: `${task.id}:llegada`,
             url: `/tarea/${task.id}`,
+            actions: [
+              { action: 'hecho', title: 'Sí, ya' },
+              { action: 'todavia', title: 'Todavía no' },
+            ],
           })
         }
       }
