@@ -10,8 +10,13 @@ import type {
 } from '@/lib/types'
 import type { Suggestion } from '@/lib/capacity'
 import { SEED_INTEGRATIONS, buildSeed } from '@/lib/seed'
-import { scheduleTasks, type ScheduleResult } from '@/lib/scheduler'
-import { atMinutes, startOfDay, toDate } from '@/lib/dates'
+import {
+  planAllPending,
+  planMoveToDay,
+  type PlanContext,
+  type ScheduleResult,
+} from '@/lib/scheduler'
+import { startOfDay, toDate } from '@/lib/dates'
 import { uid } from '@/lib/id'
 
 /**
@@ -182,35 +187,8 @@ export const useAppStore = create<AppState>()(
 
       scheduleAllPending: () => {
         const state = get()
-        // Las bloqueadas (eventos de calendario) nunca se reacomodan.
-        const toPlace = state.tasks.filter(
-          (task) => !task.locked && task.status !== 'completada' && !task.scheduledAt,
-        )
-        const overdue = state.tasks.filter(
-          (task) => !task.locked && task.status === 'vencida' && task.scheduledAt !== null,
-        )
-        const now = new Date()
-        // Una fecha límite que ya pasó no puede respetarse: se busca el primer hueco libre
-        // y la nueva fecha límite pasa a ser el final de ese día.
-        const expired = (task: Task) =>
-          task.deadline !== null && toDate(task.deadline).getTime() < now.getTime()
-        const candidates = [...toPlace, ...overdue].map((task) =>
-          expired(task) ? { ...task, deadline: null } : task,
-        )
-        const busy = state.tasks.filter((task) => !candidates.some((item) => item.id === task.id))
-        const result = scheduleTasks(candidates, busy, state.availability, now)
-
-        set({
-          tasks: state.tasks.map((task) => {
-            const placement = result.placements.find((item) => item.taskId === task.id)
-            if (!placement) return task
-            const deadline = expired(task)
-              ? atMinutes(startOfDay(toDate(placement.scheduledAt)), 23 * 60 + 59).toISOString()
-              : task.deadline
-            return { ...task, scheduledAt: placement.scheduledAt, deadline, status: 'programada' }
-          }),
-        })
-
+        const { result, tasks } = planAllPending(state.tasks, planContextFrom(state, new Date()))
+        set({ tasks })
         return result
       },
 
@@ -227,17 +205,13 @@ export const useAppStore = create<AppState>()(
           const task = state.tasks.find((item) => item.id === suggestion.taskId)
           if (!task || task.locked) return false
           const others = state.tasks.filter((item) => item.id !== task.id)
-          const targetDay = startOfDay(toDate(suggestion.targetDateISO))
-          const now = new Date()
           // Se busca hueco solo en el día destino. Si ya no cabe, no se encima con nada.
-          const result = scheduleTasks(
-            [{ ...task, scheduledAt: null, deadline: atMinutes(targetDay, 23 * 60 + 59).toISOString() }],
+          const placement = planMoveToDay(
+            task,
             others,
-            state.availability,
-            targetDay.getTime() > now.getTime() ? targetDay : now,
-            0,
+            suggestion.targetDateISO,
+            planContextFrom(state, new Date()),
           )
-          const placement = result.placements[0]
           if (!placement) return false
           get().moveTask(task.id, placement.scheduledAt)
           return true
@@ -320,6 +294,11 @@ export const useAppStore = create<AppState>()(
     },
   ),
 )
+
+/** Contexto del planeador con todo lo que sabe el estado. */
+export function planContextFrom(state: Pick<AppState, 'availability'>, from: Date): PlanContext {
+  return { availability: state.availability, from }
+}
 
 /** Tareas visibles: las de un calendario desconectado no se muestran. */
 export function visibleTasks(tasks: Task[], integrations: Integration[]): Task[] {

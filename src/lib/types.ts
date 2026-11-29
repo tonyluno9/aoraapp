@@ -22,8 +22,139 @@ export interface Task {
   source: TaskSource
   externalOrigin?: ExternalOrigin
   reminderMin?: number
+  /** Repetición antigua (v2). Se sigue leyendo; las nuevas usan `recurrenceRule`. */
   recurrence?: Recurrence
+
+  /** Lugar donde ocurre la tarea. Sin lugar = no se calcula traslado. */
+  placeId?: string
+  /**
+   * 'presente' (por defecto): la persona está ocupada toda la duración.
+   * 'desatendida': una máquina trabaja sola (impresora 3D, lavadora, render); la persona
+   * solo está ocupada `setupMin` al arrancar y `teardownMin` al retirar.
+   */
+  attendance?: Attendance
+  /** Minutos para arrancar una tarea desatendida. */
+  setupMin?: number
+  /** Minutos para retirar o cerrar una tarea desatendida. */
+  teardownMin?: number
+  /** Recurso que usa (impresora, cuota de una herramienta…). */
+  resourceId?: string
+  /** Tarea madre cuando una tarea grande se parte en pasos. */
+  parentId?: string
+  /** Personas con las que se comparte (correos o identificadores). */
+  sharedWith?: string[]
+  recurrenceRule?: RecurrenceRule
+  /** Serie a la que pertenece una repetición; la plantilla usa su propio id. */
+  seriesId?: string
 }
+
+export type Attendance = 'presente' | 'desatendida'
+
+export interface RecurrenceRule {
+  freq: 'diaria' | 'semanal' | 'mensual'
+  /** 0 domingo a 6 sábado. En 'semanal' son los días; en 'diaria' limita a esos días. */
+  days?: number[]
+  /** Día del mes para 'mensual'; si el mes no lo tiene, ese mes se salta. */
+  dayOfMonth?: number
+  /** ISO; última fecha en la que puede haber repetición. */
+  until?: string
+}
+
+export type PlaceKind = 'casa' | 'escuela' | 'trabajo' | 'gimnasio' | 'tienda' | 'otro'
+
+export interface Place {
+  id: string
+  name: string
+  kind: PlaceKind
+  address?: string
+  lat?: number
+  lng?: number
+  /** Radio para "llegaste" y recordatorios por lugar, en metros. */
+  radiusM: number
+}
+
+export type TransportModeId = 'coche' | 'moto' | 'transporte' | 'bici' | 'pie'
+
+export interface TransportMode {
+  mode: TransportModeId
+  available: boolean
+  /** ISO de la fecha en la que vuelve a estar disponible ("el coche sale del taller el viernes"). */
+  until?: string
+  note?: string
+}
+
+/** Tramo semanal de minutos desde medianoche. */
+export interface ResourceWindow {
+  /** 0 domingo a 6 sábado. */
+  days: number[]
+  startMin: number
+  endMin: number
+}
+
+/**
+ * Algo que hace trabajos o solo está disponible a ciertas horas: una impresora 3D, una
+ * lavadora, o "mi límite de Claude se acaba a las 3" (disponible hasta las 15:00).
+ * Un recurso corre un trabajo a la vez.
+ */
+export interface Resource {
+  id: string
+  name: string
+  placeId?: string
+  /** Horario semanal en que se puede usar. Sin ventanas = siempre. */
+  windows?: ResourceWindow[]
+  /** Límites de un solo día: ese día solo se puede usar hasta `untilMin`. */
+  limits?: Array<{ date: string; untilMin: number }>
+}
+
+export interface TimeWindow {
+  startMin: number
+  endMin: number
+}
+
+export interface Profile {
+  age?: number
+  timezone: string
+  /** Minutos de sueño que quiere la persona. */
+  sleepTargetMin: number
+  /** Hora de dormir, minutos desde medianoche. */
+  bedtimeMin: number
+  /** Hora de despertar, minutos desde medianoche. */
+  wakeMin: number
+  /** Horas favoritas por categoría. Son preferencia, no regla. */
+  preferredWindows: Partial<Record<Category, TimeWindow>>
+  /** Descanso mínimo entre tareas, en minutos. */
+  breakMin: number
+  /** Traslado por defecto entre lugares distintos cuando no hay mapa. */
+  travelBufferMin: number
+  autoCompleteOnArrival: 'preguntar' | 'automatico'
+}
+
+export interface SleepLog {
+  /** yyyy-MM-dd del día en que se despertó. */
+  date: string
+  minutes: number
+}
+
+/** Restricción de un solo día: "hoy no puedo después de las 8". */
+export interface DayConstraint {
+  /** yyyy-MM-dd */
+  date: string
+  /** Desde qué hora sí puede (minutos desde medianoche). */
+  startMin?: number
+  /** Hasta qué hora puede (minutos desde medianoche). */
+  endMin?: number
+  note?: string
+}
+
+/** Datos del perfil que el intérprete saca de una frase. */
+export type ProfileUpdate =
+  | { kind: 'transporte'; mode: TransportModeId; available: boolean; until?: string; note?: string }
+  | { kind: 'disponibilidad-dia'; date: string; endMin?: number; startMin?: number }
+  | { kind: 'sueno'; sleepTargetMin: number }
+  | { kind: 'despertar'; wakeMin: number }
+  | { kind: 'edad'; age: number }
+  | { kind: 'limite-recurso'; resourceName: string; untilMin: number; date: string }
+  | { kind: 'lugar'; name: string; placeKind: PlaceKind; known: boolean; placeId?: string }
 
 export interface FixedBlock {
   id: string
@@ -32,6 +163,8 @@ export interface FixedBlock {
   days: number[]
   startMin: number
   endMin: number
+  /** Lugar donde ocurre el bloque (las clases en la escuela). */
+  placeId?: string
 }
 
 export interface Availability {

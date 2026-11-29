@@ -4,11 +4,11 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Keyboard, Mic, Sparkles } from 'lucide-react'
 import { Button, Field, Sheet, Textarea, useToast } from '@/components/ui'
 import { CapacityRing } from '@/components/brand/CapacityRing'
-import { useAppStore, visibleTasks } from '@/store/useAppStore'
+import { planContextFrom, useAppStore, visibleTasks } from '@/store/useAppStore'
 import { DEMO_DICTATION, STAGE_LABEL, interpretWithAI, type AIStage } from '@/lib/fakeAI'
-import { findTimeClash, scheduleTasks } from '@/lib/scheduler'
+import { findTimeClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
-import { formatTime, startOfDay, toDate } from '@/lib/dates'
+import { formatTime } from '@/lib/dates'
 import type { Task } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { ParsedTaskCard, type CaptureDraft } from './ParsedTaskCard'
@@ -90,25 +90,14 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       source: fromVoice ? 'voz' : 'texto',
     })
 
-    const pending = parsed.filter((item) => !item.scheduledAt).map(asTask)
-    // Las tareas con hora dicha ocupan su lugar: las flexibles de la misma frase no deben caer encima.
-    const withTime = parsed.filter((item) => item.scheduledAt).map(asTask)
-
-    // Se acomodan una por una: si la persona dijo un día ("mañana entregar…"), se busca hueco
-    // desde ese día y no antes; cada tarea colocada ocupa su lugar para la siguiente.
-    const now = new Date()
-    const busy: Task[] = [...tasks, ...withTime]
-    const result: ReturnType<typeof scheduleTasks> = { placements: [], conflicts: [] }
-    for (const task of pending) {
-      const item = parsed.find((entry) => entry.id === task.id)
-      const dayStart = item?.preferredDay ? startOfDay(toDate(item.preferredDay)) : null
-      const from = dayStart && dayStart.getTime() > now.getTime() ? dayStart : now
-      const single = scheduleTasks([task], busy, availability, from)
-      result.placements.push(...single.placements)
-      result.conflicts.push(...single.conflicts)
-      const placement = single.placements[0]
-      if (placement) busy.push({ ...task, scheduledAt: placement.scheduledAt, status: 'programada' })
-    }
+    // Las tareas con hora dicha ocupan su lugar: las flexibles de la misma frase no deben caer
+    // encima. Las demás se acomodan una por una: si la persona dijo un día ("mañana
+    // entregar…"), se busca hueco desde ese día y no antes.
+    const result = planCaptured(
+      parsed.map((item) => ({ task: asTask(item), preferredDay: item.preferredDay })),
+      tasks,
+      planContextFrom(useAppStore.getState(), new Date()),
+    )
 
     setDrafts(
       parsed.map((item) => {
