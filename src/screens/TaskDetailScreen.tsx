@@ -5,10 +5,14 @@ import { Screen } from '@/components/layout/Screen'
 import { Button, Card, EmptyState, Modal, buttonClasses, useToast } from '@/components/ui'
 import { TaskDetail } from '@/components/task/TaskDetail'
 import { TaskEditor } from '@/components/task/TaskEditor'
+import { TaskRelations } from '@/components/task/TaskRelations'
+import { usePlanContext } from '@/lib/usePlanContext'
+import { planContextFrom } from '@/store/useAppStore'
+import { leaveFor } from '@/lib/dayPlan'
 import { useAppStore } from '@/store/useAppStore'
 import { useTaskActions } from '@/lib/useTaskActions'
 import { computeDayCapacity } from '@/lib/capacity'
-import { nextSlotFor } from '@/lib/scheduler'
+import { planTasks } from '@/lib/scheduler'
 
 export function TaskDetailScreen() {
   const { id } = useParams<{ id: string }>()
@@ -19,6 +23,7 @@ export function TaskDetailScreen() {
   const updateTask = useAppStore((state) => state.updateTask)
   const moveTask = useAppStore((state) => state.moveTask)
   const { complete, postpone, remove } = useTaskActions()
+  const { plan, capacity: capacityOptions } = usePlanContext()
   const [confirming, setConfirming] = useState(false)
 
   const task = tasks.find((item) => item.id === id)
@@ -31,7 +36,7 @@ export function TaskDetailScreen() {
           description="Puede que la hayas eliminado o que el enlace sea viejo."
           action={
             <Link to="/hoy" className={buttonClasses({ variant: 'primary' })}>
-              Volver a Hoy
+              Volver a Inicio
             </Link>
           }
         />
@@ -40,16 +45,17 @@ export function TaskDetailScreen() {
   }
 
   const capacity = task.scheduledAt
-    ? computeDayCapacity(task.scheduledAt, tasks, availability)
+    ? computeDayCapacity(task.scheduledAt, tasks, availability, capacityOptions)
     : null
+  const leave = task.status !== 'completada' ? leaveFor(task, tasks, plan) : undefined
 
   const acomodar = () => {
-    const placement = nextSlotFor(
-      task,
+    const state = useAppStore.getState()
+    const placement = planTasks(
+      [{ ...task, scheduledAt: null }],
       tasks.filter((item) => item.id !== task.id),
-      availability,
-      new Date(),
-    )
+      planContextFrom(state, new Date()),
+    ).placements[0]
     if (!placement) {
       toast({ message: 'No encontré un hueco en las próximas tres semanas', tone: 'warn' })
       return
@@ -86,7 +92,7 @@ export function TaskDetailScreen() {
 
         <h2 className="text-title font-medium text-text">{task.title}</h2>
 
-        <TaskDetail task={task} capacity={capacity} />
+        <TaskDetail task={task} capacity={capacity} leave={leave} />
 
         {!task.scheduledAt && (
           <Card className="flex flex-wrap items-center justify-between gap-3">
@@ -101,6 +107,8 @@ export function TaskDetailScreen() {
         )}
 
         <TaskEditor task={task} onChange={(patch) => updateTask(task.id, patch)} />
+
+        <TaskRelations task={task} />
 
         <Card className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-col">
@@ -139,7 +147,7 @@ export function TaskDetailScreen() {
         }
       >
         <p className="text-body text-muted">
-          &ldquo;{task.title}&rdquo; dejará de aparecer en Hoy y en Semana.
+          &ldquo;{task.title}&rdquo; dejará de aparecer en Inicio y en Semana.
         </p>
       </Modal>
     </Screen>

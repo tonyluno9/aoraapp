@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
-import type { Category, Priority, Recurrence, Task } from '@/lib/types'
+import type { Category, Priority, Task } from '@/lib/types'
+import { useAppStore } from '@/store/useAppStore'
+import { ruleOf } from '@/lib/recurrence'
+import { TaskExtrasFields } from './TaskExtrasFields'
 import { CATEGORIES, PRIORITIES } from '@/lib/types'
 import { Card, Field, Input, Select, Textarea, Toggle } from '@/components/ui'
 import { atMinutes, dayKey, formatDuration, minutesOfDay, toDate } from '@/lib/dates'
@@ -14,6 +17,8 @@ interface TaskEditorProps {
 
 /** Todos los campos de una tarea, editables en línea. */
 export function TaskEditor({ task, onChange }: TaskEditorProps) {
+  const places = useAppStore((state) => state.places)
+  const resources = useAppStore((state) => state.resources)
   const scheduled = task.scheduledAt ? toDate(task.scheduledAt) : null
 
   const setDay = (value: string) => {
@@ -150,26 +155,18 @@ export function TaskEditor({ task, onChange }: TaskEditorProps) {
           )}
         </Field>
 
-        <Field label="Repetición">
-          {(props) => (
-            <Select
-              {...props}
-              value={task.recurrence ?? 'ninguna'}
-              onChange={(event) =>
-                onChange({
-                  recurrence:
-                    event.target.value === 'ninguna'
-                      ? null
-                      : (event.target.value as Exclude<Recurrence, null>),
-                })
-              }
-            >
-              <option value="ninguna">No se repite</option>
-              <option value="diaria">Diaria</option>
-              <option value="semanal">Semanal</option>
-            </Select>
-          )}
-        </Field>
+      </div>
+
+      <div className="flex flex-col gap-3 border-t border-line pt-4">
+        <p className="text-aux text-muted">Lugar, presencia, recurso y repetición</p>
+        <TaskExtrasFields
+          value={{ ...task, recurrenceRule: task.recurrenceRule ?? ruleOf(task) ?? undefined }}
+          places={places}
+          resources={resources}
+          onChange={(patch) =>
+            onChange('recurrenceRule' in patch ? { ...patch, recurrence: null } : patch)
+          }
+        />
       </div>
 
       <div className="flex items-center justify-between gap-4 border-t border-line pt-4">

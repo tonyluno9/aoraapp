@@ -247,43 +247,50 @@ export function nextUp(now: Date, tasks: Task[], ctx: DayPlanContext, limit = 2)
         teardownMin: task.teardownMin ?? DEFAULT_TEARDOWN_MIN,
       }
     }
-    const placeId = taskPlace(task, ctx.resources)
-    if (!placeId) return item
-    const plan = buildDayPlan(start, tasks, ctx)
-    const startMin = minutesOfDay(start)
-    const inbound = plan.travel.find((leg) => leg.arriveMin === startMin && leg.toPlaceId === placeId)
-    if (inbound) {
-      item.leave = {
-        atISO: new Date(start.getTime() - inbound.minutes * 60000).toISOString(),
-        minutes: inbound.minutes,
-        mode: inbound.mode,
-        source: inbound.source,
-        fromPlaceId: inbound.fromPlaceId,
-      }
-      return item
-    }
-    // Lo primero del día con lugar: se sale de casa.
-    const earlier = plan.segments.some(
-      (segment) => segment.placeId && segment.startMin < startMin && segment.taskId !== task.id,
-    )
-    const home = ctx.places?.find((place) => place.kind === 'casa')
-    if (!earlier && home && home.id !== placeId) {
-      const leg = travelBetween(home.id, placeId, start, {
-        places: ctx.places,
-        transport: ctx.transport,
-        lookup: ctx.lookup,
-        bufferMin: ctx.profile?.travelBufferMin,
-      })
-      if (leg) {
-        item.leave = {
-          atISO: new Date(start.getTime() - leg.minutes * 60000).toISOString(),
-          minutes: leg.minutes,
-          mode: leg.mode,
-          source: sourceOf(ctx.lookup, home.id, placeId, leg.mode),
-          fromPlaceId: home.id,
-        }
-      }
-    }
+    const leave = leaveFor(task, tasks, ctx)
+    if (leave) item.leave = leave
     return item
   })
+}
+
+/**
+ * Hora de salida hacia una tarea con lugar: desde lo anterior del día o, si es lo primero del
+ * día con lugar, desde casa. Sin lugar o sin traslado, undefined.
+ */
+export function leaveFor(task: Task, tasks: Task[], ctx: DayPlanContext): NextItem['leave'] {
+  if (!task.scheduledAt) return undefined
+  const placeId = taskPlace(task, ctx.resources)
+  if (!placeId) return undefined
+  const start = toDate(task.scheduledAt)
+  const plan = buildDayPlan(start, tasks, ctx)
+  const startMin = minutesOfDay(start)
+  const inbound = plan.travel.find((leg) => leg.arriveMin === startMin && leg.toPlaceId === placeId)
+  if (inbound) {
+    return {
+      atISO: new Date(start.getTime() - inbound.minutes * 60000).toISOString(),
+      minutes: inbound.minutes,
+      mode: inbound.mode,
+      source: inbound.source,
+      fromPlaceId: inbound.fromPlaceId,
+    }
+  }
+  const earlier = plan.segments.some(
+    (segment) => segment.placeId && segment.startMin < startMin && segment.taskId !== task.id,
+  )
+  const home = ctx.places?.find((place) => place.kind === 'casa')
+  if (earlier || !home || home.id === placeId) return undefined
+  const leg = travelBetween(home.id, placeId, start, {
+    places: ctx.places,
+    transport: ctx.transport,
+    lookup: ctx.lookup,
+    bufferMin: ctx.profile?.travelBufferMin,
+  })
+  if (!leg) return undefined
+  return {
+    atISO: new Date(start.getTime() - leg.minutes * 60000).toISOString(),
+    minutes: leg.minutes,
+    mode: leg.mode,
+    source: sourceOf(ctx.lookup, home.id, placeId, leg.mode),
+    fromPlaceId: home.id,
+  }
 }
