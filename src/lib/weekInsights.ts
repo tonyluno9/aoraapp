@@ -113,7 +113,7 @@ export function weekSummary(
 
   return {
     percent,
-    overloaded: overloaded.length > 0 || scheduledMin > availableMin,
+    overloaded: availableMin > 0 ? scheduledMin > availableMin : scheduledMin > 0,
     scheduledMin,
     availableMin,
     freeMin,

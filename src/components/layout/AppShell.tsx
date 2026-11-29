@@ -11,12 +11,14 @@ import { useShortcuts } from '@/lib/useShortcuts'
 import { computeDayCapacity } from '@/lib/capacity'
 import { useLocationEngine } from '@/lib/location/useLocationEngine'
 import { useNotifications } from '@/lib/notifications/useNotifications'
+import { usePlanContext } from '@/lib/usePlanContext'
 
 export function AppShell() {
   const location = useLocation()
   const navigate = useNavigate()
   const captureOpen = useUIStore((state) => state.captureOpen)
   const openCapture = useUIStore((state) => state.openCapture)
+  const startCapture = useUIStore((state) => state.startCapture)
   const closeCapture = useUIStore((state) => state.closeCapture)
   const setPalette = useUIStore((state) => state.setPalette)
   const availability = useAppStore((state) => state.availability)
@@ -59,7 +61,8 @@ export function AppShell() {
     if (location.pathname === '/capturar') navigate('/hoy')
   }
 
-  const todayCapacity = computeDayCapacity(new Date(), tasks, availability)
+  const { capacity: capacityOptions } = usePlanContext()
+  const todayCapacity = computeDayCapacity(new Date(), tasks, availability, capacityOptions)
 
   // Las pantallas de adentro solo se ven con sesión iniciada.
   if (!onboarded) return <Navigate to="/bienvenida" replace />
@@ -87,7 +90,7 @@ export function AppShell() {
         </main>
       </div>
 
-      <BottomNav onCapture={openCapture} />
+      <BottomNav onCapture={() => startCapture({ mode: 'voz' })} />
       <CaptureSheet open={captureOpen} onClose={closeSheet} />
       <CommandPalette />
     </div>

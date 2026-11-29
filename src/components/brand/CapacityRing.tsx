@@ -1,11 +1,12 @@
 import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/cn'
 
-export type RingSize = 'sm' | 'md' | 'lg'
+export type RingSize = 'sm' | 'md' | 'mid' | 'lg'
 
 const GEOMETRY: Record<RingSize, { box: number; stroke: number }> = {
   sm: { box: 28, stroke: 3 },
   md: { box: 56, stroke: 5 },
+  mid: { box: 88, stroke: 7 },
   lg: { box: 132, stroke: 9 },
 }
 
@@ -87,12 +88,12 @@ export function CapacityRing({
             <span
               className={cn(
                 'font-medium tabular-nums',
-                size === 'lg' ? 'text-title' : 'text-micro',
+                size === 'lg' ? 'text-title' : size === 'mid' ? 'text-subtitle' : 'text-micro',
                 overloaded ? 'text-warn' : 'text-text',
               )}
             >
               {Math.round(value)}
-              <span className={size === 'lg' ? 'text-subtitle text-muted' : 'text-muted'}>%</span>
+              <span className={size === 'lg' ? 'text-subtitle text-muted' : size === 'mid' ? 'text-aux text-muted' : 'text-muted'}>%</span>
             </span>
           )}
         </span>

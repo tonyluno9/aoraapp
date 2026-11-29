@@ -4,7 +4,7 @@ import { PALETTE_SHORTCUT } from '@/lib/platform'
 import { Mic, Search } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { Logo } from '@/components/brand/Logo'
-import { SCREEN_TITLE } from './navItems'
+import { screenTitle } from './navItems'
 
 interface TopBarProps {
   onCapture: () => void
@@ -13,9 +13,7 @@ interface TopBarProps {
 
 export function TopBar({ onCapture, onSearch }: TopBarProps) {
   const location = useLocation()
-  const title = location.pathname.startsWith('/tarea/')
-    ? 'Tarea'
-    : (SCREEN_TITLE[location.pathname] ?? 'AORAA Task')
+  const title = screenTitle(location.pathname)
 
   useEffect(() => {
     document.title = title === 'AORAA Task' ? title : `${title} · AORAA Task`

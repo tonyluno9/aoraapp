@@ -5,7 +5,7 @@ import { AppShell } from '@/components/layout/AppShell'
 import { WelcomeScreen } from '@/screens/WelcomeScreen'
 import { SignInScreen } from '@/screens/SignInScreen'
 import { ScheduleSetupScreen } from '@/screens/ScheduleSetupScreen'
-import { TodayScreen } from '@/screens/TodayScreen'
+import { HomeScreen } from '@/screens/HomeScreen'
 import { WeekScreen } from '@/screens/WeekScreen'
 import { OverloadScreen } from '@/screens/OverloadScreen'
 import { TaskDetailScreen } from '@/screens/TaskDetailScreen'
@@ -40,8 +40,9 @@ export default function App() {
             <Route path="/entrar" element={<SignInScreen />} />
 
             <Route element={<AppShell />}>
-              <Route path="/hoy" element={<TodayScreen />} />
-              <Route path="/capturar" element={<TodayScreen />} />
+              <Route path="/hoy" element={<HomeScreen />} />
+              <Route path="/inicio" element={<Navigate to="/hoy" replace />} />
+              <Route path="/capturar" element={<HomeScreen />} />
               <Route path="/semana" element={<WeekScreen />} />
               <Route path="/sobrecarga" element={<OverloadScreen />} />
               <Route path="/pendientes" element={<PendingScreen />} />
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="/conexiones" element={<ConnectionsScreen />} />
               <Route path="/planes" element={<PlansScreen />} />
               <Route path="/perfil" element={<ProfileScreen />} />
+              <Route path="/ajustes" element={<ProfileScreen />} />
             </Route>
 
             <Route path="*" element={<Navigate to="/hoy" replace />} />

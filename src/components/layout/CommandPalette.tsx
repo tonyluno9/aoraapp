@@ -16,6 +16,9 @@ import {
   Sun,
   UserRound,
   Wand2,
+  BarChart3,
+  MapPin,
+  SunMoon,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useUIStore } from '@/store/useUIStore'
@@ -45,6 +48,7 @@ export function CommandPalette() {
   const open = useUIStore((state) => state.paletteOpen)
   const setPalette = useUIStore((state) => state.setPalette)
   const openCapture = useUIStore((state) => state.openCapture)
+  const startCapture = useUIStore((state) => state.startCapture)
   const askAssistant = useUIStore((state) => state.askAssistant)
   const toggleComplete = useAppStore((state) => state.toggleComplete)
   const tasks = useVisibleTasks()
@@ -71,7 +75,7 @@ export function CommandPalette() {
     }
 
     const base: Command[] = [
-      { id: 'nav-hoy', label: 'Ir a Hoy', hint: 'Pantalla principal', icon: Sun, run: go('/hoy') },
+      { id: 'nav-hoy', label: 'Ir a Inicio', hint: 'Captura y tu semana', icon: Sun, run: go('/hoy') },
       {
         id: 'nav-semana',
         label: 'Ir a Semana',
@@ -123,17 +127,53 @@ export function CommandPalette() {
       },
       {
         id: 'nav-perfil',
-        label: 'Ir a Perfil',
-        hint: 'Tu cuenta',
+        label: 'Ir a Ajustes',
+        hint: 'Perfil, sueño, lugares, transporte y más',
         icon: UserRound,
-        run: go('/perfil'),
+        run: go('/ajustes'),
+      },
+      {
+        id: 'dictar',
+        label: 'Dictar una tarea',
+        hint: 'Abre la captura con el micrófono',
+        icon: Mic,
+        run: () => {
+          setPalette(false)
+          startCapture({ mode: 'voz' })
+        },
+      },
+      {
+        id: 'nav-repaso',
+        label: 'Ir a Repaso',
+        hint: 'Cómo te fue esta semana',
+        icon: BarChart3,
+        run: go('/repaso'),
+      },
+      {
+        id: 'nav-lugares',
+        label: 'Lugares y traslados',
+        hint: 'Casa, escuela, gimnasio…',
+        icon: MapPin,
+        run: go('/ajustes/lugares'),
+      },
+      {
+        id: 'tema',
+        label: 'Cambiar el tema',
+        hint: 'Sistema, oscuro o claro',
+        icon: SunMoon,
+        run: () => {
+          setPalette(false)
+          const order = ['sistema', 'oscuro', 'claro'] as const
+          const current = useAppStore.getState().theme
+          useAppStore.getState().setTheme(order[(order.indexOf(current) + 1) % order.length])
+        },
       },
       {
         id: 'nav-horario',
         label: 'Configurar horario',
         hint: 'Días, horas y bloques fijos',
         icon: Sliders,
-        run: go('/configurar-horario'),
+        run: go('/ajustes/horario'),
       },
       {
         id: 'nav-bienvenida',
@@ -204,7 +244,7 @@ export function CommandPalette() {
         : []
 
     return [...assistantCommands, ...taskCommands, ...filteredBase]
-  }, [query, tasks, navigate, openCapture, setPalette, toggleComplete, askAssistant])
+  }, [query, tasks, navigate, openCapture, setPalette, toggleComplete, askAssistant, startCapture])
 
   useEffect(() => {
     setCursor(0)
