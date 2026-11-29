@@ -88,6 +88,28 @@ export async function pullFromServer(): Promise<boolean> {
   }
 }
 
+/**
+ * Sube (upsert, idempotente) los lugares, recursos y medios de transporte de este navegador.
+ * Los que la app trae por defecto (Casa, Escuela, Gimnasio…) nunca "cambian", así que el
+ * observador del store no los sube; sin ellos en el servidor, una tarea con lugar falla por
+ * llave foránea y termina descartada. Se mandan directo, no por la cola: en la cola quedarían
+ * detrás de la tarea que los necesita.
+ */
+export async function sendReferences(): Promise<number> {
+  const client = await getSupabase()
+  if (!client || !userId) return 0
+  const state = synced(useAppStore.getState())
+  const ops = diffToOps({ ...state, places: [], resources: [], transport: [] }, state, userId)
+  const send = supabaseSender(client)
+  let sent = 0
+  for (const op of ops) {
+    const result = await send(op).catch(() => ({ ok: false as const, retry: true, error: 'red' }))
+    if (result.ok) sent += 1
+    else console.warn('No se pudo subir un lugar, recurso o transporte', result.error)
+  }
+  return sent
+}
+
 async function onSession(session: Session | null) {
   if (!session) {
     userId = null
@@ -102,6 +124,7 @@ async function onSession(session: Session | null) {
   if (!alreadyMigrated(userId)) {
     await migrateLocal(synced(useAppStore.getState()), userId, outbox)
   }
+  await sendReferences()
   await pullFromServer()
   watchStore()
   scheduleFlush(0)

@@ -197,3 +197,28 @@ describe('sincronización por diferencias', () => {
     expect(localStorage.getItem('aoraa-migrated-user-x')).not.toBeNull()
   })
 })
+
+describe('lugares por defecto al iniciar sesión', () => {
+  it('se generan upserts de lugares y transportes aunque nunca hayan "cambiado"', () => {
+    const state: SyncedState = {
+      user: SEED_USER,
+      availability: SEED_AVAILABILITY,
+      tasks: [],
+      profile: DEFAULT_PROFILE,
+      places: SEED_PLACES,
+      transport: SEED_TRANSPORT,
+      resources: [],
+      sleepLogs: [],
+      dayConstraints: [],
+      locationReminders: [],
+    }
+    // Lo mismo que hace sendReferences: comparar contra un estado sin referencias.
+    const ops = diffToOps({ ...state, places: [], resources: [], transport: [] }, state, 'u')
+    const places = ops.filter((op) => op.kind === 'upsert' && op.table === 'places')
+    const transport = ops.filter((op) => op.kind === 'upsert' && op.table === 'transport_modes')
+    expect(places).toHaveLength(SEED_PLACES.length)
+    expect(transport).toHaveLength(SEED_TRANSPORT.length)
+    // Solo referencias: nada de tareas ni perfil.
+    expect(ops.every((op) => ['places', 'resources', 'transport_modes'].includes(op.table))).toBe(true)
+  })
+})
