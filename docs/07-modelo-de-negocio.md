@@ -329,10 +329,10 @@ Cifras en pesos. En el mes 12, con 2,800 usuarios: si paga el 1.5% (42 Pro), el 
 | --- | --- | --- |
 | 1. Intérprete local primero | Si la app entiende la frase sola, no llama a nadie | La mayoría de las llamadas |
 | 2. Cuotas en el servidor | Antes de llamar a la IA, una función de Supabase revisa la cuota del usuario (por día, por semana y por mes) en la base de datos; la app no puede saltársela | Usuarios que modifiquen la app |
-| 3. Límite por minuto | Máximo 6 llamadas a la IA por minuto por usuario y 1 reorganización en curso a la vez | Scripts y ráfagas |
+| 3. Límite por minuto | Máximo de llamadas a la IA por minuto por usuario: 4 sin cuenta, 6 en Gratis y 12 en Pro (`plan_quotas`), y 1 reorganización en curso a la vez | Scripts y ráfagas |
 | 4. Tope de longitud | Máximo 600 caracteres por frase; tope de salida de 300, 400 y 1,200 tokens según la llamada | Mensajes gigantes que inflan la entrada y la salida |
 | 5. Temas ajenos | Reglas locales que detectan peticiones fuera de agenda (poemas, tareas escolares que no son planear, código); se rechazan sin llamar a la IA, y si llegan a la IA, la respuesta es un "fuera de tema" de pocos tokens. Cuentan contra la cuota | Usar AORAA como chat gratis |
-| 6. Tope de escalamiento a Sonnet | Gratis: 2 al mes. Pro: 30 al mes; después todo se queda en Haiku | El modelo caro, que cuesta 20 veces más |
+| 6. Tope de escalamiento a Sonnet | Gratis: 2 al mes. Pro: 3 al día y 30 al mes; después todo se queda en Haiku | El modelo caro, que cuesta 20 veces más |
 | 7. Freno global de gasto | Si el gasto del día pasa de 3 veces el promedio de los últimos 7 días, la IA se apaga para todos y la app sigue en modo local con un aviso | Un ataque o un error de código |
 | 8. Cuentas falsas | La IA solo se activa con correo verificado; límite blando de cuentas nuevas por dispositivo y dirección IP | Multiplicar cuentas para multiplicar cuotas |
 
