@@ -526,17 +526,28 @@ erDiagram
 - **`integration_tokens`** guarda también el estado de sincronización (`sync_state`, `watch`) porque es información de servicio que el cliente no debe leer ni escribir.
 - **Índices principales:** `tasks (user_id, scheduled_at)`, `tasks (user_id, deadline) where completed_at is null and deleted_at is null`, `tasks (series_id, occurrence_date) unique`, `notifications (send_at) where sent_at is null and canceled_at is null`, `ai_usage (user_id, created_at)`, `ai_usage (created_at)`, `external_links (integration_id, external_id) unique`, `places (user_id)`, `task_shares (shared_with_user_id)`, `task_shares (shared_with_email) where shared_with_user_id is null`.
 
-### 5.3 Funciones SQL (confirmar tras implementación)
+### 5.3 Funciones SQL
 
 | Función | Tipo | Qué hace |
 |---|---|---|
 | `handle_new_user()` | trigger, security definer | Crea `profiles`, `preferences`, `availability`. |
-| `consume_quota(p_user uuid, p_action text, p_cost numeric default 0) returns jsonb` | security definer, solo `service_role` | Revisa `plan_quotas` del plan del usuario para cada periodo; si alguno se pasa devuelve `{ok:false, reason, resets_at}`; si no, incrementa `usage_counters` en la misma transacción (`insert … on conflict do update set count = count + 1`). |
-| `refund_quota(p_user, p_action)` | security definer | Devuelve una unidad si la llamada falló por error del proveedor. |
-| `register_strike(p_user, p_reason) returns timestamptz` | security definer | Suma strike en `ai_blocks` y devuelve `blocked_until` si aplica. |
-| `task_status(t tasks, now timestamptz) returns text` | immutable-ish | Estado derivado (§6) para vistas y para `notify`. |
-| `accept_share(p_share uuid)` | security definer | Liga una invitación por correo al usuario actual. |
-| `is_task_visible(p_task uuid)` | stable, security definer | `true` si el usuario es dueño o tiene `task_shares` aceptado (usado en políticas RLS). |
+| `handle_user_converted()` | trigger, security definer | Al convertir una cuenta anónima en permanente, pasa `anonimo` → `gratis`. |
+| `consume_quota(p_user uuid, p_action text, p_cost numeric default 0, p_amount int default 1, p_user_cap numeric default null, p_global_cap numeric default null) returns jsonb` | security definer, solo `service_role` | Traduce la acción a su bolsa (`quota_bucket`) y revisa el límite por minuto (`all/minuto`, solo IA), el tope de costo del mes (plan y `p_user_cap`), el tope global (`p_global_cap`, tabla `usage_global`) y cada periodo de la bolsa. Si algo se pasa devuelve `{ok:false, reason, bucket, resets_at, retry_after_s}` (`reason`: `rate_limited`, `quota_exceeded`, `cost_cap`, `not_in_plan`); si no, incrementa todo en la misma transacción y devuelve `{ok:true, bucket, remaining, resets_at}`. Sin fila de cuota para la bolsa: falla cerrado. |
+| `refund_quota(p_user, p_action, p_amount default 1)` | security definer, solo `service_role` | Devuelve unidades (caché, error del proveedor, salida vacía). El límite por minuto no se devuelve. |
+| `record_ai_cost(p_user, p_cost)` | security definer, solo `service_role` | Suma el costo real a `usage_counters (all, mes)` y a `usage_global`. |
+| `register_strike(p_user, p_reason) returns timestamptz` | security definer, solo `service_role` | Guarda el strike en `ai_strikes`: 3 en 10 min → 15 min; 10 en 24 h → 24 h; 3.er bloqueo de 24 h en 30 días → `revision`. Devuelve `blocked_until` o null. |
+| `quota_bucket(text)`, `quota_period_start(text, timestamptz)`, `quota_period_end(text, timestamptz)` | puras | Bolsa de una acción y periodos en `America/Mexico_City` (día, semana desde el lunes, mes). |
+| `report_local_captures(p_count int)` | security definer, `authenticated` | Suma capturas resueltas sin IA (`usage_counters`, acción `local_capture`). |
+| `start_pro_trial() returns timestamptz` | security definer, `authenticated` | Prueba de 14 días de Pro, una vez por cuenta permanente. |
+| `task_status(t tasks, p_now timestamptz default now(), p_tz text default 'America/Mexico_City') returns text` | stable | Estado derivado (§6) para vistas y para `notify`. |
+| `accept_share(p_share uuid) returns boolean` | security definer | Liga una invitación por correo al usuario actual. |
+| `is_task_visible(p_task)`, `can_edit_task(p_task)`, `owns_task(p_task)` | stable, security definer | Visibilidad, edición (rol `editar`) y propiedad de una tarea; las usan las políticas RLS. |
+| `enqueue_task_sync()` | trigger, security definer | Encola en `sync_queue` (una fila por tarea e integración de dos sentidos) los cambios de tareas no bloqueadas; ignora lo que escribe el servicio. |
+| `cancel_task_notifications()` | trigger, security definer | Al completar o borrar una tarea cancela sus avisos y desactiva sus recordatorios por lugar. |
+| `claim_due_notifications(p_limit int)` | security definer, solo `service_role` | Reserva los avisos que tocan con `for update skip locked` (lo usa `notify`). |
+| `invoke_edge_function(name, body)`, `dispatch_sync_queue()`, `schedule_aoraa_jobs()`, `unschedule_aoraa_jobs()` | security definer, solo servicio / SQL Editor | Llamadas de `pg_cron` a las funciones con los secretos de Vault, y alta/baja de los jobs. |
+
+**Agregado en la implementación.** Tablas de servicio sin políticas RLS: `sync_queue`, `webhook_events`, `ai_strikes`, `ai_block_events`, `usage_global`. Columnas: `profiles.billing_provider`, `billing_subscription_id`, `trial_started_at`; `preferences.peak_multiplier`, `ai_enabled`; `integrations.error_count`, `next_retry_at`; `notifications.attempts`, `claimed_until`, `traffic_checked_at`; `weekly_reviews.content`; `ai_batches.collected_at`. `transport_modes.mode` y `travel_times.mode` usan `coche, moto, transporte_publico, bici, a_pie`; el contrato de funciones usa `coche, moto, transporte, bici, pie` y `travel` traduce. `integrations.provider` usa los ids del contrato (`microsoft` en lugar de `microsoft_calendar` y `microsoft_todo`). `notifications.dedupe_key` es único por persona (`unique (user_id, dedupe_key)`). Migraciones con los nombres de §9.
 
 ### 5.4 Resumen de seguridad por filas (RLS)
 
@@ -811,7 +822,7 @@ sequenceDiagram
 
 ## 8. Contratos de las Edge Functions
 
-Todas responden JSON `{ ok: boolean, … }` y errores `{ ok: false, error: <código>, message_es, retry_after_s? }`. CORS: solo `ALLOWED_ORIGINS` (GitHub Pages y `localhost:5173`). Nombres y rutas: confirmar tras implementación.
+Todas responden JSON `{ ok: boolean, … }` y errores `{ ok: false, error: <código>, message_es, retry_after_s? }`. CORS: solo `ALLOWED_ORIGINS` (GitHub Pages y `localhost:5173`). Tipos de entrada y salida: `supabase/functions/_shared/contracts.ts`.
 
 | Función | Método y ruta | Auth | Entrada | Salida |
 |---|---|---|---|---|
@@ -820,27 +831,28 @@ Todas responden JSON `{ ok: boolean, … }` y errores `{ ok: false, error: <cód
 | `places` | `POST /functions/v1/places` | JWT | `{op: 'autocomplete'|'details'|'geocode', input?, place_id?, session_token, bias?: {lat,lng}}` | `{ok, suggestions?, place?: {name, address, lat, lng, google_place_id}}` |
 | `oauth-start` | `GET /functions/v1/oauth-start?provider=` | JWT | — | `{ok, url}` |
 | `oauth-callback` | `GET /functions/v1/oauth-callback` | `state` | `code`, `state` | 302 a `APP_URL/conexiones?ok=` o `?error=` |
-| `sync-<proveedor>` | `POST /functions/v1/sync-google` (etc.) | JWT o `CRON_SECRET` | `{integration_id?, mode: 'full'|'incremental', action?: 'resolve', link_id?, keep?: 'local'|'remote'}` | `{ok, changes: {in, out, conflicts}}` |
+| `sync-<proveedor>` | `POST /functions/v1/sync-google` (etc.) | JWT o `CRON_SECRET` | `{integration_id?, mode: 'full'|'incremental', action?: 'resolve', link_id?, keep?: 'local'|'remote'}`. El cron agrega `scope: 'poll'|'outbox'`. `sync-apple` acepta `{op: 'connect', username, password}` y `{op: 'connect_public', url}`; `sync-notion`, `{op: 'list_databases'}` | `{ok, changes: {in, out, conflicts}}`; `list_databases`: `{ok, databases}` |
 | `webhook-<proveedor>` | `POST` | firma del proveedor | payload del proveedor | 200 rápido; trabajo en segundo plano (`EdgeRuntime.waitUntil`) |
-| `ics` | `GET /functions/v1/ics/<token>.ics` | token del feed | — | `text/calendar` |
+| `ics` | `GET /functions/v1/ics/<token>.ics` y `POST /functions/v1/ics` | token del feed; JWT para el POST | POST: `{op: 'create'|'rotate'|'revoke'}` | `text/calendar`; POST: `{ok, url, webcal}` |
 | `notify` | `POST` | `CRON_SECRET` | — | `{ok, sent, failed}` |
 | `weekly-review` | `POST` | `CRON_SECRET` | `{op: 'submit'|'collect'}` | `{ok, batch_id?}` |
 | `account` | `POST` | JWT | `{op: 'export'|'delete'|'import_local', payload?}` | `{ok, data?}` |
 | `maintenance` | `POST` | `CRON_SECRET` | `{job?}` | `{ok}` |
 | `billing-webhook` | `POST` | firma del proveedor de pago | evento | 200 |
 
-### Trabajos de `pg_cron` (confirmar tras implementación)
+### Trabajos de `pg_cron`
 
 | Nombre | Horario | Llama a |
 |---|---|---|
 | `aoraa-notify` | `* * * * *` | `notify` |
+| `aoraa-sync-push` | `* * * * *` | `dispatch_sync_queue()`: cada `sync-<proveedor>` con `scope: 'outbox'`, solo si tiene filas en `sync_queue` |
 | `aoraa-sync-poll` | `*/15 * * * *` | `sync-google`, `sync-microsoft`, `sync-notion`, `sync-todoist`, `sync-apple` (modo incremental, solo integraciones sin webhook vivo) |
 | `aoraa-classroom-poll` | `0 */2 * * *` | `sync-classroom` |
 | `aoraa-maintenance` | `0 9 * * *` (03:00 Ciudad de México) | `maintenance` |
 | `aoraa-weekly-submit` | `0 0 * * 1` (domingo 18:00 CDMX) | `weekly-review` `submit` |
 | `aoraa-weekly-collect` | `*/15 * * * *` | `weekly-review` `collect` (si hay batches abiertos) |
 
-`pg_cron` usa UTC. La llave para llamar a las funciones se guarda en Vault (`vault.create_secret`) y se lee en el job con `vault.decrypted_secrets`; nunca en texto plano en la definición del job.
+`pg_cron` usa UTC. Los jobs se crean con `select public.schedule_aoraa_jobs();` (migración `20261130000700_cron.sql`) después de guardar en Vault `project_url` y `cron_secret` (el valor de `CRON_SECRET`, no la llave de servicio). Cada job llama a `public.invoke_edge_function()`, que lee los secretos con `vault.decrypted_secrets`: nunca van en texto plano en la definición del job.
 
 ## 9. Estructura de carpetas
 
@@ -918,11 +930,12 @@ aoraapp/
 │       ├── sync-google/  sync-classroom/  sync-microsoft/  sync-notion/  sync-todoist/  sync-apple/
 │       ├── webhook-google/  webhook-microsoft/  webhook-notion/  webhook-todoist/
 │       ├── ics/  notify/  weekly-review/  account/  maintenance/  billing-webhook/
-│       └── tests/                     Deno: *.test.ts
+│       ├── deno.json                  nodeModulesDir none (el package.json de la raíz es de la app)
+│       └── (pruebas)                  Vitest: _shared/**/*.test.ts
 └── capacitor/ (fase C)                ios/, android/, capacitor.config.ts
 ```
 
-**Código compartido navegador ↔ Deno:** los módulos puros de `src/lib` que el servidor necesita (`dates`, `status`, `recurrence`, `ai/offTopic`, `ai/compactAgenda`) no deben usar el alias `@/` ni APIs del navegador. Si el empaquetado de `supabase functions deploy` no resuelve rutas fuera de `supabase/functions`, un script `npm run sync:shared` los copia a `_shared/domain/` antes de desplegar (confirmar tras implementación).
+**Código compartido navegador ↔ Deno:** el servidor no importa nada de `src/`. Lo que necesita vive en `supabase/functions/_shared/logic/` (prefiltro, cuotas, costos, validación, ICS, recurrencia, traslados por regla, criptografía) y `_shared/providers/` (mapeadores y clientes de cada proveedor): TypeScript sin `Deno.`, `npm:` ni `jsr:`, probado con Vitest (`supabase/functions/**/*.test.ts`). Las dependencias de Deno tienen versión fija en `_shared/deps.ts`; `_shared/sync/` tiene el motor y los adaptadores de sincronización. El navegador solo importa el contrato `_shared/contracts.ts`. Una prueba compara las reglas de traslado del servidor con `src/lib/travel.ts`.
 
 ## 10. Cambios al motor de agendado (resumen)
 
