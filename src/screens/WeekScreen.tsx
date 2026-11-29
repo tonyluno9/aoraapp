@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Screen } from '@/components/layout/Screen'
 import { WeekGrid } from '@/components/calendar/WeekGrid'
 import { Button, Card, Skeleton, useToast } from '@/components/ui'
 import { useAppStore, useVisibleTasks } from '@/store/useAppStore'
+import { useUIStore } from '@/store/useUIStore'
+import { AssistantBox } from '@/components/assistant/AssistantBox'
 import { useSkeleton } from '@/lib/useSkeleton'
 import { computeDayCapacity } from '@/lib/capacity'
 import { findTimeClash } from '@/lib/scheduler'
@@ -29,6 +31,15 @@ export function WeekScreen() {
   const moveTask = useAppStore((state) => state.moveTask)
 
   const [anchor, setAnchor] = useState(() => weekStart(new Date()))
+  // Lo que se pidió desde la paleta de comandos ("Pídele un cambio a tu semana").
+  const request = useUIStore((state) => state.assistantRequest)
+  const clearRequest = useUIStore((state) => state.clearAssistantRequest)
+  const [assistantSeed, setAssistantSeed] = useState<{ text: string; at: number } | null>(null)
+  useEffect(() => {
+    if (!request) return
+    setAssistantSeed(request)
+    clearRequest()
+  }, [request, clearRequest])
   const days = weekDates(anchor)
   const visibleIds = new Set(tasks.map((item) => item.id))
 
@@ -110,6 +121,14 @@ export function WeekScreen() {
             </Button>
           </div>
         </header>
+
+        <Card>
+          <AssistantBox
+            key={assistantSeed?.at ?? 'inicio'}
+            initialText={assistantSeed?.text ?? ''}
+            autoFocus={assistantSeed !== null}
+          />
+        </Card>
 
         {loading ? (
           <Skeleton className="h-[520px] w-full" />

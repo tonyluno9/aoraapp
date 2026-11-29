@@ -1,5 +1,6 @@
 import { analyzePhrase, type ParseContext, type PhraseAnalysis } from './parser'
-import type { RouterDeps } from './ai/router'
+import { routeCapture, type RouterDeps } from './ai/router'
+import { currentRouterDeps } from './ai/deps'
 
 export type AIStage = 'escuchando' | 'entendiendo' | 'buscando' | 'revisando' | 'listo'
 
@@ -65,14 +66,7 @@ export async function maybeRefineWithAI(
   deps?: RouterDeps,
 ): Promise<PhraseAnalysis> {
   if (!result.needsAI) return result
-  const { routeCapture } = await import('./ai/router')
-  let routerDeps = deps
-  if (!routerDeps) {
-    const { useAppStore, planContextFrom } = await import('@/store/useAppStore')
-    const state = useAppStore.getState()
-    routerDeps = { state, planContext: planContextFrom(state, new Date()) }
-  }
-  const outcome = await routeCapture(text, routerDeps)
+  const outcome = await routeCapture(text, deps ?? currentRouterDeps())
   if (outcome.blocked || outcome.assistant) return result
   return outcome.usedAI && outcome.badge === 'con_ia' ? outcome.analysis : result
 }

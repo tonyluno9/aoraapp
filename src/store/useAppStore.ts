@@ -135,6 +135,11 @@ interface AppState {
   addLocationReminder: (reminder: Omit<LocationReminder, 'id' | 'active'> & { active?: boolean }) => LocationReminder
   updateLocationReminder: (id: string, patch: Partial<Omit<LocationReminder, 'id'>>) => void
   removeLocationReminder: (id: string) => void
+  /**
+   * Aplica una reorganización ya calculada (reglas o IA revisada con el motor).
+   * Devuelve lo anterior para poder deshacer.
+   */
+  applySchedulePatch: (patch: SchedulePatch) => SchedulePatch
   /** Reemplaza el estado con lo que llegó del servidor (modo nube). */
   hydrateFromCloud: (patch: Partial<CloudHydration>) => void
   /** Crea las repeticiones de las tareas que se repiten en los próximos días. */
@@ -159,6 +164,13 @@ function initialState() {
     dayConstraints: [] as DayConstraint[],
     locationReminders: [] as LocationReminder[],
   }
+}
+
+/** Lo que cambia una reorganización de la semana. */
+export interface SchedulePatch {
+  tasks: Task[]
+  profile: Profile
+  dayConstraints: DayConstraint[]
 }
 
 /** Lo que puede llegar del servidor al iniciar sesión. */
@@ -425,6 +437,12 @@ export const useAppStore = create<AppState>()(
 
       removeLocationReminder: (id) =>
         set((state) => ({ locationReminders: state.locationReminders.filter((item) => item.id !== id) })),
+
+      applySchedulePatch: (patch) => {
+        const { tasks, profile, dayConstraints } = get()
+        set({ tasks: patch.tasks, profile: patch.profile, dayConstraints: patch.dayConstraints })
+        return { tasks, profile, dayConstraints }
+      },
 
       hydrateFromCloud: (patch) => set(() => ({ ...patch })),
 

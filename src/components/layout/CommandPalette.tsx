@@ -15,6 +15,7 @@ import {
   Sparkles,
   Sun,
   UserRound,
+  Wand2,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useUIStore } from '@/store/useUIStore'
@@ -22,6 +23,8 @@ import { useAppStore, useVisibleTasks } from '@/store/useAppStore'
 import { useDismissable } from '@/lib/useDismissable'
 import { formatRelativeDay, formatTime } from '@/lib/dates'
 import { cn } from '@/lib/cn'
+import { isQuestion } from '@/lib/ai/askRules'
+import { isReplanRequest } from '@/lib/ai/replanRules'
 
 interface Command {
   id: string
@@ -42,6 +45,7 @@ export function CommandPalette() {
   const open = useUIStore((state) => state.paletteOpen)
   const setPalette = useUIStore((state) => state.setPalette)
   const openCapture = useUIStore((state) => state.openCapture)
+  const askAssistant = useUIStore((state) => state.askAssistant)
   const toggleComplete = useAppStore((state) => state.toggleComplete)
   const tasks = useVisibleTasks()
   const navigate = useNavigate()
@@ -83,6 +87,17 @@ export function CommandPalette() {
         run: () => {
           setPalette(false)
           openCapture()
+        },
+      },
+      {
+        id: 'asistente',
+        label: 'Pídele un cambio a tu semana',
+        hint: 'Reorganizar o preguntar',
+        icon: Wand2,
+        run: () => {
+          setPalette(false)
+          askAssistant('')
+          navigate('/semana')
         },
       },
       {
@@ -169,8 +184,27 @@ export function CommandPalette() {
     const filteredBase =
       term.length === 0 ? base : base.filter((command) => fold(command.label).includes(term))
 
-    return [...taskCommands, ...filteredBase]
-  }, [query, tasks, navigate, openCapture, setPalette, toggleComplete])
+    // Una pregunta o una petición de cambio escrita en la paleta va directo al asistente.
+    const phrase = query.trim()
+    const assistantCommands: Command[] =
+      phrase.length >= 8 && (isQuestion(phrase) || isReplanRequest(phrase))
+        ? [
+            {
+              id: 'pedir-asistente',
+              label: isQuestion(phrase) ? `Preguntar: «${phrase}»` : `Pedir: «${phrase}»`,
+              hint: 'Asistente de la semana',
+              icon: Wand2,
+              run: () => {
+                setPalette(false)
+                askAssistant(phrase)
+                navigate('/semana')
+              },
+            },
+          ]
+        : []
+
+    return [...assistantCommands, ...taskCommands, ...filteredBase]
+  }, [query, tasks, navigate, openCapture, setPalette, toggleComplete, askAssistant])
 
   useEffect(() => {
     setCursor(0)

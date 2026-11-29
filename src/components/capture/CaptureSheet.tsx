@@ -2,17 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
 import { Keyboard, Mic, Sparkles } from 'lucide-react'
-import { Button, Field, Sheet, Textarea, useToast } from '@/components/ui'
+import { Button, Chip, Field, Sheet, Textarea, useToast } from '@/components/ui'
 import { CapacityRing } from '@/components/brand/CapacityRing'
 import { planContextFrom, useAppStore, visibleTasks } from '@/store/useAppStore'
-import {
-  DEMO_DICTATION,
-  STAGE_LABEL,
-  interpretWithAI,
-  maybeRefineWithAI,
-  type AIStage,
-} from '@/lib/fakeAI'
+import { DEMO_DICTATION, STAGE_LABEL, type AIStage } from '@/lib/fakeAI'
 import type { ParsedTask, PhraseAnalysis } from '@/lib/parser'
+import { decideRoute, needsAI, routeCapture, type CaptureOutcome } from '@/lib/ai/router'
+import { currentRouterDeps } from '@/lib/ai/deps'
+import type { ReviewField } from '@/lib/ai/confidence'
+import { AIBadge, QuotaNote } from '@/components/assistant/AIBadge'
+import { AssistantResult } from '@/components/assistant/AssistantResult'
 import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
 import { findTimeClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
@@ -26,7 +25,10 @@ type Phase = 'idle' | 'dictando' | 'procesando' | 'revision'
 type Mode = 'texto' | 'voz'
 
 /** Campos del intérprete que la tarjeta no muestra pero la tarea sí guarda. */
-type DraftExtras = Pick<Task, 'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId'>
+type DraftExtras = Pick<
+  Task,
+  'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId' | 'recurrenceRule'
+>
 
 function extrasOf(item: ParsedTask): DraftExtras {
   const extras: DraftExtras = {}
@@ -35,10 +37,15 @@ function extrasOf(item: ParsedTask): DraftExtras {
   if (item.setupMin !== undefined) extras.setupMin = item.setupMin
   if (item.teardownMin !== undefined) extras.teardownMin = item.teardownMin
   if (item.resourceId) extras.resourceId = item.resourceId
+  if (item.recurrenceRule) extras.recurrenceRule = item.recurrenceRule
   return extras
 }
 
-type Draft = CaptureDraft & DraftExtras
+type Draft = CaptureDraft & DraftExtras & { review?: ReviewField[] }
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms))
+}
 
 interface CaptureSheetProps {
   open: boolean
@@ -62,6 +69,10 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const [drafts, setDrafts] = useState<Draft[]>([])
   // Resultado completo del intérprete: datos del perfil, confianza y si hace falta la IA.
   const [analysis, setAnalysis] = useState<PhraseAnalysis | null>(null)
+  // Lo que decidió el enrutador: insignia, aclaración, cuota, bloqueo o respuesta.
+  const [outcome, setOutcome] = useState<CaptureOutcome | null>(null)
+  const [lastPhrase, setLastPhrase] = useState('')
+  const aiController = useRef<AbortController | null>(null)
   const [adjusting, setAdjusting] = useState(false)
   const dictationTimer = useRef<number | null>(null)
   const speechSession = useRef<SpeechSession | null>(null)
@@ -78,6 +89,9 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setText('')
     setDrafts([])
     setAnalysis(null)
+    setOutcome(null)
+    setLastPhrase('')
+    aiController.current?.abort()
     setAdjusting(false)
     setVoiceError(null)
     runId.current += 1
@@ -96,21 +110,51 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     speechSession.current = null
   }
 
-  const run = async (phrase: string, fromVoice: boolean) => {
+  /** Etapas visibles mientras se entiende la frase (el intérprete es instantáneo). */
+  const stages = async (fromVoice: boolean, id: number) => {
+    if (!fromVoice) {
+      setStage('escuchando')
+      await wait(180)
+    }
+    if (id !== runId.current) return
+    setStage('entendiendo')
+    await wait(220)
+    if (id !== runId.current) return
+    setStage('buscando')
+    await wait(200)
+  }
+
+  const run = async (
+    phrase: string,
+    fromVoice: boolean,
+    clarification?: { question: string; answer: string; original: string },
+  ) => {
     stopDictation()
     if (phrase.trim().length === 0) return
     setPhase('procesando')
     const id = ++runId.current
-    const state = useAppStore.getState()
-    const deterministic = await interpretWithAI(phrase, setStage, {
-      skipListening: fromVoice,
-      context: { places: state.places, resources: state.resources },
-    })
-    // Punto de enganche de la IA real: hoy devuelve lo mismo.
-    const analyzed = await maybeRefineWithAI(deterministic, phrase)
+    aiController.current?.abort()
+    const controller = new AbortController()
+    aiController.current = controller
+    await stages(fromVoice, id)
     if (id !== runId.current) return
+
+    // Enrutador: reglas sin IA primero; la IA solo si hace falta (y si se puede).
+    const deps = currentRouterDeps(controller.signal)
+    const decision = decideRoute(clarification?.original ?? phrase, {
+      places: deps.state.places,
+      resources: deps.state.resources,
+      answeringClarification: Boolean(clarification),
+    })
+    if (needsAI(decision)) setStage('revisando')
+    const routed = await routeCapture(phrase, deps, { clarification })
+    if (id !== runId.current) return
+    setOutcome(routed)
+    setLastPhrase(clarification?.original ?? phrase)
+    const analyzed = routed.analysis
     setAnalysis(analyzed)
     const parsed = analyzed.tasks
+    const state = useAppStore.getState()
 
     const asTask = (item: ParsedTask): Task => ({
       id: item.id,
@@ -133,9 +177,14 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
 
     // Las tareas con hora dicha ocupan su lugar: las flexibles de la misma frase no deben caer
     // encima. Las demás se acomodan una por una: si la persona dijo un día ("mañana
-    // entregar…"), se busca hueco desde ese día y no antes.
+    // entregar…"), se busca hueco desde ese día y no antes. Las secuencias ("lo imprimo y
+    // luego lo entrego") van después de la anterior.
     const result = planCaptured(
-      parsed.map((item) => ({ task: asTask(item), preferredDay: item.preferredDay })),
+      parsed.map((item) => ({
+        task: asTask(item),
+        preferredDay: item.preferredDay,
+        afterId: routed.afterIds[item.id],
+      })),
       tasks,
       planContextFrom({ ...state, ...preview }, now),
     )
@@ -156,11 +205,27 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
             ? `Respetamos la hora que dijiste: ${formatTime(item.scheduledAt)}.`
             : (placement?.explanation ?? 'Sin hueco disponible; queda en pendientes.'),
           conflict: conflict?.reason,
+          review: routed.review[item.id],
           ...extrasOf(item),
         }
       }),
     )
     setPhase('revision')
+  }
+
+  /** Respuesta rápida a la aclaración de la IA: se vuelve a mandar la frase con la respuesta. */
+  const answerClarification = (answer: string) => {
+    if (!outcome?.clarification) return
+    void run(`${lastPhrase} — ${answer}`, mode === 'voz', {
+      question: outcome.clarification.question,
+      answer,
+      original: lastPhrase,
+    })
+  }
+
+  /** Cancela la revisión con IA: si no llegó la respuesta, no cuenta. */
+  const cancelAI = () => {
+    aiController.current?.abort()
   }
 
   // `run` cambia en cada render; el micrófono avisa más tarde, así que usa siempre la última.
@@ -263,6 +328,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         setupMin: draft.setupMin,
         teardownMin: draft.teardownMin,
         resourceId: draft.resourceId,
+        ...(draft.recurrenceRule ? { recurrenceRule: draft.recurrenceRule } : {}),
       })
     }
     const updates = analysis?.profileUpdates ?? []
@@ -287,8 +353,15 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       ? `Entendí: ${analysis.profileUpdates.map((update) => describeProfileUpdate(update)).join('; ')}.`
       : null
 
+  const assistant = outcome?.assistant ?? null
+  const blocked = outcome?.blocked ?? null
+
   const footer =
-    phase === 'revision' ? (
+    phase === 'revision' && (assistant || blocked) ? (
+      <Button variant="secondary" fullWidth onClick={onClose}>
+        Cerrar
+      </Button>
+    ) : phase === 'revision' ? (
       <div className="flex gap-2">
         <Button variant="secondary" onClick={() => setAdjusting((value) => !value)}>
           {adjusting ? 'Listo' : 'Ajustar'}
@@ -393,13 +466,65 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
             >
               <CapacityRing value={28} size="md" showValue={false} decorative />
             </motion.div>
-            <p className="text-body text-text">{STAGE_LABEL[stage]}</p>
+            <p className="text-body text-text">{stage === 'revisando' ? 'Revisando…' : STAGE_LABEL[stage]}</p>
+            {stage === 'revisando' && (
+              <>
+                <p className="text-aux text-muted">{STAGE_LABEL.revisando}</p>
+                <QuotaNote />
+                <Button size="sm" variant="ghost" onClick={cancelAI}>
+                  Cancelar
+                </Button>
+              </>
+            )}
             <p className="max-w-xs text-center text-aux text-muted">&ldquo;{text}&rdquo;</p>
           </div>
         )}
 
-        {phase === 'revision' && (
+        {phase === 'revision' && blocked && (
+          <div role="alert" className="flex flex-col gap-2">
+            <p className="text-body text-warn">{blocked.message}</p>
+            <p className="text-aux text-muted">
+              {blocked.reason === 'too_long'
+                ? 'Divide lo que tienes en frases más cortas.'
+                : 'Cuéntame tareas, horarios o cambios de tu semana.'}
+            </p>
+          </div>
+        )}
+
+        {phase === 'revision' && assistant && <AssistantResult outcome={assistant} onDone={onClose} />}
+
+        {phase === 'revision' && !blocked && !assistant && (
           <div className="flex flex-col gap-3">
+            {outcome && (
+              <div className="flex flex-wrap items-center gap-2">
+                <AIBadge kind={outcome.badge} />
+                {outcome.model && <Chip>{outcome.model === 'claude-sonnet-5-5' ? 'Sonnet' : 'Haiku'}</Chip>}
+              </div>
+            )}
+            {outcome?.notice && (
+              <p role="status" className={cn('text-aux', outcome.badge === 'revisar' ? 'text-warn' : 'text-muted')}>
+                {outcome.notice}
+              </p>
+            )}
+            {outcome?.clarification && (
+              <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+                <p className="text-aux text-text">{outcome.clarification.question}</p>
+                {outcome.clarification.options.length > 0 && (
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Respuestas rápidas">
+                    {outcome.clarification.options.map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => answerClarification(option)}
+                        className="rounded-full border border-line px-3 py-1 text-aux text-text transition-colors duration-150 ease-out hover:border-accent"
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {understood && <p className="text-aux text-text">{understood}</p>}
             {drafts.length > 0 ? (
               <p className="text-aux text-muted">
@@ -430,6 +555,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                     : null
                 }
                 adjusting={adjusting}
+                review={draft.review}
                 onChange={(patch) =>
                   setDrafts((current) =>
                     current.map((item) => (item.id === draft.id ? { ...item, ...patch } : item)),
@@ -437,6 +563,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 }
               />
             ))}
+            {outcome?.usedAI && <QuotaNote />}
           </div>
         )}
       </div>

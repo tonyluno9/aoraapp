@@ -1,6 +1,8 @@
 import { Sparkles, TriangleAlert } from 'lucide-react'
 import type { Category, Priority } from '@/lib/types'
 import { CATEGORIES } from '@/lib/types'
+import type { ReviewField } from '@/lib/ai/confidence'
+import { cn } from '@/lib/cn'
 import { Card, Chip, Field, Input, Select } from '@/components/ui'
 import {
   atMinutes,
@@ -32,17 +34,34 @@ interface ParsedTaskCardProps {
   adjusting: boolean
   /** Aviso si la hora elegida choca con el horario, un bloque fijo u otra tarea. */
   warning?: string | null
+  /** Campos dudosos (se marcan en ámbar). */
+  review?: ReviewField[]
   onChange: (patch: Partial<CaptureDraft>) => void
 }
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240]
 
-export function ParsedTaskCard({ draft, adjusting, warning, onChange }: ParsedTaskCardProps) {
+const REVIEW_LABEL: Record<ReviewField, string> = {
+  title: 'el título',
+  duration: 'la duración',
+  when: 'el día y la hora',
+  category: 'la categoría',
+}
+
+function reviewText(fields: ReviewField[]): string {
+  const labels = fields.map((field) => REVIEW_LABEL[field])
+  if (labels.length <= 1) return labels.join('')
+  return `${labels.slice(0, -1).join(', ')} y ${labels[labels.length - 1]}`
+}
+
+export function ParsedTaskCard({ draft, adjusting, warning, review = [], onChange }: ParsedTaskCardProps) {
+  const flagged = (field: ReviewField) => review.includes(field)
+  const amber = (field: ReviewField) => (flagged(field) ? 'text-warn' : undefined)
   const scheduled = draft.scheduledAt ? toDate(draft.scheduledAt) : null
   const dayOptions = Array.from({ length: 14 }, (_, index) => addDays(startOfDay(new Date()), index))
 
   return (
-    <Card className="flex flex-col gap-3">
+    <Card className={cn('flex flex-col gap-3', review.length > 0 && 'border-warnDim')}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-body text-text">{draft.title}</p>
         <Chip>{draft.category}</Chip>
@@ -52,6 +71,13 @@ export function ParsedTaskCard({ draft, adjusting, warning, onChange }: ParsedTa
         <Sparkles size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
         {draft.conflict ?? draft.explanation}
       </p>
+
+      {review.length > 0 && (
+        <p className="flex items-start gap-2 text-aux text-warn">
+          <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Revisa {reviewText(review)}: no estoy seguro de haberlo entendido.
+        </p>
+      )}
 
       {warning && (
         <p role="status" className="flex items-start gap-2 text-aux text-warn">
@@ -75,7 +101,7 @@ export function ParsedTaskCard({ draft, adjusting, warning, onChange }: ParsedTa
 
       {adjusting && (
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Día">
+          <Field label={flagged('when') ? 'Día (revisa)' : 'Día'} className={amber('when')}>
             {(props) => (
               <Select
                 {...props}
@@ -97,7 +123,7 @@ export function ParsedTaskCard({ draft, adjusting, warning, onChange }: ParsedTa
             )}
           </Field>
 
-          <Field label="Hora">
+          <Field label={flagged('when') ? 'Hora (revisa)' : 'Hora'} className={amber('when')}>
             {(props) => (
               <Input
                 {...props}
@@ -117,7 +143,7 @@ export function ParsedTaskCard({ draft, adjusting, warning, onChange }: ParsedTa
             )}
           </Field>
 
-          <Field label="Duración">
+          <Field label={flagged('duration') ? 'Duración (revisa)' : 'Duración'} className={amber('duration')}>
             {(props) => (
               <Select
                 {...props}
@@ -133,7 +159,7 @@ export function ParsedTaskCard({ draft, adjusting, warning, onChange }: ParsedTa
             )}
           </Field>
 
-          <Field label="Título" className="sm:col-span-2">
+          <Field label={flagged('title') ? 'Título (revisa)' : 'Título'} className={cn('sm:col-span-2', amber('title'))}>
             {(props) => (
               <Input
                 {...props}
@@ -143,7 +169,7 @@ export function ParsedTaskCard({ draft, adjusting, warning, onChange }: ParsedTa
             )}
           </Field>
 
-          <Field label="Categoría">
+          <Field label={flagged('category') ? 'Categoría (revisa)' : 'Categoría'} className={amber('category')}>
             {(props) => (
               <Select
                 {...props}
