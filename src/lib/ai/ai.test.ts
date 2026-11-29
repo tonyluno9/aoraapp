@@ -498,6 +498,14 @@ describe('reglas de perfil (docs/04 §2.2)', () => {
     expect(second.updates[0]).toMatchObject({ text: 'Llevar la toalla', placeId: 'place-gimnasio', trigger: 'en_ruta' })
   })
 
+  it('el recordatorio termina donde empieza otra tarea', () => {
+    const mixed = applyProfileRules('cuando pase cerca de la panadería, recuérdame el pan y mañana voy al dentista a las 5', NOW, PLACES)
+    expect(mixed.updates[0]).toMatchObject({ kind: 'recordatorio-lugar', text: 'El pan', placeName: 'Panadería' })
+    expect(mixed.rest).toBe('mañana voy al dentista a las 5')
+    const route = decideRoute('Recuérdame comprar tortillas cuando pase por la tortillería, y el viernes voy al dentista a las 4', { now: NOW, places: PLACES })
+    expect(route.kind === 'capture' && route.outcome?.tasks.map((task) => task.title)).toEqual(['Ir al dentista'])
+  })
+
   it('sueño, edad, vacaciones y día bloqueado', () => {
     const sleep = applyProfileRules('Tengo 22 años, duermo como 6 horas pero quiero dormir 8', NOW)
     expect(sleep.rest).toBe('')

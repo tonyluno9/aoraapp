@@ -307,12 +307,13 @@ export function applyReplan(
           const minutes = toDate(task.scheduledAt!).getHours() * 60 + toDate(task.scheduledAt!).getMinutes()
           return minutes < start || minutes + task.durationMin > end
         })
-        const leftovers = new Set<string>()
+        // Lo que no cabe en la franja se queda donde estaba: moverlo a otra hora fuera de la
+        // franja no cumple lo que se pidió.
         for (const task of outside) {
-          const placed = placeInWindow(task, start, end)
-          if (!placed) leftovers.add(task.id)
+          if (!placeInWindow(task, start, end)) {
+            conflicts.push(`"${task.title}" no cabe de ${item.start} a ${item.end} antes de su fecha; se queda donde estaba.`)
+          }
         }
-        replace(leftovers)
         said.push(`lo de ${CATEGORY_LABEL[category]} va de ${item.start} a ${item.end}`)
         break
       }

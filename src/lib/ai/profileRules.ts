@@ -96,6 +96,10 @@ function cleanReminder(raw: string): string {
 
 const TRIGGER_VERB = '(pase\\s+(?:cerca\\s+de(?:l)?|por(?:\\s+(?:el|la))?)|llegue\\s+(?:a(?:l)?)|este\\s+en|vaya\\s+(?:para|a(?:l)?|hacia))'
 
+/** Fin de la cláusula: final, punto, o coma / "y" seguidos de otra tarea ("y mañana voy…"). */
+const NEXT_TASK = '(?:manana|hoy|pasado|el\\s|este\\s|voy|tengo|necesito|luego|despues|tambien)'
+const CLAUSE_END = `(?=\\s*(?:$|[.;]|,\\s*(?:y\\s+)?${NEXT_TASK}|\\s+y\\s+${NEXT_TASK}))`
+
 function triggerOf(verb: string): LocationTrigger {
   if (verb.startsWith('pase')) return 'cerca'
   if (verb.startsWith('vaya')) return 'en_ruta'
@@ -169,13 +173,13 @@ export function applyProfileRules(text: string, now: Date = new Date(), places: 
   // recordatorio_lugar: "recuérdame el pan cuando pase cerca de la panadería" (y al revés).
   const reminderPatterns: Array<{ regex: RegExp; textGroup: number; verbGroup: number; placeGroup: number }> = [
     {
-      regex: new RegExp(`\\b(?:recuerdame|acuerdame de|avisame de)\\s+(.+?),?\\s+(?:cuando|al)\\s+${TRIGGER_VERB}\\s+(.+?)\\s*$`),
+      regex: new RegExp(`\\b(?:recuerdame|acuerdame de|avisame de)\\s+(.+?),?\\s+(?:cuando|al)\\s+${TRIGGER_VERB}\\s+(.+?)${CLAUSE_END}`),
       textGroup: 1,
       verbGroup: 2,
       placeGroup: 3,
     },
     {
-      regex: new RegExp(`\\b(?:cuando|al)\\s+${TRIGGER_VERB}\\s+(.+?),?\\s+(?:recuerdame|acuerdame de|avisame de)\\s+(.+?)\\s*$`),
+      regex: new RegExp(`\\b(?:cuando|al)\\s+${TRIGGER_VERB}\\s+(.+?),?\\s+(?:recuerdame|acuerdame de|avisame de)\\s+(.+?)${CLAUSE_END}`),
       textGroup: 3,
       verbGroup: 1,
       placeGroup: 2,

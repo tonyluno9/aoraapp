@@ -90,7 +90,7 @@ export interface DistancesResult {
 function summaryLine(pair: PairSummary): string {
   const parts = Object.entries(pair.byMode).map(
     ([mode, minutes], index) =>
-      `${minutes} ${index === 0 ? 'min ' : ''}en ${MODE_LABEL[mode as TransportModeId]}`,
+      `${minutes} ${index === 0 ? 'min ' : ''}${mode === 'pie' ? 'a pie' : `en ${MODE_LABEL[mode as TransportModeId]}`}`,
   )
   return `De ${pair.fromName} a ${pair.toName}: ${parts.join(', ')}`
 }
