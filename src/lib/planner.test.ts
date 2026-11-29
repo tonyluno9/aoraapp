@@ -296,6 +296,9 @@ describe('envolturas del planeador', () => {
     )
     expect(clockOf(result.placements[0].scheduledAt)).toBe('25 07:00')
     expect(clockOf(result.placements[1].scheduledAt)).toBe('23 07:00')
+    // "Hoy" y "mañana" se dicen respecto a ahora, no al día desde el que se buscó.
+    expect(result.placements[0].explanation).toContain('Colocada el miércoles')
+    expect(result.placements[1].explanation).toContain('Colocada hoy')
   })
 
   it('planAllPending cambia una fecha límite vencida por el final del día nuevo', () => {

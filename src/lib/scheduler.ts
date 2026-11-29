@@ -90,6 +90,8 @@ export interface PlanContext {
   dayConstraints?: DayConstraint[]
   /** Nada se coloca antes de este momento (más la holgura). */
   from: Date
+  /** Momento real para las explicaciones ("hoy", "mañana"). Por defecto, `from`. */
+  now?: Date
   /** Días hacia adelante en los que se busca hueco (por defecto 21). */
   horizonDays?: number
 }
@@ -451,6 +453,8 @@ function clock(minutes: number): string {
 export function planTasks(toPlace: Task[], existing: Task[], ctx: PlanContext): ScheduleResult {
   const horizonDays = ctx.horizonDays ?? 21
   const from = ctx.from
+  // "Hoy" y "mañana" se dicen respecto al momento real, aunque se busque desde otro día.
+  const now = ctx.now ?? from
   const planner = createPlanner(ctx)
   const placements: Placement[] = []
   const conflicts: Conflict[] = []
@@ -590,7 +594,7 @@ export function planTasks(toPlace: Task[], existing: Task[], ctx: PlanContext): 
         ? `es el primer hueco de ${duration} antes de tu fecha límite`
         : `es el primer hueco de ${duration} en tu semana`
     }
-    const today = dayWord(day, from)
+    const today = dayWord(day, now)
     let text = `Colocada ${today} a las ${clock(chosen.start)} porque ${reason}.`
     const placement: Placement = {
       taskId: task.id,
@@ -616,8 +620,8 @@ export function planTasks(toPlace: Task[], existing: Task[], ctx: PlanContext): 
       const machine = planner.resource(task.resourceId)?.name ?? 'La máquina'
       const setup = chosen.segments[0]
       const teardown = chosen.segments[chosen.segments.length - 1]
-      const endDay = dayWord(planner.dayOf(chosen.runEnd), from)
-      const teardownDay = dayWord(planner.dayOf(teardown.start), from)
+      const endDay = dayWord(planner.dayOf(chosen.runEnd), now)
+      const teardownDay = dayWord(planner.dayOf(teardown.start), now)
       const where = setup.placeId ? ` en ${planner.placeName(setup.placeId)}` : ''
       text +=
         ` ${machine} trabaja sola hasta las ${clock(chosen.runEnd)}${endDay !== today ? ` (${endDay})` : ''};` +
@@ -749,7 +753,7 @@ export function planCaptured(
     if (item.task.scheduledAt) continue
     const dayStart = item.preferredDay ? startOfDay(toDate(item.preferredDay)) : null
     const from = dayStart && dayStart.getTime() > now.getTime() ? dayStart : now
-    const single = planTasks([item.task], busy, { ...ctx, from })
+    const single = planTasks([item.task], busy, { ...ctx, from, now })
     result.placements.push(...single.placements)
     result.conflicts.push(...single.conflicts)
     mergeTravel(result, single)
@@ -808,7 +812,7 @@ export function planMoveToDay(
   const result = planTasks(
     [{ ...task, scheduledAt: null, deadline: atMinutes(targetDay, 23 * 60 + 59).toISOString() }],
     others,
-    { ...ctx, from: targetDay.getTime() > now.getTime() ? targetDay : now, horizonDays: 0 },
+    { ...ctx, from: targetDay.getTime() > now.getTime() ? targetDay : now, now, horizonDays: 0 },
   )
   return result.placements[0] ?? null
 }
