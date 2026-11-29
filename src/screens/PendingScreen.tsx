@@ -45,13 +45,13 @@ export function PendingScreen() {
           <div className="flex flex-col gap-1">
             <h2 className="text-title font-medium text-text">Pendientes</h2>
             <p className="text-aux text-muted">
-              Lo que está sin agendar y lo que se te pasó de fecha.
+              Lo que no cupo, lo que está sin agendar y lo que se te pasó de fecha. Nada se esconde.
             </p>
           </div>
           {total > 0 && (
             <Button variant="primary" onClick={acomodar}>
               <Sparkles size={16} aria-hidden="true" />
-              Acomodar todo
+              Acomodar todo ({total})
             </Button>
           )}
         </header>
@@ -84,10 +84,10 @@ export function PendingScreen() {
           </div>
         ) : total === 0 ? (
           <EmptyState
-            title="No hay nada pendiente"
-            description="Todo lo que capturaste tiene día y hora. Así se siente ir al corriente."
+            title="Todo tiene su lugar"
+            description="Lo que no quepa en tu semana llegará aquí, con el motivo."
             action={
-              <Button variant="primary" onClick={openCapture}>
+              <Button variant="secondary" onClick={openCapture}>
                 Capturar algo nuevo
               </Button>
             }
