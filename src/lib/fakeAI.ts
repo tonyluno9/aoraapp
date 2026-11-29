@@ -1,11 +1,13 @@
 import { analyzePhrase, type ParseContext, type PhraseAnalysis } from './parser'
+import type { RouterDeps } from './ai/router'
 
-export type AIStage = 'escuchando' | 'entendiendo' | 'buscando' | 'listo'
+export type AIStage = 'escuchando' | 'entendiendo' | 'buscando' | 'revisando' | 'listo'
 
 export const STAGE_LABEL: Record<AIStage, string> = {
   escuchando: 'Escuchando…',
   entendiendo: 'Entendiendo lo que dijiste…',
   buscando: 'Buscando huecos en tu semana…',
+  revisando: 'Esta parte la reviso con IA…',
   listo: 'Listo',
 }
 
@@ -29,7 +31,7 @@ export async function interpretWithAI(
   onStage: (stage: AIStage) => void,
   options: { skipListening?: boolean; context?: ParseContext; now?: Date } = {},
 ): Promise<PhraseAnalysis> {
-  const total = 900 + Math.round(Math.random() * 500)
+  const total = 600 + Math.round(Math.random() * 300)
   const slice = Math.round(total / 3)
 
   if (!options.skipListening) {
@@ -49,16 +51,28 @@ export async function interpretWithAI(
 }
 
 /**
- * Punto de enganche para la IA real. Hoy devuelve lo mismo que recibe.
+ * Refina con la IA real lo que entendió el intérprete (docs/04-ia.md §2).
  *
- * Cuando haya IA: si `result.needsAI` es true (confianza baja o una condición que el
- * intérprete no supo convertir), mandar la frase y el resultado determinista a la IA y
- * devolver un `PhraseAnalysis` corregido con la misma forma. Si `needsAI` es false, no se
- * llama a nadie: así se gasta lo mínimo.
+ * Si `result.needsAI` es false, no se llama a nadie. Si es true, el enrutador decide la
+ * acción (interpret / estimate / profile_update), la manda con la agenda compacta y
+ * convierte la respuesta a la misma forma. En modo local, sin sesión, sin cuota o si la IA
+ * falla, devuelve `result` tal cual. La hoja de captura usa `routeCapture` directamente
+ * porque además necesita la insignia, la aclaración y la cuota.
  */
 export async function maybeRefineWithAI(
   result: PhraseAnalysis,
-  _text: string,
+  text: string,
+  deps?: RouterDeps,
 ): Promise<PhraseAnalysis> {
-  return result
+  if (!result.needsAI) return result
+  const { routeCapture } = await import('./ai/router')
+  let routerDeps = deps
+  if (!routerDeps) {
+    const { useAppStore, planContextFrom } = await import('@/store/useAppStore')
+    const state = useAppStore.getState()
+    routerDeps = { state, planContext: planContextFrom(state, new Date()) }
+  }
+  const outcome = await routeCapture(text, routerDeps)
+  if (outcome.blocked || outcome.assistant) return result
+  return outcome.usedAI && outcome.badge === 'con_ia' ? outcome.analysis : result
 }
