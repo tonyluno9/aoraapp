@@ -9,6 +9,8 @@ import { useAppStore, useVisibleTasks } from '@/store/useAppStore'
 import { useUIStore } from '@/store/useUIStore'
 import { useShortcuts } from '@/lib/useShortcuts'
 import { computeDayCapacity } from '@/lib/capacity'
+import { useLocationEngine } from '@/lib/location/useLocationEngine'
+import { useNotifications } from '@/lib/notifications/useNotifications'
 
 export function AppShell() {
   const location = useLocation()
@@ -24,6 +26,9 @@ export function AppShell() {
   const authed = useAppStore((state) => state.authed)
 
   useShortcuts()
+  // Ubicación (solo si la persona la activó) y avisos con la app abierta.
+  useLocationEngine()
+  useNotifications()
 
   // Al cambiar de pantalla, el foco va al contenido para que el lector de pantalla
   // anuncie la nueva vista en lugar de quedarse en el enlace que se pulsó.

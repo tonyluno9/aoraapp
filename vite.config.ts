@@ -9,4 +9,15 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Las librerías cambian poco: en su propio archivo se quedan en caché entre versiones.
+        manualChunks: {
+          react: ['react', 'react-dom', 'react-router-dom'],
+          ui: ['framer-motion', 'lucide-react', 'date-fns'],
+        },
+      },
+    },
+  },
 })
