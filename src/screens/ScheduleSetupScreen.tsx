@@ -14,7 +14,8 @@ function clockToMinutes(value: string): number {
   return hours * 60 + minutes
 }
 
-export function ScheduleSetupScreen() {
+/** En Ajustes → Horario se usa `embedded`: sin encabezado propio y sin el botón final (se guarda solo). */
+export function ScheduleSetupScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate()
   const toast = useToast()
   const availability = useAppStore((state) => state.availability)
@@ -70,15 +71,16 @@ export function ScheduleSetupScreen() {
     toast({ message: 'Bloque fijo agregado' })
   }
 
-  return (
-    <Screen>
+  const body = (
       <div className="flex flex-col gap-6">
+        {!embedded && (
         <header className="flex flex-col gap-1">
           <h2 className="text-title font-medium text-text">Tu horario</h2>
           <p className="text-aux text-muted">
             Con esto calculamos cuánto te cabe. Puedes cambiarlo cuando quieras.
           </p>
         </header>
+        )}
 
         <Card className="flex flex-col gap-5">
           <div className="flex flex-col gap-3">
@@ -271,6 +273,7 @@ export function ScheduleSetupScreen() {
           </Card>
         </section>
 
+        {!embedded && (
         <Button
           variant="primary"
           size="lg"
@@ -283,7 +286,8 @@ export function ScheduleSetupScreen() {
         >
           Guardar y ver mi día
         </Button>
+        )}
       </div>
-    </Screen>
   )
+  return embedded ? body : <Screen>{body}</Screen>
 }

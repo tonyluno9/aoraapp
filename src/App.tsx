@@ -13,7 +13,11 @@ import { TaskDetailScreen } from '@/screens/TaskDetailScreen'
 import { PendingScreen } from '@/screens/PendingScreen'
 import { ConnectionsScreen } from '@/screens/ConnectionsScreen'
 import { PlansScreen } from '@/screens/PlansScreen'
-import { ProfileScreen } from '@/screens/ProfileScreen'
+import { SettingsShell } from '@/screens/settings/SettingsShell'
+import { PreferencesSettings, ProfileSettings, ScheduleSettings, SleepSettings } from '@/screens/settings/TuSettings'
+import { PlacesSettings } from '@/screens/settings/PlacesSettings'
+import { LocationSettings, RemindersSettings, ResourcesSettings, TransportSettings } from '@/screens/settings/MoveSettings'
+import { AccountSettings, AppearanceSettings, NotificationsSettings, PlanSettings } from '@/screens/settings/AppSettings'
 import { useAppStore } from '@/store/useAppStore'
 import { useThemeSync } from '@/lib/theme'
 
@@ -52,8 +56,23 @@ export default function App() {
               <Route path="/configurar-horario" element={<ScheduleSetupScreen />} />
               <Route path="/conexiones" element={<ConnectionsScreen />} />
               <Route path="/planes" element={<PlansScreen />} />
-              <Route path="/perfil" element={<ProfileScreen />} />
-              <Route path="/ajustes" element={<ProfileScreen />} />
+              <Route path="/perfil" element={<Navigate to="/ajustes" replace />} />
+              <Route path="/ajustes" element={<SettingsShell />}>
+                <Route path="perfil" element={<ProfileSettings />} />
+                <Route path="sueno" element={<SleepSettings />} />
+                <Route path="horario" element={<ScheduleSettings />} />
+                <Route path="preferencias" element={<PreferencesSettings />} />
+                <Route path="lugares" element={<PlacesSettings />} />
+                <Route path="transporte" element={<TransportSettings />} />
+                <Route path="recursos" element={<ResourcesSettings />} />
+                <Route path="recordatorios" element={<RemindersSettings />} />
+                <Route path="ubicacion" element={<LocationSettings />} />
+                <Route path="notificaciones" element={<NotificationsSettings />} />
+                <Route path="apariencia" element={<AppearanceSettings />} />
+                <Route path="plan" element={<PlanSettings />} />
+                <Route path="cuenta" element={<AccountSettings />} />
+                <Route path="*" element={<Navigate to="/ajustes" replace />} />
+              </Route>
             </Route>
 
             <Route path="*" element={<Navigate to="/hoy" replace />} />
