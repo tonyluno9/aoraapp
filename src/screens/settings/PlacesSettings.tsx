@@ -317,7 +317,9 @@ export function PlaceForm({
           onPick={(details) => {
             setAddress(details.address)
             setCoords({ lat: details.lat, lng: details.lng })
-            if (!name.trim() || name === KIND_LABEL[kind]) setName(fixedKind ? name : details.name)
+            // El nombre lo pone la persona ("Casa", "Gimnasio"); la dirección solo agrega la ubicación.
+            // Solo si el nombre está vacío se usa el del lugar de Google.
+            if (!name.trim()) setName(details.name)
           }}
         />
         <Field label="Radio para avisar al llegar">
