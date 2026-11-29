@@ -133,6 +133,7 @@ export interface TodoistSyncResponse {
   full_sync?: boolean
   items?: TodoistItem[]
   projects?: Array<{ id: string; name: string; is_deleted?: boolean; is_archived?: boolean }>
+  user?: { id?: string | number }
   sync_status?: Record<string, unknown>
   temp_id_mapping?: Record<string, string>
 }
@@ -141,7 +142,7 @@ export interface TodoistSyncResponse {
 export function todoistSync(fetchImpl: FetchLike, token: string, syncToken: string | null, commands?: unknown[]) {
   const body = formBody({
     sync_token: syncToken ?? '*',
-    resource_types: JSON.stringify(['items', 'projects']),
+    resource_types: JSON.stringify(['items', 'projects', 'user']),
     commands: commands && commands.length > 0 ? JSON.stringify(commands) : undefined,
   })
   return requestJson<TodoistSyncResponse>(fetchImpl, `${TODOIST_API}/sync`, {
