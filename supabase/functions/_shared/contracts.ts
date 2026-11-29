@@ -58,7 +58,7 @@ export interface AIRequest {
 }
 
 export interface AIQuotaInfo {
-  /** Bolsa a la que se cargó: 'frase', 'replan', 'analisis', 'escalamiento'. */
+  /** Bolsa a la que se cargó (plan_quotas.action): 'frase', 'replan', 'analyze_day', 'escalation'. */
   bucket: string
   remaining: number
   resets_at: string
@@ -330,3 +330,44 @@ export interface AccountRequest {
 }
 
 export type FunctionFailure = { ok: false; error: string; message_es: string; retry_after_s?: number }
+
+// ── Agregados por el backend (no cambian lo anterior) ────────────────────────
+
+/** Respuesta de `account` (export → data con una lista de filas por tabla, sin tokens). */
+export interface AccountResponse {
+  ok: true
+  data?: unknown
+}
+
+/**
+ * `POST /functions/v1/ics` con JWT: crea, rota o revoca el feed ICS de la persona.
+ * El feed público es `GET /functions/v1/ics/<token>.ics` (sin JWT).
+ */
+export interface IcsFeedRequest {
+  op: 'create' | 'rotate' | 'revoke'
+}
+
+export interface IcsFeedResponse {
+  ok: true
+  /** https://…/functions/v1/ics/<token>.ics (null al revocar). Solo se muestra una vez. */
+  url: string | null
+  /** El mismo enlace con webcal:// para suscribirse en Calendario de Apple. */
+  webcal: string | null
+}
+
+/**
+ * `POST /functions/v1/sync-apple` con JWT para conectar Apple Calendar:
+ * CalDAV con contraseña específica para apps, o un calendario público de iCloud (webcal://…).
+ */
+export type AppleConnectRequest =
+  | { op: 'connect'; username: string; password: string }
+  | { op: 'connect_public'; url: string }
+
+/** `POST /functions/v1/sync-notion` con `{ op: 'list_databases' }`: bases compartidas con AORAA. */
+export interface NotionDatabasesResponse {
+  ok: true
+  databases: Array<{ id: string; title: string }>
+}
+
+/** `oauth-start` cuando falta la configuración del proveedor (la app muestra "Próximamente"). */
+export const OAUTH_NOT_CONFIGURED = 'not_configured'
