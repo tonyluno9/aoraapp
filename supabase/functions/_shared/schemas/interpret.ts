@@ -59,3 +59,65 @@ export const InterpretOutput = assertShape<InterpretResult>()(
     off_topic: z.boolean(),
   }),
 )
+
+/**
+ * Esquema que se manda a Claude. La API acepta como máximo 16 campos con uniones (nullable) por
+ * esquema y `InterpretOutput` tiene 18. Aquí los textos de las restricciones y el `until` de la
+ * repetición son cadenas donde "" significa "no aplica"; `normalizeInterpret` los vuelve null para
+ * que el resto del código siga recibiendo exactamente `InterpretResult`.
+ */
+const NONE = 'Cadena vacía "" si no aplica'
+const wireTask = InterpretOutput.shape.tasks.element
+export const InterpretWire = z.object({
+  tasks: z.array(
+    wireTask.extend({
+      recurrence: z
+        .object({
+          freq: z.enum(['daily', 'weekly', 'monthly']),
+          interval: z.number().int(),
+          by_day: z.array(z.number().int()),
+          by_month_day: z.number().int().nullable(),
+          until: z.string().describe(`YYYY-MM-DD. ${NONE}`),
+        })
+        .nullable(),
+    }),
+  ),
+  constraints: z.array(
+    z.object({
+      kind: InterpretOutput.shape.constraints.element.shape.kind,
+      subject: z.string().describe(`Recurso, categoría o medio (coche, moto…). ${NONE}`),
+      start: z.string().describe(`HH:MM 24 h. ${NONE}`),
+      end: z.string().describe(`HH:MM 24 h. ${NONE}`),
+      days: z.array(z.number().int()).describe('0 domingo a 6 sábado; vacío = todos'),
+      valid_from: z.string().describe(`YYYY-MM-DD. ${NONE}`),
+      valid_until: z.string().describe(`YYYY-MM-DD. ${NONE}`),
+    }),
+  ),
+  clarification: InterpretOutput.shape.clarification,
+  clarification_options: InterpretOutput.shape.clarification_options,
+  needs_escalation: z.boolean(),
+  off_topic: z.boolean(),
+})
+
+type InterpretWireResult = z.infer<typeof InterpretWire>
+
+const orNull = (value: string): string | null => (value.trim() === '' ? null : value)
+
+/** Convierte la salida del modelo (cadenas vacías) al contrato (null). */
+export function normalizeInterpret(wire: InterpretWireResult): InterpretResult {
+  return {
+    ...wire,
+    tasks: wire.tasks.map((task) => ({
+      ...task,
+      recurrence: task.recurrence ? { ...task.recurrence, until: orNull(task.recurrence.until) } : null,
+    })),
+    constraints: wire.constraints.map((constraint) => ({
+      ...constraint,
+      subject: orNull(constraint.subject),
+      start: orNull(constraint.start),
+      end: orNull(constraint.end),
+      valid_from: orNull(constraint.valid_from),
+      valid_until: orNull(constraint.valid_until),
+    })),
+  }
+}

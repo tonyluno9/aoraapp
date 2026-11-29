@@ -12,7 +12,7 @@ import { Anthropic, betaZodOutputFormat, zodOutputFormat } from './deps.ts'
 import { env } from './env.ts'
 import { log } from './log.ts'
 import { type UsageLike, costUsd } from './logic/cost.ts'
-import { OUTPUT_SCHEMAS } from './schemas/index.ts'
+import { OUTPUT_SCHEMAS, normalizeOutput } from './schemas/index.ts'
 import { supabaseAdmin } from './supabaseAdmin.ts'
 
 export const SONNET_BETAS = ['server-side-fallback-2026-07-01']
@@ -121,6 +121,9 @@ export async function callStructured(params: {
       response = await client.messages.parse({
         model: params.model,
         max_tokens: params.maxTokens,
+        // Sin "thinking": con él, Haiku gastaba todo max_tokens pensando y no respondía
+        // (stop_reason max_tokens). Apagado responde completo y gasta menos (probado 2026-11-29).
+        thinking: { type: 'disabled' },
         system,
         messages,
         // deno-lint-ignore no-explicit-any
@@ -128,7 +131,7 @@ export async function callStructured(params: {
       })
     }
     return {
-      parsed: response.parsed_output ?? null,
+      parsed: normalizeOutput(params.action, response.parsed_output ?? null),
       stopReason: response.stop_reason ?? null,
       model: typeof response.model === 'string' ? response.model : params.model,
       usage: readUsage(response.usage as Record<string, unknown> | undefined),

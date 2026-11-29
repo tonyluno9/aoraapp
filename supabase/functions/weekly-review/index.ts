@@ -89,6 +89,8 @@ async function submit(now: Date) {
       params: {
         model: defaultModel(),
         max_tokens: ACTION_BUDGETS.weekly_review.maxTokens,
+        // Sin "thinking", igual que en `ai`: con él Haiku agota max_tokens antes de responder.
+        thinking: { type: 'disabled' },
         system: [{ type: 'text', text: WEEKLY_REVIEW_SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [
           { role: 'user', content: buildUserContent('weekly_review', { payload: { stats: statsText(stats), next_week: nextWeekText(stats) } }) },
