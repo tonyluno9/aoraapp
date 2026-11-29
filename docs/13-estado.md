@@ -78,6 +78,39 @@ La app quedó completa en **modo local** (funciona hoy, sin llaves) y con todo e
   - En domingo, las tareas de ejemplo quedaban sin lugar.
   - Dos fallos de reorganizar y de recordatorios por lugar.
 
+## Probado con las llaves reales (29 de noviembre de 2026, tarde)
+
+Proyecto de Supabase **aora** (`bfwnbaxgqjncphawldsd`), con Anthropic y Google configurados:
+
+| Qué | Resultado |
+|---|---|
+| Migraciones y planes | 32 tablas, todas con RLS; 3 planes y 29 cuotas |
+| 21 Edge Functions | Publicadas y respondiendo |
+| Tareas programadas (pg_cron) | 7 activas; `aoraa-sync-push` corre cada minuto |
+| Sesión sin cuenta y entrar con Google | Funcionan |
+| Frase sencilla | Sin IA, $0; se sincroniza con la base |
+| Frase de impresión 3D con Haiku | 4 tareas encadenadas, recurso nuevo y una pregunta; **US$0.00044**, 3 s |
+| Cuota de la sesión sin cuenta (2 al día) | Corta como debe y cae al intérprete local |
+| Google Places y Routes | Buscador de direcciones y traslados reales (39 min en coche, Zócalo → CU) |
+| Google Calendar | Trae los eventos (66) y manda las tareas de AORAA al calendario "AORAA" |
+
+**Fallos que salieron al usar los servicios reales (todos corregidos y publicados):**
+
+- La API rechazaba `interpret`: tenía 18 campos nullable y el límite es 16.
+- Haiku gastaba todo su tope "pensando" y no respondía. Se apagó el thinking.
+- Una frase con 4 tareas cortaba el JSON; el tope subió a 1,500 tokens y hay reintento.
+- La IA volvía a preguntar después de contestarle.
+- Elegir una dirección borraba el nombre del lugar.
+- Al volver de Google se perdía el código de acceso y no se entraba.
+- Las conexiones regresaban a la página publicada en lugar de a la app local.
+- Los lugares por defecto nunca se subían, así que una tarea con lugar se descartaba y no llegaba a Google.
+- Los títulos dictados guardaban la frase completa ("Ahora quiero que me agendes…").
+
+**Pendiente visto en estas pruebas:**
+
+- El medidor de IA de la sesión sin cuenta muestra los números de Gratis ("3 de 3") en lugar de 2.
+- La tarea creada antes de la corrección de lugares se perdió: hay que volver a crearla.
+
 ## Qué NO se pudo verificar (necesita tus llaves)
 
 - El servidor corriendo en un Supabase real (`supabase db reset`, pgTAP, despliegue). Docker no estaba disponible.
