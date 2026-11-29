@@ -35,6 +35,7 @@ describe('costo por llamada (docs/04 §9.1)', () => {
     })
   })
   it('el costo máximo previo cubre el reintento con max_tokens × 1.5', () => {
-    expect(maxCallCost('interpret', 'claude-haiku-5-5')).toBeCloseTo(1500 * 0.1e-6 + 960 * 0.5e-6, 8)
+    // interpret: 1,500 tokens de salida × 1.5 por el reintento = 2,250.
+    expect(maxCallCost('interpret', 'claude-haiku-5-5')).toBeCloseTo(1500 * 0.1e-6 + 2250 * 0.5e-6, 8)
   })
 })

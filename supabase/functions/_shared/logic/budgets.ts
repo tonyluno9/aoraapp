@@ -23,10 +23,11 @@ export interface ActionBudget {
 }
 
 export const ACTION_BUDGETS: Record<BudgetedAction, ActionBudget> = {
-  interpret: { maxInputTokens: 1500, maxContextChars: 4000, maxTokens: 640, cacheTtlSeconds: 24 * 3600, globalCache: false, escalation: 'yes', timeoutMs: 8000 },
-  estimate: { maxInputTokens: 600, maxContextChars: 600, maxTokens: 256, cacheTtlSeconds: 30 * 24 * 3600, globalCache: true, escalation: 'steps_over_8h', timeoutMs: 8000 },
+  // interpret: 640 cortaba el JSON con 4 tareas (probado con la llave real, 2026-11-29); 1,500 cubre 6–8.
+  interpret: { maxInputTokens: 1500, maxContextChars: 4000, maxTokens: 1500, cacheTtlSeconds: 24 * 3600, globalCache: false, escalation: 'yes', timeoutMs: 15000 },
+  estimate: { maxInputTokens: 600, maxContextChars: 600, maxTokens: 400, cacheTtlSeconds: 30 * 24 * 3600, globalCache: true, escalation: 'steps_over_8h', timeoutMs: 8000 },
   analyze_day: { maxInputTokens: 2500, maxContextChars: 7000, maxTokens: 640, cacheTtlSeconds: 2 * 3600, globalCache: false, escalation: 'no', timeoutMs: 8000 },
-  replan: { maxInputTokens: 4000, maxContextChars: 12000, maxTokens: 1800, cacheTtlSeconds: 3600, globalCache: false, escalation: 'yes', timeoutMs: 8000 },
+  replan: { maxInputTokens: 4000, maxContextChars: 12000, maxTokens: 1800, cacheTtlSeconds: 3600, globalCache: false, escalation: 'yes', timeoutMs: 20000 },
   ask: { maxInputTokens: 2500, maxContextChars: 7000, maxTokens: 512, cacheTtlSeconds: 30 * 60, globalCache: false, escalation: 'no', timeoutMs: 8000 },
   profile_update: { maxInputTokens: 600, maxContextChars: 600, maxTokens: 256, cacheTtlSeconds: 24 * 3600, globalCache: false, escalation: 'no', timeoutMs: 8000 },
   weekly_review: { maxInputTokens: 3000, maxContextChars: 9000, maxTokens: 800, cacheTtlSeconds: 0, globalCache: false, escalation: 'no', timeoutMs: 8000 },

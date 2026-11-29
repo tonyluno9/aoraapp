@@ -148,11 +148,14 @@ export async function callStructured(params: {
       }
       throw new ModelError('unavailable', `HTTP ${status ?? 'red'}`, status)
     }
-    // Errores de parseo/validación del SDK (salida que no cumple el esquema).
-    log('warn', 'anthropic_parse', { action: params.action, name: error instanceof Error ? error.name : 'unknown' })
+    // Errores de parseo/validación del SDK (salida que no cumple el esquema). Un JSON cortado
+    // ("Unterminated string", "Unexpected end") es en realidad un max_tokens: así se reintenta con más.
+    const message = error instanceof Error ? error.message : String(error)
+    const truncated = /as JSON|Unterminated|Unexpected end/i.test(message)
+    log('warn', 'anthropic_parse', { action: params.action, name: error instanceof Error ? error.name : 'unknown', truncated })
     return {
       parsed: null,
-      stopReason: 'parse_error',
+      stopReason: truncated ? 'max_tokens' : 'parse_error',
       model: params.model,
       usage: readUsage(undefined),
       latencyMs: Date.now() - started,

@@ -109,6 +109,12 @@ export function normalizeInterpret(wire: InterpretWireResult): InterpretResult {
     ...wire,
     tasks: wire.tasks.map((task) => ({
       ...task,
+      // El modelo a veces manda "" en vez de null en estos campos; para el contrato es lo mismo.
+      day: task.day === null ? null : orNull(task.day),
+      time: task.time === null ? null : orNull(task.time),
+      deadline: task.deadline === null ? null : orNull(task.deadline),
+      place: task.place === null ? null : orNull(task.place),
+      resource: task.resource === null ? null : orNull(task.resource),
       recurrence: task.recurrence ? { ...task.recurrence, until: orNull(task.recurrence.until) } : null,
     })),
     constraints: wire.constraints.map((constraint) => ({
