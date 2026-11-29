@@ -121,3 +121,31 @@ describe('parsePhrase: categoría y prioridad', () => {
     expect(local(task.deadline)?.day).toBe(21)
   })
 })
+
+describe('parsePhrase: títulos limpios al dictar', () => {
+  const title = (text: string) => parsePhrase(text, NOW)[0]?.title
+
+  it('quita las frases de mando y deja solo la tarea', () => {
+    expect(title('ahora agéndame una tarea de una cita en el consultorio a las 3 de la tarde')).toBe('Cita en el consultorio')
+    expect(title('Ahora quiero que me agendes una cita de trabajo')).toBe('Cita de trabajo')
+    expect(title('apúntame comprar pan mañana')).toBe('Comprar pan')
+    expect(title('ponme un recordatorio para llamar a mamá el viernes')).toBe('Llamar a mamá')
+    expect(title('anota que tengo junta con el cliente el lunes a las 10')).toBe('Junta con el cliente')
+    expect(title('oye, agrega en mi calendario ir al dentista el jueves')).toBe('Ir al dentista')
+  })
+
+  it('el mando "agéndame una tarea de…" no vuelve escolar la tarea', () => {
+    expect(parsePhrase('ahora agéndame una tarea de una cita en el consultorio a las 3 de la tarde', NOW)[0].category).toBe('salud')
+    expect(parsePhrase('tengo la tarea de matemáticas para el lunes', NOW)[0].category).toBe('escuela')
+  })
+
+  it('conserva la hora aunque la frase traiga mando', () => {
+    const [task] = parsePhrase('ahora agéndame una tarea de una cita en el consultorio a las 3 de la tarde', NOW)
+    expect(local(task.scheduledAt)?.time).toBe('15:00')
+  })
+
+  it('no rompe títulos normales', () => {
+    expect(title('estudiar para el examen el martes')).toBe('Estudiar para el examen')
+    expect(title('cita con el doctor mañana')).toBe('Cita con el doctor')
+  })
+})

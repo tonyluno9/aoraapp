@@ -140,7 +140,7 @@ const CATEGORY_KEYWORDS: Array<[Category, string[]]> = [
   ],
   [
     'salud',
-    ['dentista', 'doctor', 'doctora', 'medico', 'cita', 'consulta', 'analisis', 'terapia', 'psicologo', 'vacuna'],
+    ['dentista', 'doctor', 'doctora', 'medico', 'cita', 'consulta', 'consultorio', 'clinica', 'hospital', 'analisis', 'terapia', 'psicologo', 'vacuna'],
   ],
   [
     'deporte',
@@ -444,7 +444,12 @@ function hasWord(norm: string, word: string): boolean {
   return new RegExp(`\\b${word}`).test(norm)
 }
 
-function detectCategory(norm: string): Category {
+/** "agéndame una tarea de…", "ponme un recordatorio para…": el mando no dice de qué es la tarea. */
+const COMMAND_META =
+  /\b(?:agend\w*|anot\w*|apunt\w*|pon\w*|program\w*|cre\w*|agreg\w*|anad\w*|registr\w*|guard\w*)\s+(?:una?\s+)?(?:tarea|recordatorio|evento|pendiente|actividad|nota)\s+(?:de|para|que diga|sobre)\b/g
+
+function detectCategory(rawNorm: string): Category {
+  const norm = rawNorm.replace(COMMAND_META, ' ')
   for (const [category, keywords] of CATEGORY_KEYWORDS) {
     if (keywords.some((word) => hasWord(norm, word))) return category
   }
@@ -467,6 +472,17 @@ function detectPriority(norm: string, deadline: Date | null, now: Date): Priorit
 }
 
 const FILLERS = [
+  // Muletillas y cortesía del dictado: "oye", "ahora", "por favor".
+  /^(?:oye|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,\s]+/i,
+  // "Quiero que me agendes…", "necesito que me pongas…": la petición no es parte del título.
+  /^(?:quiero|necesito|me\s+gustar[ií]a|podr[ií]as|puedes)\s+(?:que\s+)?(?:me\s+)?/i,
+  // Verbos de mando a la app: "agéndame", "anota", "apúntame", "ponme", "agrega", "crea"…
+  /^(?:me\s+)?(?:ag[eé]nd(?:a|ame|ar|es|e|eme)|an[oó]t(?:a|ame|ar|es|e)|ap[uú]nt(?:a|ame|ar|es|e)|p[oó]n(?:me|ga|gas)?|pr[oó]gram(?:a|ame|ar|es|e)|cr[eé](?:a|ame|ar|es)|agr[eé]g(?:a|ame|ar|ues|ue)|a[nñ]ad(?:e|eme|ir|as)|registr(?:a|ame|ar|es)|guard(?:a|ame|ar|es)|mete(?:me)?)\s+/i,
+  /^en\s+(?:el|mi)\s+(?:calendario|agenda)\s+/i,
+  // "una tarea de…", "un recordatorio para…", "un evento que diga…".
+  /^(?:una?|el|la)\s+(?:tarea|recordatorio|evento|pendiente|actividad|nota)\s+(?:de|para|que\s+diga|sobre)\s+/i,
+  // Artículo suelto al inicio: "una cita de trabajo" → "cita de trabajo".
+  /^(?:una?)\s+/i,
   /^tengo que\s+/i,
   /^tengo\s+/i,
   /^necesito\s+/i,
@@ -1083,7 +1099,12 @@ function durationClarification(raw: string, norm: string): number | null {
 }
 
 export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseContext = {}): PhraseAnalysis {
-  const clean = text.normalize('NFC').trim()
+  // Las muletillas del dictado al inicio ("oye, …", "ahora, …") no son una tarea aparte.
+  const clean = text
+    .normalize('NFC')
+    .trim()
+    .replace(/^(?:(?:oye|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,.\s]+)+/i, '')
+    .trim()
   if (clean.length === 0) {
     return { tasks: [], profileUpdates: [], confidence: 0, reasons: ['No hay nada que interpretar.'], needsAI: false }
   }
