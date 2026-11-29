@@ -5,7 +5,15 @@ import { Keyboard, Mic, Sparkles } from 'lucide-react'
 import { Button, Field, Sheet, Textarea, useToast } from '@/components/ui'
 import { CapacityRing } from '@/components/brand/CapacityRing'
 import { planContextFrom, useAppStore, visibleTasks } from '@/store/useAppStore'
-import { DEMO_DICTATION, STAGE_LABEL, interpretWithAI, type AIStage } from '@/lib/fakeAI'
+import {
+  DEMO_DICTATION,
+  STAGE_LABEL,
+  interpretWithAI,
+  maybeRefineWithAI,
+  type AIStage,
+} from '@/lib/fakeAI'
+import type { ParsedTask, PhraseAnalysis } from '@/lib/parser'
+import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
 import { findTimeClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
 import { formatTime } from '@/lib/dates'
@@ -16,6 +24,21 @@ import { VoiceWave } from './VoiceWave'
 
 type Phase = 'idle' | 'dictando' | 'procesando' | 'revision'
 type Mode = 'texto' | 'voz'
+
+/** Campos del intérprete que la tarjeta no muestra pero la tarea sí guarda. */
+type DraftExtras = Pick<Task, 'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId'>
+
+function extrasOf(item: ParsedTask): DraftExtras {
+  const extras: DraftExtras = {}
+  if (item.placeId) extras.placeId = item.placeId
+  if (item.attendance) extras.attendance = item.attendance
+  if (item.setupMin !== undefined) extras.setupMin = item.setupMin
+  if (item.teardownMin !== undefined) extras.teardownMin = item.teardownMin
+  if (item.resourceId) extras.resourceId = item.resourceId
+  return extras
+}
+
+type Draft = CaptureDraft & DraftExtras
 
 interface CaptureSheetProps {
   open: boolean
@@ -30,12 +53,15 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const integrations = useAppStore((state) => state.integrations)
   const availability = useAppStore((state) => state.availability)
   const addTask = useAppStore((state) => state.addTask)
+  const applyProfileUpdates = useAppStore((state) => state.applyProfileUpdates)
 
   const [mode, setMode] = useState<Mode>('texto')
   const [phase, setPhase] = useState<Phase>('idle')
   const [text, setText] = useState('')
   const [stage, setStage] = useState<AIStage>('escuchando')
-  const [drafts, setDrafts] = useState<CaptureDraft[]>([])
+  const [drafts, setDrafts] = useState<Draft[]>([])
+  // Resultado completo del intérprete: datos del perfil, confianza y si hace falta la IA.
+  const [analysis, setAnalysis] = useState<PhraseAnalysis | null>(null)
   const [adjusting, setAdjusting] = useState(false)
   const dictationTimer = useRef<number | null>(null)
   const speechSession = useRef<SpeechSession | null>(null)
@@ -51,6 +77,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setPhase('idle')
     setText('')
     setDrafts([])
+    setAnalysis(null)
     setAdjusting(false)
     setVoiceError(null)
     runId.current += 1
@@ -74,10 +101,18 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     if (phrase.trim().length === 0) return
     setPhase('procesando')
     const id = ++runId.current
-    const parsed = await interpretWithAI(phrase, setStage, { skipListening: fromVoice })
+    const state = useAppStore.getState()
+    const deterministic = await interpretWithAI(phrase, setStage, {
+      skipListening: fromVoice,
+      context: { places: state.places, resources: state.resources },
+    })
+    // Punto de enganche de la IA real: hoy devuelve lo mismo.
+    const analyzed = await maybeRefineWithAI(deterministic, phrase)
     if (id !== runId.current) return
+    setAnalysis(analyzed)
+    const parsed = analyzed.tasks
 
-    const asTask = (item: (typeof parsed)[number]): Task => ({
+    const asTask = (item: ParsedTask): Task => ({
       id: item.id,
       title: item.title,
       category: item.category,
@@ -88,7 +123,13 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       deadline: item.deadline,
       locked: false,
       source: fromVoice ? 'voz' : 'texto',
+      ...extrasOf(item),
     })
+
+    // Se planea como si lo que se entendió del perfil ya estuviera guardado ("el coche está
+    // en el taller y mañana voy al gimnasio"): se guarda de verdad al confirmar.
+    const now = new Date()
+    const preview = applyProfileUpdatesToState(state, analyzed.profileUpdates, now)
 
     // Las tareas con hora dicha ocupan su lugar: las flexibles de la misma frase no deben caer
     // encima. Las demás se acomodan una por una: si la persona dijo un día ("mañana
@@ -96,7 +137,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     const result = planCaptured(
       parsed.map((item) => ({ task: asTask(item), preferredDay: item.preferredDay })),
       tasks,
-      planContextFrom(useAppStore.getState(), new Date()),
+      planContextFrom({ ...state, ...preview }, now),
     )
 
     setDrafts(
@@ -115,6 +156,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
             ? `Respetamos la hora que dijiste: ${formatTime(item.scheduledAt)}.`
             : (placement?.explanation ?? 'Sin hueco disponible; queda en pendientes.'),
           conflict: conflict?.reason,
+          ...extrasOf(item),
         }
       }),
     )
@@ -216,16 +258,34 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         locked: false,
         source: mode === 'voz' ? 'voz' : 'texto',
         recurrence: null,
+        placeId: draft.placeId,
+        attendance: draft.attendance,
+        setupMin: draft.setupMin,
+        teardownMin: draft.teardownMin,
+        resourceId: draft.resourceId,
       })
     }
+    const updates = analysis?.profileUpdates ?? []
+    if (updates.length > 0) applyProfileUpdates(updates)
     const count = drafts.length
     onClose()
     toast({
-      message: count === 1 ? 'Se agregó 1 tarea' : `Se agregaron ${count} tareas`,
+      message:
+        count === 0
+          ? 'Listo, guardé lo que me dijiste'
+          : count === 1
+            ? 'Se agregó 1 tarea'
+            : `Se agregaron ${count} tareas`,
       actionLabel: 'Ver semana',
       onAction: () => navigate('/semana'),
     })
   }
+
+  /** "Entendí: el coche no está disponible hasta el viernes; te levantas a las 06:00." */
+  const understood =
+    analysis && analysis.profileUpdates.length > 0
+      ? `Entendí: ${analysis.profileUpdates.map((update) => describeProfileUpdate(update)).join('; ')}.`
+      : null
 
   const footer =
     phase === 'revision' ? (
@@ -340,11 +400,16 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
 
         {phase === 'revision' && (
           <div className="flex flex-col gap-3">
-            <p className="text-aux text-muted">
-              {drafts.length === 1
-                ? 'Entendí una tarea y la acomodé así:'
-                : `Entendí ${drafts.length} tareas y las acomodé así:`}
-            </p>
+            {understood && <p className="text-aux text-text">{understood}</p>}
+            {drafts.length > 0 ? (
+              <p className="text-aux text-muted">
+                {drafts.length === 1
+                  ? 'Entendí una tarea y la acomodé así:'
+                  : `Entendí ${drafts.length} tareas y las acomodé así:`}
+              </p>
+            ) : (
+              <p className="text-aux text-muted">No hay tareas nuevas; lo guardo al confirmar.</p>
+            )}
             {drafts.map((draft) => (
               <ParsedTaskCard
                 key={draft.id}
