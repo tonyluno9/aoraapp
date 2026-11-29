@@ -1,6 +1,16 @@
-import type { Availability, Category, Integration, Priority, Task, User } from './types'
+import type {
+  Availability,
+  Category,
+  Integration,
+  Place,
+  Priority,
+  Task,
+  TransportMode,
+  User,
+} from './types'
 import { addDays, atMinutes, isSameDate, startOfDay } from './dates'
 import { scheduleTasks } from './scheduler'
+import { DEFAULT_TRANSPORT } from './travel'
 
 export interface SeedData {
   user: User
@@ -49,6 +59,17 @@ export const SEED_AVAILABILITY: Availability = {
     },
   ],
 }
+
+/** Lugares con los que arranca la demostración. Sin coordenadas: se usa el traslado por defecto. */
+export const SEED_PLACES: Place[] = [
+  { id: 'place-casa', name: 'Casa', kind: 'casa', radiusM: 150 },
+  { id: 'place-escuela', name: 'Escuela', kind: 'escuela', radiusM: 150 },
+  { id: 'place-gimnasio', name: 'Gimnasio', kind: 'gimnasio', radiusM: 150 },
+  { id: 'place-trabajo', name: 'Trabajo', kind: 'trabajo', radiusM: 150 },
+]
+
+/** Coche, transporte público y a pie, todos disponibles. */
+export const SEED_TRANSPORT: TransportMode[] = DEFAULT_TRANSPORT.map((item) => ({ ...item }))
 
 export const SEED_INTEGRATIONS: Integration[] = [
   {
