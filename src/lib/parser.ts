@@ -1106,7 +1106,8 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
     const extraDuration = tasks.length > 0 ? durationClarification(raw, norm) : null
     if (extraDuration !== null) {
       const last = tasks.length - 1
-      tasks[last] = { ...tasks[last], durationMin: extraDuration }
+      // El fragmento original incluye la aclaración, para que la confianza la vea.
+      tasks[last] = { ...tasks[last], durationMin: extraDuration, raw: `${tasks[last].raw}, ${raw}` }
       unknownDurationByTask[last] = false
       continue
     }

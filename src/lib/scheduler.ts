@@ -833,6 +833,35 @@ export function planMoveToDay(
 }
 
 /**
+ * Como `findTimeClash`, pero para una tarea desatendida (la máquina trabaja sola) revisa
+ * solo los momentos en que la persona debe estar: el arranque y el recoger. Que la
+ * impresora trabaje durante las clases no es un choque.
+ */
+export function findPresenceClash(
+  task: {
+    scheduledAt: string
+    durationMin: number
+    attendance?: Task['attendance']
+    setupMin?: number
+    teardownMin?: number
+  },
+  others: Pick<Task, 'title' | 'scheduledAt' | 'durationMin' | 'status'>[],
+  availability: Availability,
+): string | null {
+  if (task.attendance !== 'desatendida') {
+    return findTimeClash(task.scheduledAt, task.durationMin, others, availability)
+  }
+  const start = toDate(task.scheduledAt)
+  const setup = Math.max(1, task.setupMin ?? 15)
+  const teardown = Math.max(1, task.teardownMin ?? 15)
+  const pickup = new Date(start.getTime() + (task.durationMin - teardown) * 60000)
+  return (
+    findTimeClash(start.toISOString(), setup, others, availability) ??
+    findTimeClash(pickup.toISOString(), teardown, others, availability)
+  )
+}
+
+/**
  * Revisa si una hora fija (la que dijo la persona o la que eligió al ajustar)
  * choca con su horario, sus bloques fijos u otra tarea. Devuelve el aviso o null.
  */

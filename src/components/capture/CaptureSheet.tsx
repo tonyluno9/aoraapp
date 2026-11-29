@@ -18,7 +18,7 @@ import type { ReviewField } from '@/lib/ai/confidence'
 import { AIBadge } from '@/components/assistant/AIBadge'
 import { AssistantResult } from '@/components/assistant/AssistantResult'
 import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
-import { findTimeClash, planCaptured } from '@/lib/scheduler'
+import { findPresenceClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
 import { formatTime } from '@/lib/dates'
 import type { Task } from '@/lib/types'
@@ -670,9 +670,14 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 draft={draft}
                 warning={
                   draft.scheduledAt
-                    ? findTimeClash(
-                        draft.scheduledAt,
-                        draft.durationMin,
+                    ? findPresenceClash(
+                        {
+                          scheduledAt: draft.scheduledAt,
+                          durationMin: draft.durationMin,
+                          attendance: draft.attendance,
+                          setupMin: draft.setupMin,
+                          teardownMin: draft.teardownMin,
+                        },
                         [
                           ...visibleTasks(tasks, integrations),
                           ...drafts

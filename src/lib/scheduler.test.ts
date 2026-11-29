@@ -101,3 +101,21 @@ describe('capacity', () => {
     expect(removal && others.includes(removal.taskId)).toBeFalsy()
   })
 })
+
+describe('findPresenceClash', () => {
+  it('una impresión desatendida durante las clases no choca; solo cuentan arranque y recoger', async () => {
+    const { findPresenceClash } = await import('./scheduler')
+    const friday = new Date(2026, 11, 4)
+    const job = {
+      scheduledAt: atMinutes(friday, 7 * 60).toISOString(),
+      durationMin: 8 * 60,
+      attendance: 'desatendida' as const,
+      setupMin: 15,
+      teardownMin: 15,
+    }
+    expect(findPresenceClash(job, [], AVAILABILITY)).toBeNull()
+    // Si el recoger cae en plena clase, sí avisa.
+    const late = { ...job, scheduledAt: atMinutes(friday, 8 * 60).toISOString(), durationMin: 3 * 60 }
+    expect(findPresenceClash(late, [], AVAILABILITY)).toMatch(/Clases/)
+  })
+})
