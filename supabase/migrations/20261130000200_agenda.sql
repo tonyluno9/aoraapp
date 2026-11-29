@@ -1,7 +1,9 @@
 -- AORAA · 0200 · Agenda: lugares, transporte, traslados, recursos, restricciones, tareas,
 -- tareas compartidas y sueño. Fuente: docs/03 §5, docs/06.
--- Los medios de transporte usan los ids del contrato (TravelModeId):
---   coche | moto | transporte | bici | pie
+-- Los medios de transporte en la base usan los nombres de docs/03 §5.1:
+--   coche | moto | transporte_publico | bici | a_pie
+-- El contrato de las funciones (TravelModeId) usa coche | moto | transporte | bici | pie;
+-- la función travel traduce entre ambos (_shared/logic/travelRules.ts).
 
 -- ── Lugares ─────────────────────────────────────────────────────────────────
 
@@ -65,7 +67,7 @@ create trigger fixed_blocks_owner before update on public.fixed_blocks
 create table public.transport_modes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  mode text not null check (mode in ('coche', 'moto', 'transporte', 'bici', 'pie')),
+  mode text not null check (mode in ('coche', 'moto', 'transporte_publico', 'bici', 'a_pie')),
   enabled boolean not null default true,   -- la persona lo tiene
   available boolean not null default true, -- hoy se puede usar
   unavailable_until timestamptz,
@@ -86,7 +88,7 @@ create trigger transport_modes_owner before update on public.transport_modes
 create table public.travel_times (
   from_place_id uuid not null references public.places (id) on delete cascade,
   to_place_id uuid not null references public.places (id) on delete cascade,
-  mode text not null check (mode in ('coche', 'moto', 'transporte', 'bici', 'pie')),
+  mode text not null check (mode in ('coche', 'moto', 'transporte_publico', 'bici', 'a_pie')),
   user_id uuid not null references auth.users (id) on delete cascade,
   duration_min smallint not null check (duration_min between 0 and 600),
   distance_m integer check (distance_m is null or distance_m >= 0),
@@ -111,7 +113,7 @@ create table public.resources (
   place_id uuid references public.places (id) on delete set null,
   concurrency smallint not null default 1 check (concurrency between 1 and 20),
   runs_overnight boolean not null default false,
-  available_windows jsonb check (available_windows is null or jsonb_typeof(available_windows) = 'array'),
+  available_windows jsonb check (available_windows is null or jsonb_typeof(available_windows) in ('object', 'array')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
