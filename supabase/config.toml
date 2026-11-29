@@ -1,0 +1,177 @@
+# Configuración de Supabase CLI para AORAA (docs/10-puesta-en-marcha.md).
+# Sirve para `supabase start` (local) y para `supabase config push` / `functions deploy` (nube).
+# Los secretos nunca van aquí: se leen con env(NOMBRE) desde supabase/.env (local) o del entorno.
+
+# Cámbialo por el ref del proyecto al hacer `supabase link` (solo identifica el proyecto local).
+project_id = "aoraapp"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.pooler]
+enabled = false
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = true
+port = 54323
+api_url = "http://127.0.0.1"
+
+[inbucket]
+enabled = true
+port = 54324
+
+[storage]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:5173"
+additional_redirect_urls = [
+  "http://localhost:5173/**",
+  "https://tonyluno9.github.io/aoraapp/**",
+]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+refresh_token_reuse_interval = 10
+enable_signup = true
+# Probar sin cuenta (plan 'anonimo') y convertir después sin perder datos.
+enable_anonymous_sign_ins = true
+enable_manual_linking = true
+minimum_password_length = 10
+
+[auth.rate_limit]
+# Freno a cuentas anónimas en masa (docs/08 T2). Por hora y por IP.
+anonymous_users = 30
+sign_in_sign_ups = 30
+token_refresh = 150
+email_sent = 4
+
+# Recomendado en producción: Cloudflare Turnstile (docs/10 §3).
+[auth.captcha]
+enabled = false
+provider = "turnstile"
+secret = "env(SUPABASE_AUTH_CAPTCHA_SECRET)"
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = true
+secure_password_change = true
+max_frequency = "1m0s"
+otp_length = 6
+otp_expiry = 3600
+
+# Inicio de sesión con Google (cliente "Inicio de sesión", no el de integraciones).
+# Redirect URI en Google Cloud: https://<PROJECT_REF>.supabase.co/auth/v1/callback
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
+redirect_uri = ""
+skip_nonce_check = false
+
+# Sign in with Apple: Services ID como client_id y el JWT firmado con la llave .p8 como secret
+# (vence cada 6 meses).
+[auth.external.apple]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_APPLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)"
+redirect_uri = ""
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+inspector_port = 8083
+deno_version = 2
+
+# ── Edge Functions ───────────────────────────────────────────────────────────
+# verify_jwt = true: el gateway exige un JWT válido de Supabase (usuario o anónimo).
+# verify_jwt = false: la función verifica su propio secreto:
+#   - cron (notify, weekly-review, maintenance, sync-*): Bearer CRON_SECRET
+#     (sync-* aceptan además el JWT del usuario y lo validan con auth.getUser).
+#   - oauth-callback: state de un solo uso en oauth_states.
+#   - webhook-*: firma o token del proveedor.
+#   - ics: token del feed (se compara su sha256).
+#   - billing-webhook: firma del proveedor de pago.
+
+[functions.ai]
+verify_jwt = true
+
+[functions.travel]
+verify_jwt = true
+
+[functions.places]
+verify_jwt = true
+
+[functions.account]
+verify_jwt = true
+
+[functions.oauth-start]
+verify_jwt = true
+
+[functions.oauth-callback]
+verify_jwt = false
+
+[functions.sync-google]
+verify_jwt = false
+
+[functions.sync-classroom]
+verify_jwt = false
+
+[functions.sync-microsoft]
+verify_jwt = false
+
+[functions.sync-notion]
+verify_jwt = false
+
+[functions.sync-todoist]
+verify_jwt = false
+
+[functions.sync-apple]
+verify_jwt = false
+
+[functions.webhook-google]
+verify_jwt = false
+
+[functions.webhook-microsoft]
+verify_jwt = false
+
+[functions.webhook-notion]
+verify_jwt = false
+
+[functions.webhook-todoist]
+verify_jwt = false
+
+[functions.ics]
+verify_jwt = false
+
+[functions.notify]
+verify_jwt = false
+
+[functions.weekly-review]
+verify_jwt = false
+
+[functions.maintenance]
+verify_jwt = false
+
+[functions.billing-webhook]
+verify_jwt = false
