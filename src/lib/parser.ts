@@ -132,6 +132,10 @@ const CATEGORY_KEYWORDS: Array<[Category, string[]]> = [
       'entrevista',
       'chamba',
       'nomina',
+      'encargo',
+      'pedido',
+      'factura',
+      'cotizacion',
     ],
   ],
   [
@@ -1065,6 +1069,19 @@ function parseTaskFragment(
  * needsAI = confianza < 0.8, o hay una restricción que no se supo convertir ("solo puedo
  * mientras…"), o una tarea desatendida no dice cuánto tarda la máquina.
  */
+/** Arranques típicos de una frase que solo aclara cuánto dura lo anterior. */
+const DURATION_LEAD =
+  /^(?:y\s+)?(?:son|es|serian|seran|dura|duran|tarda|tardan|lleva|llevan|toma|toman|como|aproximadamente|aprox|mas o menos|unas?)\b/
+
+/**
+ * Si el fragmento solo dice una duración ("son 8 horas de impresión", "dura como 2 horas"),
+ * devuelve los minutos; si no, null.
+ */
+function durationClarification(raw: string, norm: string): number | null {
+  if (!DURATION_LEAD.test(norm)) return null
+  return extractDuration(new Fragment(raw))
+}
+
 export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseContext = {}): PhraseAnalysis {
   const clean = text.normalize('NFC').trim()
   if (clean.length === 0) {
@@ -1075,7 +1092,8 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
   const profileUpdates: ProfileUpdate[] = []
   let unplaced = false
   let unknownConstraint = false
-  let unknownDuration = false
+  // Duración desconocida por tarea: una aclaración como "son 8 horas" la resuelve después.
+  const unknownDurationByTask: boolean[] = []
 
   for (const raw of attachWhenFragments(splitFragments(clean), now)) {
     const norm = normalize(raw.normalize('NFC'))
@@ -1084,16 +1102,25 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
       profileUpdates.push(...updates)
       continue
     }
+    // "…, son 8 horas de impresión" no es otra tarea: es la duración de la anterior.
+    const extraDuration = tasks.length > 0 ? durationClarification(raw, norm) : null
+    if (extraDuration !== null) {
+      const last = tasks.length - 1
+      tasks[last] = { ...tasks[last], durationMin: extraDuration }
+      unknownDurationByTask[last] = false
+      continue
+    }
     const parsed = parseTaskFragment(raw, now, ctx)
     tasks.push(parsed.task)
+    unknownDurationByTask.push(parsed.unknownDuration)
     const place = parsed.place
     if (place?.kind === 'lugar' && !profileUpdates.some((item) => item.kind === 'lugar' && item.name === place.name)) {
       profileUpdates.push(place)
     }
     unplaced ||= parsed.unplaced
     unknownConstraint ||= parsed.unknownConstraint
-    unknownDuration ||= parsed.unknownDuration
   }
+  const unknownDuration = unknownDurationByTask.some(Boolean)
 
   let confidence = 1
   const reasons: string[] = []

@@ -231,3 +231,25 @@ describe('analyzePhrase: lugares, recursos y tareas desatendidas', () => {
     expect(task.attendance).toBeUndefined()
   })
 })
+
+describe('analyzePhrase: duración aclarada después de una coma', () => {
+  it('"…, son 8 horas de impresión" es la duración del encargo, no otra tarea', () => {
+    const result = analyzePhrase(
+      'mi coche está en el taller hasta el miércoles y el viernes tengo que imprimir el encargo de Juan, son 8 horas de impresión',
+      NOW,
+      CTX,
+    )
+    expect(result.tasks).toHaveLength(1)
+    const [print] = result.tasks
+    expect(print.durationMin).toBe(480)
+    expect(print.attendance).toBe('desatendida')
+    expect(print.category).toBe('trabajo')
+    expect(result.profileUpdates.some((update) => update.kind === 'transporte')).toBe(true)
+    // Con la duración dicha, ya no hace falta la IA para estimarla.
+    expect(result.reasons.join(' ')).not.toMatch(/cuánto tarda la máquina/)
+  })
+
+  it('una frase que empieza con un verbo sigue siendo otra tarea', () => {
+    expect(analyzePhrase('comprar pan, estudiar dos horas', NOW, CTX).tasks).toHaveLength(2)
+  })
+})
