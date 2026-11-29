@@ -10,7 +10,8 @@
     "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "tsc --noEmit && vitest run"
+    "check": "tsc --noEmit && vitest run",
+    "functions:check": "node supabase/scripts/check-functions.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
