@@ -1,15 +1,20 @@
 import { Lock } from 'lucide-react'
 import type { Task } from '@/lib/types'
-import { formatDuration, formatTime } from '@/lib/dates'
+import type { PersonSegment } from '@/lib/dayPlan'
+import { formatDuration, formatTime, minutesToClock } from '@/lib/dates'
 import { cn } from '@/lib/cn'
 
 interface TaskBlockProps {
   task: Task
+  /** En desatendidas: el arranque o el retiro (la máquina va en su carril). */
+  segment?: PersonSegment
   top: number
   height: number
   /** Porcentaje de ancho y desplazamiento cuando hay traslapes. */
   widthPct: number
   leftPct: number
+  /** Espacio a la izquierda para el carril de máquina. */
+  insetLeft?: number
   dragging: boolean
   offset: { x: number; y: number }
   onPointerDown: (event: React.PointerEvent, task: Task) => void
@@ -25,12 +30,16 @@ const KEY_MOVES: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 }
 
+const SEGMENT_LABEL: Record<string, string> = { arrancar: 'Arrancar', retirar: 'Recoger' }
+
 export function TaskBlock({
   task,
+  segment,
   top,
   height,
   widthPct,
   leftPct,
+  insetLeft = 0,
   dragging,
   offset,
   onPointerDown,
@@ -39,6 +48,10 @@ export function TaskBlock({
 }: TaskBlockProps) {
   const done = task.status === 'completada'
   const compact = height < 44
+  const presence = segment !== undefined
+  const minutes = segment ? segment.endMin - segment.startMin : task.durationMin
+  const when = segment ? minutesToClock(segment.startMin) : task.scheduledAt ? formatTime(task.scheduledAt) : 'sin hora'
+  const prefix = segment ? `${SEGMENT_LABEL[segment.kind] ?? ''}: ` : ''
 
   return (
     <button
@@ -53,45 +66,41 @@ export function TaskBlock({
         event.preventDefault()
         onKeyMove(task, move[0], move[1])
       }}
-      aria-label={`${task.title}, ${
-        task.scheduledAt ? formatTime(task.scheduledAt) : 'sin hora'
-      }, ${formatDuration(task.durationMin)}${task.locked ? ', bloque fijo' : ''}`}
+      aria-label={`${prefix}${task.title}, ${when}, ${formatDuration(minutes)}${task.locked ? ', bloque fijo' : ''}${
+        done ? ', hecha' : ''
+      }`}
       aria-describedby={task.locked ? undefined : 'week-move-hint'}
       className={cn(
-        'absolute flex touch-none flex-col overflow-hidden rounded-card focus-visible:ring-inset focus-visible:ring-offset-0 border border-line bg-surface px-2 py-1 text-left',
-        'transition-colors duration-150 ease-out hover:border-muted/40',
+        'absolute z-10 flex flex-col overflow-hidden rounded-card border px-2 py-1 text-left focus-visible:ring-inset focus-visible:ring-offset-0',
+        'transition-colors duration-150 ease-out',
+        presence ? 'border-accent bg-accentDim' : 'border-line bg-surface hover:border-lineStrong',
         task.locked ? 'cursor-not-allowed' : 'cursor-grab',
         dragging && 'z-30 cursor-grabbing border-accent shadow-modal',
-        done && 'border-dashed',
+        done && 'border-dashed opacity-80',
       )}
       style={{
         top,
         height: Math.max(height, 22),
-        width: `calc(${widthPct}% - 4px)`,
-        left: `calc(${leftPct}% + 2px)`,
+        width: `calc(${widthPct}% - ${4 + insetLeft * (widthPct / 100)}px)`,
+        left: `calc(${leftPct}% + ${2 + insetLeft * (1 - leftPct / 100)}px)`,
         transform: dragging ? `translate(${offset.x}px, ${offset.y}px)` : undefined,
+        touchAction: dragging ? 'none' : 'pan-y',
       }}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'absolute inset-y-1 left-0 w-[3px] rounded-full',
-          task.locked || done ? 'bg-line' : 'bg-accent',
-        )}
-      />
-      <span
-        className={cn(
-          'ml-2 truncate text-micro text-text',
-          done && 'text-muted line-through decoration-line',
-        )}
-      >
+      {!presence && (
+        <span
+          aria-hidden="true"
+          className={cn('absolute inset-y-1 left-0 w-[3px] rounded-full', task.locked || done ? 'bg-line' : 'bg-accent')}
+        />
+      )}
+      <span className={cn('truncate text-micro text-text', !presence && 'ml-2', done && 'text-muted line-through decoration-line')}>
+        {segment && <span className="text-accent">{SEGMENT_LABEL[segment.kind]} · </span>}
         {task.title}
       </span>
       {!compact && (
-        <span className="ml-2 flex items-center gap-1 truncate text-micro text-muted">
+        <span className={cn('flex items-center gap-1 truncate text-micro', presence ? 'text-text' : 'ml-2 text-muted')}>
           {task.locked && <Lock size={9} aria-hidden="true" />}
-          {task.scheduledAt ? formatTime(task.scheduledAt) : '--:--'} ·{' '}
-          {formatDuration(task.durationMin)}
+          {when} · {formatDuration(minutes)}
         </span>
       )}
     </button>
