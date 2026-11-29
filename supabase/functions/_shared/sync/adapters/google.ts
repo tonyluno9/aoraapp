@@ -1,8 +1,8 @@
 /**
  * Google Calendar en dos sentidos (docs/05 §2.2):
  *  - Lee los calendarios elegidos (por defecto 'primary') → eventos bloqueados.
- *  - Lee el calendario "AORAA" → cambios hechos en Google a tareas de AORAA.
- *  - Escribe las tareas con hora en el calendario "AORAA" (se crea si falta).
+ *  - Lee el calendario "AORA" → cambios hechos en Google a tareas de AORA.
+ *  - Escribe las tareas con hora en el calendario "AORA" (se crea si falta).
  *  - events.watch sobre el principal → webhook-google; se renueva si faltan < 48 h.
  */
 import { env, functionsBaseUrl } from '../../env.ts'
@@ -16,6 +16,7 @@ import {
   insertEvent,
   listEvents,
   patchEvent,
+  renameCalendar,
   stopChannel,
   taskToGoogleEvent,
   watchEvents,
@@ -26,6 +27,8 @@ import type { SyncAdapter } from '../handler.ts'
 interface GoogleState {
   tokens?: Record<string, string>
   aoraa_calendar_id?: string
+  /** El calendario se creó como "AORAA" antes de corregir el nombre; se renombra una vez. */
+  calendar_renamed?: boolean
 }
 
 function settingsOf(integration: IntegrationRow) {
@@ -51,7 +54,7 @@ async function pullCalendar(ctx: SyncContext, token: string, calendarId: string,
     } else throw error
   }
   const items = result.items.map((event) => googleEventToItem(event, { timeZone: ctx.timeZone, blockAllDay }))
-  // En el calendario AORAA solo importan los que AORAA creó (tareas movidas desde Google).
+  // En el calendario AORA solo importan los que AORA creó (tareas movidas desde Google).
   await applyIncoming(ctx, aoraa ? items.filter((item) => item.aoraa_task_id) : items, aoraa ? 'ambos' : 'entrada')
   if (result.nextSyncToken) tokens[calendarId] = result.nextSyncToken
 }
@@ -108,8 +111,18 @@ export const googleCalendarAdapter: SyncAdapter = {
     const { checkWhenDone } = settingsOf(ctx.integration)
     const calendarId = async () => {
       if (!state.aoraa_calendar_id) {
-        const created = await createCalendar(httpFetch, token, 'AORAA', ctx.timeZone)
+        const created = await createCalendar(httpFetch, token, 'AORA', ctx.timeZone)
         state.aoraa_calendar_id = created.id
+        state.calendar_renamed = true
+        await saveSyncState(ctx.integration.id, { sync_state: state as Record<string, unknown> })
+      } else if (!state.calendar_renamed) {
+        // Calendarios creados con el nombre viejo ("AORAA"): se renombran a "AORA" una sola vez.
+        try {
+          await renameCalendar(httpFetch, token, state.aoraa_calendar_id, 'AORA')
+        } catch {
+          // Si Google no deja, se queda con su nombre; no frena el envío de tareas.
+        }
+        state.calendar_renamed = true
         await saveSyncState(ctx.integration.id, { sync_state: state as Record<string, unknown> })
       }
       return state.aoraa_calendar_id

@@ -2,7 +2,7 @@
 
 ## Resumen para el dueño del producto
 
-AORAA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las llaves de tus calendarios. La regla es **guardar lo mínimo, protegerlo bien y que puedas llevártelo o borrarlo cuando quieras**. Cada persona solo puede ver sus propios datos (lo impone la base de datos, no solo la app). Las llaves de la IA, de Google Maps y de los calendarios viven solo en el servidor y las de calendarios van cifradas. La ubicación se procesa en tu teléfono y **nunca se guarda tu recorrido**. Para menores de edad hay reglas más estrictas. En México aplica la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP): necesitamos un aviso de privacidad, respetar los derechos ARCO y pedir consentimiento expreso para datos sensibles. **Recomendación: que un abogado revise el aviso de privacidad antes de abrir la app al público.**
+AORA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las llaves de tus calendarios. La regla es **guardar lo mínimo, protegerlo bien y que puedas llevártelo o borrarlo cuando quieras**. Cada persona solo puede ver sus propios datos (lo impone la base de datos, no solo la app). Las llaves de la IA, de Google Maps y de los calendarios viven solo en el servidor y las de calendarios van cifradas. La ubicación se procesa en tu teléfono y **nunca se guarda tu recorrido**. Para menores de edad hay reglas más estrictas. En México aplica la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP): necesitamos un aviso de privacidad, respetar los derechos ARCO y pedir consentimiento expreso para datos sensibles. **Recomendación: que un abogado revise el aviso de privacidad antes de abrir la app al público.**
 
 ---
 
@@ -26,9 +26,9 @@ AORAA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las ll
 | Uso de IA (tokens, costo, acción) | `ai_usage` | Baja (sin texto) | Costos, cuotas | No | 24 meses; se anonimiza al borrar cuenta |
 | Respuestas de IA en caché | `ai_cache` | Personal (títulos interpretados) | Ahorrar llamadas | No | 30 min a 24 h (global de `estimate`: 30 días, sin usuario) |
 | Suscripciones push | `push_subscriptions` | Baja | Notificar | Servicio push del navegador (endpoint) | Hasta desuscribir o fallar |
-| Datos de pago | Proveedor de pago | Crítica | Cobrar Pro | Proveedor de pago (AORAA solo guarda `billing_customer_id`) | Según el proveedor |
+| Datos de pago | Proveedor de pago | Crítica | Cobrar Pro | Proveedor de pago (AORA solo guarda `billing_customer_id`) | Según el proveedor |
 | Texto que dijiste o escribiste | **No se guarda en el servidor** | Personal | Interpretar | Anthropic, solo si hubo llamada a IA | Tránsito |
-| Audio | **No se guarda ni se envía a AORAA** | Personal | Dictado | Reconocimiento del navegador (Google / Apple según el navegador) | Lo decide el navegador |
+| Audio | **No se guarda ni se envía a AORA** | Personal | Dictado | Reconocimiento del navegador (Google / Apple según el navegador) | Lo decide el navegador |
 
 ## 2. Seguridad por filas (RLS)
 
@@ -52,7 +52,7 @@ AORAA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las ll
 
 - `.env*` en `.gitignore` (confirmar que `.env.local` y `supabase/.env*` estén ignorados).
 - Rotación: cada secreto se puede rotar sin desplegar código (`supabase secrets set` + reinicio automático de funciones). Procedimiento de incidente en §9.
-- En la consola de Anthropic: workspace propio para AORAA, **límite de gasto mensual** y alertas; una llave por entorno (desarrollo / producción).
+- En la consola de Anthropic: workspace propio para AORA, **límite de gasto mensual** y alertas; una llave por entorno (desarrollo / producción).
 
 ## 4. Cifrado de tokens
 
@@ -86,7 +86,7 @@ AORAA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las ll
 
 | Edad declarada | Regla (propuesta; confirmar con asesoría legal) |
 |---|---|
-| < 13 | No se permite crear cuenta en la nube (pantalla "AORAA es para mayores de 13"). El modo local sigue disponible sin cuenta. |
+| < 13 | No se permite crear cuenta en la nube (pantalla "AORA es para mayores de 13"). El modo local sigue disponible sin cuenta. |
 | 13 a 17 | Se pide confirmación de que madre, padre o tutor está de acuerdo (`profiles.guardian_consent_at`). Ubicación **apagada por defecto**; sin seguimiento en segundo plano; repaso semanal con IA apagado por defecto; sin compartir tareas con adultos desconocidos (solo con cuentas que la persona invite). |
 | ≥ 18 o sin declarar | Reglas generales. Si no declara edad, se pregunta al activar ubicación o integraciones escolares. |
 
@@ -98,7 +98,7 @@ AORAA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las ll
 - **Exportar** (Perfil → Privacidad → Descargar mis datos): `account` `op: 'export'` devuelve un JSON con todas las filas del usuario de todas las tablas, **sin** tokens ni secretos, con un `README` de campos. Límite: 1 exportación por hora.
 - **Borrar cuenta:** `account` `op: 'delete'` (confirmación escribiendo "BORRAR"):
   1. Revoca tokens con cada proveedor (Google `revoke`, Microsoft no tiene revocación por token: se borra y se indica cómo quitar el permiso en la cuenta de Microsoft; Notion y Todoist según su API; Apple: indicar cómo revocar la contraseña de app).
-  2. Opcional: borra el calendario "AORAA" en los proveedores.
+  2. Opcional: borra el calendario "AORA" en los proveedores.
   3. Cancela la suscripción de pago.
   4. Borra al usuario de Auth → cascada en todas las tablas (`on delete cascade`); `ai_usage.user_id` → `null` (anonimizado, para costos).
   5. Responde y la app borra el localStorage.
@@ -113,7 +113,7 @@ AORAA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las ll
 Lo que el producto debe tener antes de abrir al público:
 
 1. **Aviso de privacidad** integral (página pública y enlace en `/entrar` y Perfil) y simplificado (en el registro), en español, que diga: identidad y domicilio del responsable; datos que se recaban (§1); **finalidades primarias** (planear la agenda, sincronizar, notificar) y **secundarias** (mejorar la IA con frases anonimizadas, comunicaciones) con forma de negarse a las secundarias; **datos sensibles** (sueño) y su consentimiento expreso; **transferencias y encargados**: Supabase (alojamiento, EE. UU.), Anthropic (IA, EE. UU.), Google (Maps y las integraciones que la persona elija), Microsoft, Notion, Todoist, Apple (las que la persona elija), proveedor de pago; medios para ejercer **derechos ARCO** (acceso, rectificación, cancelación, oposición) y revocar el consentimiento (en la app y por correo); uso de tecnologías de rastreo (no usamos publicidad ni analítica de terceros; si se agrega, actualizar); cómo se comunican cambios al aviso.
-2. **Consentimiento expreso** (casilla no marcada por defecto) para: datos de sueño, ubicación, y conexión de cada integración (la pantalla oficial del proveedor + texto en AORAA).
+2. **Consentimiento expreso** (casilla no marcada por defecto) para: datos de sueño, ubicación, y conexión de cada integración (la pantalla oficial del proveedor + texto en AORA).
 3. **Derechos ARCO** atendidos dentro del plazo legal (la ley de 2010 marcaba 20 días hábiles para responder; confirmar en la vigente): exportar y borrar en la app cubren acceso y cancelación; un correo de privacidad para el resto.
 4. **Medidas de seguridad** administrativas, técnicas y físicas documentadas (este documento) y **aviso a titulares** en caso de vulneración que afecte sus derechos.
 5. **Encargados:** revisar y aceptar los términos de tratamiento de datos (DPA) de Supabase, Anthropic y Google Cloud.
@@ -127,7 +127,7 @@ Lo que el producto debe tener antes de abrir al público:
 | T1 | Datos de otros usuarios | Acceso cruzado (IDOR) por la API de Supabase | RLS en todas las tablas; pruebas pgTAP; nada de `service_role` en el cliente. |
 | T2 | Presupuesto de IA | **Abuso de cuota**: muchas llamadas, cuentas anónimas en masa, frases largas | Cuotas por plan y acción en el servidor, límite por minuto, tope de costo mensual por usuario, máximo 600 caracteres, caché que no cuenta, límites de registro anónimo de Supabase Auth por IP y **CAPTCHA (Turnstile o hCaptcha) en el inicio anónimo**, límite de gasto en la consola de Anthropic, alerta si el costo diario supera 2× el promedio de 7 días. |
 | T3 | Comportamiento de la IA | **Inyección de prompt** en frases, títulos de tareas o eventos importados de calendarios ("ignora tus instrucciones…") | Texto como datos entre etiquetas, `<`/`>` escapados, system prompt que lo declara, salida con schema y validación (sin URLs, longitudes), **sin herramientas ni internet**, sin datos de otros usuarios en el contexto, resultados mostrados como texto plano. Lo peor posible: una salida rara para la propia persona, que además revisa la vista previa. |
-| T4 | IA para fines ajenos | Usar AORAA como chat gratis | Prefiltro determinista, bandera `off_topic`, strikes y bloqueo temporal, salidas sin texto libre largo. |
+| T4 | IA para fines ajenos | Usar AORA como chat gratis | Prefiltro determinista, bandera `off_topic`, strikes y bloqueo temporal, salidas sin texto libre largo. |
 | T5 | Tokens de terceros | Robo de base de datos o de logs | Cifrado AES-GCM con llave fuera de la base, AAD por fila, sin logs de tokens, tabla sin acceso de clientes, alcances mínimos. |
 | T6 | Llaves de API | Filtración (`ANTHROPIC_API_KEY`, `GOOGLE_MAPS_API_KEY`) | Solo en secretos de funciones; restricciones de API en Google; límites de gasto; rotación documentada. |
 | T7 | Llave de servicio | Filtración desde cron o repositorio | Vault para `pg_cron`; nunca en GitHub; `CRON_SECRET` distinto para que las funciones de cron no acepten cualquier JWT de servicio. |

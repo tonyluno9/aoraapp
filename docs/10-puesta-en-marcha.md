@@ -74,15 +74,15 @@ En **Authentication → Sign In / Providers**:
 - [ ] Entra a la consola de Claude (`https://platform.claude.com`) → crea un **workspace** `aoraa`.
 - [ ] **Límite de gasto** del workspace (por ejemplo US$20/mes al inicio) y alertas por correo.
 - [ ] **API Keys** → Create key (en ese workspace) → guárdala como `ANTHROPIC_API_KEY`.
-- [ ] Modelos que usará: `claude-haiku-5-5` (por defecto) y `claude-sonnet-5-5` (solo escalamiento). Variables opcionales: `AI_MODEL_DEFAULT=claude-haiku-5-5`, `AI_MODEL_ESCALATION=claude-sonnet-5-5`, `AI_USER_MONTHLY_CAP_USD` (tope por persona además del del plan) y `AI_GLOBAL_MONTHLY_CAP_USD` (tope de todo AORAA al mes; sugerido 25). Al llegar a un tope, la función `ai` responde `cost_cap` y la app sigue sin IA.
+- [ ] Modelos que usará: `claude-haiku-5-5` (por defecto) y `claude-sonnet-5-5` (solo escalamiento). Variables opcionales: `AI_MODEL_DEFAULT=claude-haiku-5-5`, `AI_MODEL_ESCALATION=claude-sonnet-5-5`, `AI_USER_MONTHLY_CAP_USD` (tope por persona además del del plan) y `AI_GLOBAL_MONTHLY_CAP_USD` (tope de todo AORA al mes; sugerido 25). Al llegar a un tope, la función `ai` responde `cost_cap` y la app sigue sin IA.
 
 ## 5. Google Cloud (inicio de sesión, Calendar, Classroom, Tasks, Maps)
 
-- [ ] `https://console.cloud.google.com` → proyecto nuevo `AORAA`.
+- [ ] `https://console.cloud.google.com` → proyecto nuevo `AORA`.
 - [ ] **Facturación** activa (Maps la exige) y **alerta de presupuesto** (Billing → Budgets, por ejemplo US$10/mes).
 - [ ] **APIs y servicios → Biblioteca**, habilitar: Google Calendar API, Google Classroom API, Google Tasks API (opcional), Routes API, Places API (New), Geocoding API.
 - [ ] **Pantalla de consentimiento / Google Auth Platform**:
-  - Tipo de usuario: Externo. Nombre: AORAA. Correo de soporte. Logotipo.
+  - Tipo de usuario: Externo. Nombre: AORA. Correo de soporte. Logotipo.
   - Página principal, **política de privacidad** y **términos** (URLs públicas).
   - Dominios autorizados: `supabase.co` y tu dominio (si tienes).
   - Alcances: `openid`, `email`, `profile`, `.../auth/calendar.calendarlist.readonly`, `.../auth/calendar.events.readonly`, `.../auth/calendar.app.created`, `.../auth/classroom.courses.readonly`, `.../auth/classroom.coursework.me.readonly`, `.../auth/tasks` (opcional).
@@ -114,7 +114,7 @@ En Git Bash (o cualquier terminal con `openssl`):
 ## 7. Microsoft Entra (Outlook / Microsoft 365) — puede ser después
 
 - [ ] `https://entra.microsoft.com` → Identidad → Aplicaciones → **Registros de aplicaciones → Nuevo registro**.
-- [ ] Nombre: AORAA. Tipos de cuenta: **Cuentas en cualquier directorio organizativo y cuentas personales de Microsoft**.
+- [ ] Nombre: AORA. Tipos de cuenta: **Cuentas en cualquier directorio organizativo y cuentas personales de Microsoft**.
 - [ ] URI de redirección (Web): `https://<PROJECT_REF>.supabase.co/functions/v1/oauth-callback`.
 - [ ] **Permisos de API → Microsoft Graph → Delegados**: `offline_access`, `User.Read`, `Calendars.ReadWrite`, opcional `Tasks.ReadWrite`.
 - [ ] **Certificados y secretos → Nuevo secreto de cliente** (24 meses; anota la fecha de vencimiento).
@@ -124,7 +124,7 @@ En Git Bash (o cualquier terminal con `openssl`):
 ## 8. Notion — puede ser después
 
 - [ ] `https://www.notion.so/profile/integrations` → **Nueva integración** → tipo **Pública**.
-- [ ] Datos: nombre AORAA, logotipo, sitio web, política de privacidad, términos, correo.
+- [ ] Datos: nombre AORA, logotipo, sitio web, política de privacidad, términos, correo.
 - [ ] URI de redirección: `https://<PROJECT_REF>.supabase.co/functions/v1/oauth-callback`.
 - [ ] Capacidades: leer, actualizar e insertar contenido; información de usuario **sin** correo.
 - [ ] Guarda: `NOTION_CLIENT_ID`, `NOTION_CLIENT_SECRET`.
@@ -143,7 +143,7 @@ En Git Bash (o cualquier terminal con `openssl`):
 
 ## 11. Proveedor de pago (Mercado Pago) — puede ser después
 
-- [ ] Según [07-modelo-de-negocio.md](07-modelo-de-negocio.md): cuenta de Mercado Pago, plan de suscripción "AORAA Pro" en MXN. Al crear la suscripción desde la app, `external_reference` debe ser el id del usuario de Supabase (así el webhook sabe a quién darle Pro).
+- [ ] Según [07-modelo-de-negocio.md](07-modelo-de-negocio.md): cuenta de Mercado Pago, plan de suscripción "AORA Pro" en MXN. Al crear la suscripción desde la app, `external_reference` debe ser el id del usuario de Supabase (así el webhook sabe a quién darle Pro).
 - [ ] **Tus integraciones → Webhooks**: URL `https://<PROJECT_REF>.supabase.co/functions/v1/billing-webhook`, evento **Planes y suscripciones** (`subscription_preapproval`). Copia la **clave secreta** del webhook.
 - [ ] Guarda: `BILLING_PROVIDER=mercadopago`, `BILLING_SECRET_KEY` (access token) y `BILLING_WEBHOOK_SECRET` (clave secreta del webhook).
 - [ ] La función verifica la firma (`x-signature` con `id;request-id;ts`), vuelve a leer la suscripción con el access token y escribe `plan_id`, `plan_renews_at` (siguiente cobro + 3 días de gracia) y `billing_customer_id`. `maintenance` regresa a Gratis los vencidos y las pruebas de 14 días.
@@ -298,7 +298,7 @@ Marca cada una en la app (modo nube):
 - [ ] En iPhone: probar con la PWA agregada a inicio (iOS 16.4+).
 
 **Conexiones** (cada una cuando tenga llaves)
-- [ ] Google Calendar: conectar → regresa a `/conexiones?ok=google_calendar`; los eventos aparecen bloqueados; aparece el calendario "AORAA" con tus tareas con hora; cambiar un evento en Google → se refleja en ≤ 1 min (`integration_tokens.watch` tiene canal).
+- [ ] Google Calendar: conectar → regresa a `/conexiones?ok=google_calendar`; los eventos aparecen bloqueados; aparece el calendario "AORA" con tus tareas con hora; cambiar un evento en Google → se refleja en ≤ 1 min (`integration_tokens.watch` tiene canal).
 - [ ] Classroom: trabajos con fecha aparecen como tareas de escuela.
 - [ ] Outlook, Notion, Todoist: conectar y probar un cambio en cada sentido. En Notion, si compartiste varias bases, elige una (la app llama a `sync-notion` con `list_databases`).
 - [ ] Apple: suscribirse al feed ICS (Conexiones → Apple → Suscribirme; `POST /functions/v1/ics`) en Calendario de Mac o iPhone; o CalDAV con contraseña de app.

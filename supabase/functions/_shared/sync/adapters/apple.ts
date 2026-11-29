@@ -65,12 +65,12 @@ export const appleAdapter: SyncAdapter = {
       if (!state.calendars || state.calendars.length === 0) {
         const found = await discoverCalendars(httpFetch, creds)
         state.calendars = found
-          .filter((calendar) => calendar.url !== state.aoraa_calendar_url && calendar.name !== 'AORAA')
+          .filter((calendar) => calendar.url !== state.aoraa_calendar_url && !['AORA', 'AORAA'].includes(calendar.name ?? ''))
           .slice(0, 10)
           .map((calendar) => ({ url: calendar.url, name: calendar.name, sync_token: null }))
       }
       const all = [...state.calendars]
-      if (state.aoraa_calendar_url) all.push({ url: state.aoraa_calendar_url, name: 'AORAA', sync_token: (state as Record<string, unknown>).aoraa_sync_token as string | null ?? null })
+      if (state.aoraa_calendar_url) all.push({ url: state.aoraa_calendar_url, name: 'AORA', sync_token: (state as Record<string, unknown>).aoraa_sync_token as string | null ?? null })
       for (const calendar of all) {
         const isAoraa = calendar.url === state.aoraa_calendar_url
         let changes
@@ -103,7 +103,7 @@ export const appleAdapter: SyncAdapter = {
       if (!state.aoraa_calendar_url) {
         const sibling = state.calendars?.[0]?.url
         if (!sibling) throw new ProviderError('Sin calendarios de Apple', 404, 'no_calendar')
-        state.aoraa_calendar_url = await makeCalendar(httpFetch, creds, sibling, 'AORAA')
+        state.aoraa_calendar_url = await makeCalendar(httpFetch, creds, sibling, 'AORA')
         await saveSyncState(ctx.integration.id, { sync_state: state as Record<string, unknown> })
       }
       return state.aoraa_calendar_url

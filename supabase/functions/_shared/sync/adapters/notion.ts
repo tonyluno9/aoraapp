@@ -23,7 +23,7 @@ export const notionAdapter: SyncAdapter = {
   async pull(ctx, tokens, mode) {
     const mapping = mappingOf(ctx.integration)
     if (!mapping) {
-      await supabaseAdmin().from('integrations').update({ last_error: 'Elige la base de Notion que AORAA va a usar.' }).eq('id', ctx.integration.id)
+      await supabaseAdmin().from('integrations').update({ last_error: 'Elige la base de Notion que AORA va a usar.' }).eq('id', ctx.integration.id)
       return
     }
     const token = await accessToken(ctx.integration, tokens)

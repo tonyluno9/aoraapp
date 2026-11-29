@@ -24,12 +24,12 @@ export interface ProviderInfo {
 }
 
 export const PROVIDERS: ProviderInfo[] = [
-  { id: 'google_calendar', name: 'Google Calendar', description: 'Tus eventos como bloques fijos y tus tareas en un calendario "AORAA".', kind: 'oauth', syncFunction: 'sync-google' },
+  { id: 'google_calendar', name: 'Google Calendar', description: 'Tus eventos como bloques fijos y tus tareas en un calendario "AORA".', kind: 'oauth', syncFunction: 'sync-google' },
   { id: 'google_classroom', name: 'Google Classroom', description: 'Tus entregas con su fecha límite.', kind: 'oauth', syncFunction: 'sync-classroom' },
   { id: 'microsoft', name: 'Outlook / Microsoft 365', description: 'Calendario de Outlook y Microsoft To Do.', kind: 'oauth', syncFunction: 'sync-microsoft' },
   { id: 'notion', name: 'Notion', description: 'Una base de datos de Notion como lista de tareas.', kind: 'oauth', syncFunction: 'sync-notion' },
   { id: 'todoist', name: 'Todoist', description: 'Tus proyectos y tareas de Todoist.', kind: 'oauth', syncFunction: 'sync-todoist' },
-  { id: 'apple_ics', name: 'Apple Calendar (suscripción)', description: 'Ve tu semana de AORAA en el Calendario de tu iPhone o Mac.', kind: 'ics' },
+  { id: 'apple_ics', name: 'Apple Calendar (suscripción)', description: 'Ve tu semana de AORA en el Calendario de tu iPhone o Mac.', kind: 'ics' },
   { id: 'apple_caldav', name: 'Apple Calendar (iCloud)', description: 'En los dos sentidos, con una contraseña específica para apps.', kind: 'caldav', syncFunction: 'sync-apple' },
 ]
 

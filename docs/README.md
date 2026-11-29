@@ -1,6 +1,6 @@
-# Documentación de AORAA Task
+# Documentación de AORA Task
 
-**En pocas palabras:** aquí está todo lo que hay que saber para convertir el prototipo de AORAA (que hoy vive solo en el navegador) en una app real con cuentas, IA barata, conexiones a calendarios, lugares y traslados, y notificaciones. El documento `00` manda sobre todos los demás. Los documentos se leen en orden, pero cada uno se entiende solo.
+**En pocas palabras:** aquí está todo lo que hay que saber para convertir el prototipo de AORA (que hoy vive solo en el navegador) en una app real con cuentas, IA barata, conexiones a calendarios, lugares y traslados, y notificaciones. El documento `00` manda sobre todos los demás. Los documentos se leen en orden, pero cada uno se entiende solo.
 
 | # | Documento | De qué trata |
 |---|---|---|

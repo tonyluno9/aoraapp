@@ -45,7 +45,7 @@ const EXPORT_TABLES: Array<[string, string]> = [
 ]
 
 const README = {
-  descripcion: 'Exportación de tus datos de AORAA. Cada clave es una tabla con tus filas. No incluye tokens ni contraseñas.',
+  descripcion: 'Exportación de tus datos de AORA. Cada clave es una tabla con tus filas. No incluye tokens ni contraseñas.',
   tiempos: 'Fechas en UTC (ISO 8601). Minutos del día (start_min, end_min, wake_min…) en tu zona horaria.',
   tablas: {
     profiles: 'Tu perfil: nombre, edad, zona horaria, sueño y plan.',

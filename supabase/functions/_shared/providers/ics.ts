@@ -1,7 +1,7 @@
 /**
  * Calendarios por ICS (docs/05 §6.1 y §6.3):
- * - Feed de AORAA → Apple/Google/Outlook (solo lectura para ellos).
- * - Calendario público de iCloud (webcal://…) → bloques bloqueados en AORAA.
+ * - Feed de AORA → Apple/Google/Outlook (solo lectura para ellos).
+ * - Calendario público de iCloud (webcal://…) → bloques bloqueados en AORA.
  */
 import { type FetchLike, ProviderError } from '../logic/http.ts'
 import { type IcsEvent, buildIcs, parseIcs } from '../logic/ics.ts'
@@ -35,7 +35,7 @@ export function buildFeed(tasks: FeedTask[], options: { timeZone: string; now: D
   })
   const lastChange = tasks.reduce((max, task) => Math.max(max, new Date(task.updated_at).getTime()), 0)
   return buildIcs(events, {
-    name: 'AORAA',
+    name: 'AORA',
     timeZone: options.timeZone,
     stamp: lastChange > 0 ? new Date(lastChange) : options.now,
   })

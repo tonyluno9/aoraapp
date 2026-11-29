@@ -1,4 +1,4 @@
-/* Service worker de AORAA Task: caché del cascarón de la app, Web Push y clic en avisos.
+/* Service worker de AORA Task: caché del cascarón de la app, Web Push y clic en avisos.
  * Vive en la raíz de la app (respeta BASE_PATH: en GitHub Pages es /aoraapp/sw.js) y su
  * alcance es esa carpeta. Nunca guarda en caché llamadas a Supabase ni a otros dominios. */
 
@@ -73,9 +73,9 @@ self.addEventListener('push', (event) => {
   try {
     data = event.data ? event.data.json() : {}
   } catch {
-    data = { title: 'AORAA', body: event.data ? event.data.text() : '' }
+    data = { title: 'AORA', body: event.data ? event.data.text() : '' }
   }
-  const title = data.title || 'AORAA'
+  const title = data.title || 'AORA'
   const options = {
     body: data.body || '',
     tag: data.tag || undefined,

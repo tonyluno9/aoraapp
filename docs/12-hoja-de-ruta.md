@@ -75,7 +75,7 @@ C y D pueden avanzar en paralelo cuando B esté lista.
 
 | # | Entregable | Docs | Estado |
 |---|---|---|---|
-| C1 | Feed ICS de AORAA (`ics`, token rotativo) | 05 §6.1 | **Después** (no requiere llaves; puede adelantarse a B) |
+| C1 | Feed ICS de AORA (`ics`, token rotativo) | 05 §6.1 | **Después** (no requiere llaves; puede adelantarse a B) |
 | C2 | CalDAV de iCloud con contraseña de app | 05 §6.2 | **Después** |
 | C3 | Importar calendario público de iCloud | 05 §6.3 | **Después** |
 | C4 | Proyecto Capacitor iOS/Android, deep links de Auth | 06 §11 | **Después** (requiere cuenta de Apple Developer y Google Play) |

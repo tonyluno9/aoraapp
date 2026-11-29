@@ -1,5 +1,5 @@
 /**
- * iCalendar (RFC 5545): armado del feed de AORAA y lectura de calendarios externos
+ * iCalendar (RFC 5545): armado del feed de AORA y lectura de calendarios externos
  * (CalDAV y calendarios públicos de iCloud). Sin dependencias.
  */
 import { zonedTimeToUtc } from './quota.ts'
@@ -117,7 +117,7 @@ export function buildIcs(events: IcsEvent[], options: IcsCalendarOptions): strin
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//AORAA//AORAA Task//ES',
+    'PRODID:-//AORA//AORA Task//ES',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText(options.name)}`,

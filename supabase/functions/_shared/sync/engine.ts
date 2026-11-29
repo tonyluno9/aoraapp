@@ -142,7 +142,7 @@ export async function applyIncoming(ctx: SyncContext, items: ExternalItem[], dir
         let link = links.get(item.external_id) ?? null
         let local = link?.task_id ? tasks.get(link.task_id) ?? null : null
 
-        // Un elemento que creó AORAA y aún no tiene vínculo (otro dispositivo): se liga.
+        // Un elemento que creó AORA y aún no tiene vínculo (otro dispositivo): se liga.
         if (!link && item.aoraa_task_id && tasks.has(item.aoraa_task_id)) {
           const { data: created } = await admin
             .from('external_links')
@@ -237,7 +237,7 @@ export async function applyIncoming(ctx: SyncContext, items: ExternalItem[], dir
             break
           }
           case 'keep_local': {
-            // Gana AORAA: se guarda el conflicto y se vuelve a subir la versión local.
+            // Gana AORA: se guarda el conflicto y se vuelve a subir la versión local.
             await admin.from('external_links').update({ conflict: decision.conflict, external_updated_at: item.updated_at ?? null }).eq('id', link!.id)
             await admin.from('sync_queue').upsert(
               { task_id: local!.id, integration_id: ctx.integration.id, user_id: ctx.userId, op: 'upsert', external_id: item.external_id },
@@ -265,7 +265,7 @@ export async function applyIncoming(ctx: SyncContext, items: ExternalItem[], dir
           }
           case 'unlink': {
             await admin.from('external_links').delete().eq('id', link!.id)
-            await notify(ctx, `${local!.id}:desvinculada:${ctx.integration.provider}`, 'Sigue en AORAA', `La borraste en ${label}; aquí sigue "${local!.title}".`)
+            await notify(ctx, `${local!.id}:desvinculada:${ctx.integration.provider}`, 'Sigue en AORA', `La borraste en ${label}; aquí sigue "${local!.title}".`)
             ctx.counts.in++
             break
           }
@@ -283,7 +283,7 @@ export interface OutboundAdapter {
   accepts(task: FullTask): boolean
   /** Crea o actualiza; devuelve el id externo y el etag. */
   upsert(task: FullTask, link: LinkRow | null): Promise<{ external_id: string; etag?: string | null; external_parent_id?: string | null }>
-  /** Borra en el proveedor (solo lo que creó AORAA). */
+  /** Borra en el proveedor (solo lo que creó AORA). */
   remove(externalId: string, link: LinkRow | null): Promise<void>
 }
 
@@ -366,7 +366,7 @@ export async function processOutbox(ctx: SyncContext, adapter: OutboundAdapter, 
   }
 }
 
-/** La persona decide un conflicto: 'remote' aplica la versión del proveedor; 'local' sube la de AORAA. */
+/** La persona decide un conflicto: 'remote' aplica la versión del proveedor; 'local' sube la de AORA. */
 export async function resolveConflict(userId: string, linkId: string, keep: 'local' | 'remote'): Promise<boolean> {
   const admin = supabaseAdmin()
   const { data: link } = await admin

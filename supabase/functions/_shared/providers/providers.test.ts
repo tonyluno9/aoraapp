@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { courseWorkToItem, googleEventToItem, listEvents, taskToGoogleEvent } from './google.ts'
-import { AORAA_PROPERTY_ID, graphEventToItem, graphTimeToIso, taskToGraphEvent } from './microsoft.ts'
+import { AORA_PROPERTY_ID, graphEventToItem, graphTimeToIso, taskToGraphEvent } from './microsoft.ts'
 import { DEFAULT_MAPPING, notionPageToItem, taskToNotionProperties } from './notion.ts'
 import { taskToTodoistArgs, todoistItemToItem, todoistPriority } from './todoist.ts'
 import { icsToItems, parseMultistatus, taskToIcs } from './caldav.ts'
@@ -28,7 +28,7 @@ describe('Google Calendar', () => {
     expect(item.task?.scheduled_at).toBe('2026-12-03T06:00:00.000Z')
     expect(item.task?.duration_min).toBe(1440)
   })
-  it('un evento creado por AORAA trae su id y no queda bloqueado', () => {
+  it('un evento creado por AORA trae su id y no queda bloqueado', () => {
     const item = googleEventToItem(
       { id: 'e', start: { dateTime: '2026-12-03T10:00:00Z' }, end: { dateTime: '2026-12-03T10:30:00Z' }, extendedProperties: { private: { aoraaTaskId: 'task-1' } } },
       { timeZone: TZ },
@@ -36,7 +36,7 @@ describe('Google Calendar', () => {
     expect(item.aoraa_task_id).toBe('task-1')
     expect(item.task?.locked).toBe(false)
   })
-  it('tarea → evento del calendario AORAA', () => {
+  it('tarea → evento del calendario AORA', () => {
     const event = taskToGoogleEvent(
       { id: 't1', title: 'Estudiar Cálculo', category: 'escuela', duration_min: 90, scheduled_at: '2026-12-01T22:00:00.000Z', deadline: '2026-12-04T23:59:00.000Z', completed_at: null },
       TZ,
@@ -102,12 +102,12 @@ describe('Microsoft Graph', () => {
     expect(graphEventToItem({ id: 'm4', '@removed': { reason: 'deleted' } }).deleted).toBe(true)
     expect(graphEventToItem({ id: 'm5', isAllDay: true, start: { dateTime: '2026-12-03T00:00:00' } }).skip).toBe(true)
   })
-  it('tarea → evento con la propiedad extendida de AORAA', () => {
+  it('tarea → evento con la propiedad extendida de AORA', () => {
     const event = taskToGraphEvent({ id: 't1', title: 'Gimnasio', category: 'deporte', duration_min: 60, scheduled_at: '2026-12-01T00:00:00.000Z', completed_at: null })
     expect(event.start).toEqual({ dateTime: '2026-12-01T00:00:00.000', timeZone: 'UTC' })
     expect(event.end.dateTime).toBe('2026-12-01T01:00:00.000')
-    expect(event.singleValueExtendedProperties[0]).toEqual({ id: AORAA_PROPERTY_ID, value: 't1' })
-    expect(event.categories).toEqual(['AORAA · Deporte'])
+    expect(event.singleValueExtendedProperties[0]).toEqual({ id: AORA_PROPERTY_ID, value: 't1' })
+    expect(event.categories).toEqual(['AORA · Deporte'])
   })
 })
 
@@ -123,7 +123,7 @@ describe('Notion', () => {
           Fecha: { type: 'date', date: { start: '2026-12-02T10:00:00.000-06:00', end: '2026-12-02T11:30:00.000-06:00' } },
           Estado: { type: 'status', status: { name: 'Listo' } },
           Categoría: { type: 'select', select: { name: 'Escuela' } },
-          'AORAA ID': { type: 'rich_text', rich_text: [{ plain_text: 'task-9' }] },
+          'AORA ID': { type: 'rich_text', rich_text: [{ plain_text: 'task-9' }] },
         },
       },
       mapping,
@@ -146,7 +146,7 @@ describe('Notion', () => {
     expect(props.Nombre.title[0].text.content).toBe('Leer')
     expect(props.Fecha.date).toEqual({ start: '2026-12-02T16:00:00.000Z', end: '2026-12-02T17:00:00.000Z' })
     expect(props.Estado).toEqual({ status: { name: 'Sin empezar' } })
-    expect(props['AORAA ID'].rich_text[0].text.content).toBe('t1')
+    expect(props['AORA ID'].rich_text[0].text.content).toBe('t1')
   })
 })
 
@@ -185,7 +185,7 @@ describe('Apple CalDAV', () => {
     expect(responses[0]).toMatchObject({ href: '/123/calendars/home/a.ics', status: 200, etag: '"e1"' })
     expect(responses[1].status).toBe(404)
   })
-  it('VEVENT → bloqueado; el de AORAA se reconoce por el UID', () => {
+  it('VEVENT → bloqueado; el de AORA se reconoce por el UID', () => {
     const ics = taskToIcs({ id: '3f2b8c1e-0000-4000-8000-000000000001', title: 'Ir al gym', scheduled_at: '2026-12-01T00:00:00.000Z', duration_min: 60, version: 1, updated_at: '2026-11-30T00:00:00.000Z' }, TZ)
     const [own] = icsToItems(ics, 'https://caldav.icloud.com/x/a.ics', '"e"', { timeZone: TZ, aoraaCalendar: true })
     expect(own.aoraa_task_id).toBe('3f2b8c1e-0000-4000-8000-000000000001')

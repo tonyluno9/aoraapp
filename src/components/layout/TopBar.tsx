@@ -16,7 +16,7 @@ export function TopBar({ onCapture, onSearch }: TopBarProps) {
   const title = screenTitle(location.pathname)
 
   useEffect(() => {
-    document.title = title === 'AORAA Task' ? title : `${title} · AORAA Task`
+    document.title = title === 'AORA Task' ? title : `${title} · AORA Task`
   }, [title])
 
   return (

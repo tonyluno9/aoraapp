@@ -16,7 +16,7 @@ describe('feed ICS (docs/05 §6.1)', () => {
         lastModified: stamp,
       },
     ],
-    { name: 'AORAA', timeZone: 'America/Mexico_City', stamp },
+    { name: 'AORA', timeZone: 'America/Mexico_City', stamp },
   )
 
   it('usa CRLF y cierra el calendario', () => {
@@ -26,7 +26,7 @@ describe('feed ICS (docs/05 §6.1)', () => {
   })
 
   it('incluye nombre, refresco cada 15 min y VTIMEZONE de Ciudad de México', () => {
-    expect(ics).toContain('X-WR-CALNAME:AORAA')
+    expect(ics).toContain('X-WR-CALNAME:AORA')
     expect(ics).toContain('REFRESH-INTERVAL;VALUE=DURATION:PT15M')
     expect(ics).toContain('X-PUBLISHED-TTL:PT15M')
     expect(ics).toContain('BEGIN:VTIMEZONE\r\nTZID:America/Mexico_City')
@@ -58,7 +58,7 @@ describe('feed ICS (docs/05 §6.1)', () => {
 
   it('otras zonas usan UTC', () => {
     const utc = buildIcs([{ uid: 'a@aoraa', start: new Date('2026-12-01T15:00:00Z'), end: new Date('2026-12-01T16:00:00Z'), summary: 'x' }], {
-      name: 'AORAA',
+      name: 'AORA',
       timeZone: 'Europe/Madrid',
       stamp,
     })

@@ -1,8 +1,8 @@
-# AORAA Task
+# AORA Task
 
-> Tú dilo, AORAA lo acomoda.
+> Tú dilo, AORA lo acomoda.
 
-AORAA Task es una app de gestión inteligente de tareas. Le mandas un audio o escribes lo que tienes que hacer con tus palabras, y la app lo interpreta, le busca un hueco real en tu semana (con traslados, sueño y máquinas que trabajan solas) y te avisa cuando un día ya no te cabe.
+AORA Task es una app de gestión inteligente de tareas. Le mandas un audio o escribes lo que tienes que hacer con tus palabras, y la app lo interpreta, le busca un hueco real en tu semana (con traslados, sueño y máquinas que trabajan solas) y te avisa cuando un día ya no te cabe.
 
 > **Dos modos.** Sin llaves configuradas corre en **modo local**: todo en el navegador, intérprete y motor deterministas, datos en `localStorage`. Con las variables de Supabase se activa el **modo nube**: cuentas, sincronización, IA (Claude Haiku 5.5, y Sonnet 5.5 solo si hace falta), Google Maps, calendarios conectados y notificaciones. La IA solo se llama cuando el intérprete local no entiende la frase.
 >

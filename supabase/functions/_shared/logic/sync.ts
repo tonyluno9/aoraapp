@@ -20,7 +20,7 @@ export interface TaskDraft {
   scheduled_at: string | null
   deadline: string | null
   preferred_day: string | null
-  /** true = evento ajeno (no se mueve ni se edita desde AORAA). */
+  /** true = evento ajeno (no se mueve ni se edita desde AORA). */
   locked: boolean
   source: 'calendario' | 'integracion'
   completed_at: string | null
@@ -34,7 +34,7 @@ export interface ExternalItem {
   updated_at?: string | null
   /** Borrado o cancelado en el proveedor. */
   deleted: boolean
-  /** Si AORAA creó el elemento: id de la tarea (propiedad privada, campo oculto). */
+  /** Si AORA creó el elemento: id de la tarea (propiedad privada, campo oculto). */
   aoraa_task_id?: string | null
   /** Elemento que no se importa (libre, rechazado, todo el día). */
   skip?: boolean
@@ -125,10 +125,10 @@ export interface ConflictRecord {
 /**
  * Qué hacer con un elemento entrante.
  * - Evento ajeno (tarea bloqueada): siempre gana el proveedor.
- * - Tarea AORAA cambiada en un solo lado: gana ese lado.
+ * - Tarea AORA cambiada en un solo lado: gana ese lado.
  * - Cambiada en ambos: gana el último cambio y se registra el conflicto.
  * - Completado en cualquier lado: completado (se resuelve al combinar, ver mergeIncoming).
- * - Borrada en el proveedor: la importada se borra; la de AORAA se desvincula y se queda.
+ * - Borrada en el proveedor: la importada se borra; la de AORA se desvincula y se queda.
  * - Si el cambio externo cae en el sueño o encima de un bloque fijo: se pregunta.
  */
 export function decideIncoming(params: {
@@ -137,7 +137,7 @@ export function decideIncoming(params: {
   link: LinkRow | null
   local: LocalTask | null
   now: Date
-  /** ¿El horario entrante choca con el sueño o un bloque fijo? (solo tareas AORAA). */
+  /** ¿El horario entrante choca con el sueño o un bloque fijo? (solo tareas AORA). */
   clashesWithProtectedTime?: boolean
 }): IncomingDecision {
   const { item, itemHash, link, local, now } = params

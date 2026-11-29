@@ -155,7 +155,7 @@ Las líneas 2 y 3 del tablero muestran las siguientes en prioridad.
 
 ```
 ┌───────────┬──────────────────────────────────────────────────────────────┐
-│ AORAA     │ Sábado 29 de noviembre                          ⌘K Buscar    │
+│ AORA     │ Sábado 29 de noviembre                          ⌘K Buscar    │
 │           │ Buenas tardes, Valeria                                       │
 │ [🎙 Capturar]                                                            │
 │           │ ┌──────────────────────────────┐ ┌─────────────────────────┐ │
@@ -617,7 +617,7 @@ Calculado con la fórmula de luminancia relativa de WCAG 2.x.
 4. **Estados sin cuota, fuera de tema y sin conexión** en la hoja de captura (sección 5.3).
 5. **Barra inferior**: Inicio, Semana, micrófono, Pendientes, Tú (`BottomNav.tsx`, `navItems.ts`); ocultar el micrófono central en Inicio.
 
-**P1 · Lo que hace que AORAA sea distinto**
+**P1 · Lo que hace que AORA sea distinto**
 
 6. **Tema claro** con variables CSS, `lineStrong`, `scrim` y el ajuste `accentDim` (sección 14).
 7. **Bloques de traslado** en `WeekGrid`/`DayColumn` con ícono del medio, "Google Maps" o "estimado", y estado `warn` si no alcanza.

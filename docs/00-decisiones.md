@@ -2,9 +2,9 @@
 
 Este documento es la fuente de verdad para todo lo demás en `docs/` y para el código. Resume lo que pidió el dueño del producto (29 de noviembre de 2026) y las decisiones tomadas. Si otro documento lo contradice, manda este.
 
-## El problema que resuelve AORAA
+## El problema que resuelve AORA
 
-Escribir y reacomodar un horario a mano es tedioso: cambiar horas, mover bloques, recalcular el día. AORAA lo hace por ti: **lo dices con un audio o lo escribes rápido y la app acomoda tu semana**. Esa es la acción principal y la que más se usa; todo lo demás la apoya.
+Escribir y reacomodar un horario a mano es tedioso: cambiar horas, mover bloques, recalcular el día. AORA lo hace por ti: **lo dices con un audio o lo escribes rápido y la app acomoda tu semana**. Esa es la acción principal y la que más se usa; todo lo demás la apoya.
 
 ## Principios
 
@@ -84,7 +84,7 @@ Al abrir la app, lo principal es:
 ## Diseño
 
 - Conservar la identidad actual (oscuro, morado, el anillo de carga) y mejorarla. Agregar tema claro.
-- Investigar cómo están hechas las apps de tareas y calendario reconocidas (sus patrones de interacción y de ingeniería) y llevar lo que funcione a AORAA, sin copiar marcas, nombres ni apariencia de ninguna.
+- Investigar cómo están hechas las apps de tareas y calendario reconocidas (sus patrones de interacción y de ingeniería) y llevar lo que funcione a AORA, sin copiar marcas, nombres ni apariencia de ninguna.
 
 ## Decisiones de esta noche
 

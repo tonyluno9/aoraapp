@@ -97,7 +97,7 @@ export function TaskDetailScreen() {
         {!task.scheduledAt && (
           <Card className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-aux text-muted">
-              Esta tarea está sin agendar. AORAA puede buscarle un hueco real.
+              Esta tarea está sin agendar. AORA puede buscarle un hueco real.
             </p>
             <Button variant="primary" size="sm" onClick={acomodar}>
               <Wand2 size={14} aria-hidden="true" />

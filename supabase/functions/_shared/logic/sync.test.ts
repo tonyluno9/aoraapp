@@ -76,7 +76,7 @@ describe('conflictos (docs/05 §1.3)', () => {
     const locked = { ...local, locked: true, updated_at: '2026-11-30T13:59:00Z' }
     expect(decideIncoming({ item, itemHash: 'nuevo', link, local: locked, now }).kind).toBe('update_local')
   })
-  it('borrado en el proveedor: la importada se borra, la de AORAA se desvincula', () => {
+  it('borrado en el proveedor: la importada se borra, la de AORA se desvincula', () => {
     expect(decideIncoming({ item: { ...item, deleted: true }, itemHash: null, link, local: { ...local, locked: true }, now }).kind).toBe('delete_local')
     expect(decideIncoming({ item: { ...item, deleted: true }, itemHash: null, link, local, now }).kind).toBe('unlink')
   })

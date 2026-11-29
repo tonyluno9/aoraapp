@@ -2,7 +2,7 @@
 
 ## Resumen para el dueño del producto
 
-AORAA sabe que no puedes estar en la escuela a la 1 y en el gimnasio a la 1:05. Guardas tus lugares (casa, escuela, gimnasio, trabajo, la panadería) y la app calcula cuánto tardas entre ellos en cada medio de transporte. Al acomodar tu día deja el tiempo de traslado, usa el mejor medio que tengas disponible (si el coche está en el taller, usa transporte público) y te avisa "sal ahora". Si activas la ubicación, al llegar a un lugar te pregunta si ya hiciste lo que tenías que hacer ahí (o lo marca sola, si así lo eliges) y te recuerda cosas al pasar cerca de un lugar. En la web esto solo funciona con la app abierta; la app para teléfono (que se prepara para después) lo hará en segundo plano. **Nunca se guarda tu recorrido**: solo tus lugares.
+AORA sabe que no puedes estar en la escuela a la 1 y en el gimnasio a la 1:05. Guardas tus lugares (casa, escuela, gimnasio, trabajo, la panadería) y la app calcula cuánto tardas entre ellos en cada medio de transporte. Al acomodar tu día deja el tiempo de traslado, usa el mejor medio que tengas disponible (si el coche está en el taller, usa transporte público) y te avisa "sal ahora". Si activas la ubicación, al llegar a un lugar te pregunta si ya hiciste lo que tenías que hacer ahí (o lo marca sola, si así lo eliges) y te recuerda cosas al pasar cerca de un lugar. En la web esto solo funciona con la app abierta; la app para teléfono (que se prepara para después) lo hará en segundo plano. **Nunca se guarda tu recorrido**: solo tus lugares.
 
 ---
 
@@ -243,11 +243,11 @@ stateDiagram-v2
 
 Se deja preparado; se construye en la fase C ([12](12-hoja-de-ruta.md)).
 
-1. `npm i @capacitor/core @capacitor/cli && npx cap init AORAA app.aoraa.task --web-dir dist` (id de app a confirmar con el dueño).
+1. `npm i @capacitor/core @capacitor/cli && npx cap init AORA app.aoraa.task --web-dir dist` (id de app a confirmar con el dueño).
 2. `npx cap add ios` y `npx cap add android`; `BASE_PATH=/` para el bundle nativo.
 3. Plugins: `@capacitor/geolocation`, `@capacitor/local-notifications`, `@capacitor/push-notifications`, `@capacitor/app`, `@capacitor/preferences`; geocercas en segundo plano con un plugin de background geolocation (evaluar opciones de la comunidad y de pago; requisito: geocercas del sistema, no GPS continuo).
 4. **Selección de geocercas:** el cliente registra como máximo 20 (límite de iOS): lugares con tareas en las próximas 24 h + recordatorios activos, ordenados por cercanía en el tiempo. Se recalculan al abrir la app y cuando llega un push silencioso de cambio de agenda.
-5. **Permisos y textos:** `NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription` ("AORAA usa tu ubicación para avisarte al llegar a tus lugares y recordarte cosas cerca de ellos. No guarda tu recorrido."); en Android, declaración de ubicación en segundo plano en Play Console con video.
+5. **Permisos y textos:** `NSLocationWhenInUseUsageDescription`, `NSLocationAlwaysAndWhenInUseUsageDescription` ("AORA usa tu ubicación para avisarte al llegar a tus lugares y recordarte cosas cerca de ellos. No guarda tu recorrido."); en Android, declaración de ubicación en segundo plano en Play Console con video.
 6. **Push nativo:** `push_subscriptions` agrega `kind` (`webpush` | `fcm` | `apns`) y `notify` envía por el canal correspondiente; requiere proyecto de Firebase y llave APNs (secretos `FCM_SERVICE_ACCOUNT_JSON`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`; confirmar tras implementación).
 7. **Auth:** deep link `app.aoraa.task://auth-callback` agregado a las URLs de redirección de Supabase; OAuth de integraciones abre el navegador del sistema y vuelve por deep link.
 8. **Mismo código:** `src/lib/location/*` detecta `Capacitor.isNativePlatform()` y usa geocercas; la lógica de `arrival.ts` sigue igual para el primer plano.

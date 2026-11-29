@@ -145,7 +145,7 @@ Modo nube con las llaves del paso correspondiente de [10](10-puesta-en-marcha.md
 | 22 | "Tengo 22 años y duermo 8 horas" | Confirmación sin IA |
 | 23 | Agotar cuota (bajándola en `plan_quotas`) | Mensaje con hora de renovación; captura sigue |
 | 24 | Las frases ajenas de [04](04-ia.md) §7.3 | Mensaje fijo; 3 seguidas → pausa de 15 min |
-| 25 | Conectar Google Calendar | Eventos bloqueados; calendario AORAA |
+| 25 | Conectar Google Calendar | Eventos bloqueados; calendario AORA |
 | 26 | Conectar Classroom | Trabajos con fecha como tareas |
 | 27 | Conectar Outlook | Igual que Google |
 | 28 | Conectar Notion y elegir base | Filas ↔ tareas en ambos sentidos |
@@ -153,7 +153,7 @@ Modo nube con las llaves del paso correspondiente de [10](10-puesta-en-marcha.md
 | 30 | Suscribirse al feed ICS | Tareas en Apple Calendar |
 | 30-CalDAV | Contraseña de app | Eventos de iCloud bloquean huecos |
 | 31 | Google Tasks / To Do (si existe) | Importa listas |
-| 32 | Cambiar la misma tarea en Notion y en AORAA sin red | Regla o pregunta de conflicto |
+| 32 | Cambiar la misma tarea en Notion y en AORA sin red | Regla o pregunta de conflicto |
 | 33 | Compartir con otra cuenta (rol ver) | La ve, no la edita |
 | 34 | "Gimnasio lunes, miércoles y viernes a las 7" | Serie con instancias 3 semanas |
 | 35 | Modo avión: capturar, completar, mover; volver | Todo se sincroniza |

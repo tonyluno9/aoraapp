@@ -1,5 +1,5 @@
 /**
- * Notion (docs/05 §4): una base elegida por la persona ↔ tareas AORAA, en dos sentidos.
+ * Notion (docs/05 §4): una base elegida por la persona ↔ tareas AORA, en dos sentidos.
  * Mapeadores puros + cliente REST.
  */
 import { bytesToBase64 } from '../logic/crypto.ts'
@@ -39,7 +39,7 @@ export const DEFAULT_MAPPING: Omit<NotionMapping, 'database_id'> = {
   todo_value: 'Sin empezar',
   duration: 'Duración',
   category: 'Categoría',
-  aoraa_id: 'AORAA ID',
+  aoraa_id: 'AORA ID',
 }
 
 type NotionProperty = Record<string, unknown> & { type?: string }
@@ -71,7 +71,7 @@ function plainText(prop: NotionProperty | undefined): string {
   return Array.isArray(list) ? list.map((item) => item.plain_text ?? '').join('') : ''
 }
 
-/** Fila de Notion → elemento externo (tareas de la persona: se pueden mover desde AORAA). */
+/** Fila de Notion → elemento externo (tareas de la persona: se pueden mover desde AORA). */
 export function notionPageToItem(page: NotionPage, mapping: NotionMapping, timeZone: string): ExternalItem {
   const props = page.properties ?? {}
   const base = {
@@ -264,7 +264,7 @@ export function updatePage(fetchImpl: FetchLike, token: string, pageId: string, 
   })
 }
 
-/** Bases que la persona compartió con AORAA (para elegir una al conectar). */
+/** Bases que la persona compartió con AORA (para elegir una al conectar). */
 export async function searchDatabases(fetchImpl: FetchLike, token: string) {
   const result = await requestJson<{ results?: Array<{ id: string; title?: Array<{ plain_text?: string }> }> }>(
     fetchImpl,

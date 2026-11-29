@@ -74,7 +74,7 @@ export interface MapOptions {
   blockAllDay?: boolean
 }
 
-// ── Mapeo Google → AORAA ────────────────────────────────────────────────────
+// ── Mapeo Google → AORA ────────────────────────────────────────────────────
 
 /** Evento de Google → elemento externo. Eventos ajenos llegan bloqueados (locked). */
 export function googleEventToItem(event: GoogleEvent, options: MapOptions): ExternalItem {
@@ -115,7 +115,7 @@ export function googleEventToItem(event: GoogleEvent, options: MapOptions): Exte
       scheduled_at: scheduledAt,
       deadline: null,
       preferred_day: null,
-      // Lo que creó AORAA se puede mover desde AORAA; lo ajeno, no.
+      // Lo que creó AORA se puede mover desde AORA; lo ajeno, no.
       locked: aoraaId === null,
       source: 'calendario',
       completed_at: null,
@@ -123,7 +123,7 @@ export function googleEventToItem(event: GoogleEvent, options: MapOptions): Exte
   }
 }
 
-// ── Mapeo AORAA → Google ────────────────────────────────────────────────────
+// ── Mapeo AORA → Google ────────────────────────────────────────────────────
 
 export interface OutgoingTask {
   id: string
@@ -147,7 +147,7 @@ function localLabel(iso: string, timeZone: string): string {
   }).format(new Date(iso))
 }
 
-/** Tarea agendada → cuerpo de events.insert/patch en el calendario AORAA. */
+/** Tarea agendada → cuerpo de events.insert/patch en el calendario AORA. */
 export function taskToGoogleEvent(task: OutgoingTask, timeZone: string, options: { checkWhenDone?: boolean } = {}) {
   const start = new Date(task.scheduled_at)
   const end = new Date(start.getTime() + task.duration_min * 60_000)
@@ -159,7 +159,7 @@ export function taskToGoogleEvent(task: OutgoingTask, timeZone: string, options:
     end: { dateTime: end.toISOString(), timeZone },
     colorId: CATEGORY_COLOR[task.category] ?? CATEGORY_COLOR.personal,
     transparency: 'opaque',
-    // Sin recordatorios propios: avisa AORAA.
+    // Sin recordatorios propios: avisa AORA.
     reminders: { useDefault: false, overrides: [] as unknown[] },
     extendedProperties: { private: { aoraaTaskId: task.id } },
   }
@@ -345,6 +345,15 @@ export function createCalendar(fetchImpl: FetchLike, token: string, summary: str
     method: 'POST',
     headers: auth(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify({ summary, timeZone }),
+  })
+}
+
+/** Cambia el nombre de un calendario que creó la app (permiso calendar.app.created). */
+export function renameCalendar(fetchImpl: FetchLike, token: string, calendarId: string, summary: string) {
+  return requestJson<{ id: string }>(fetchImpl, `${CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}`, {
+    method: 'PATCH',
+    headers: auth(token, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ summary }),
   })
 }
 

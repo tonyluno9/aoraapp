@@ -82,7 +82,7 @@ export function DayScreen() {
         {dayTasks.length === 0 ? (
           <EmptyState
             title={capacity.availableMin === 0 ? 'Día libre' : 'Nada agendado este día'}
-            description="Dilo con tus palabras y AORAA lo acomoda en tus huecos reales."
+            description="Dilo con tus palabras y AORA lo acomoda en tus huecos reales."
             action={
               <Button variant="primary" onClick={() => startCapture({ mode: 'voz' })}>
                 Capturar

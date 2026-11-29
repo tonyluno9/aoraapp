@@ -2,7 +2,7 @@
 
 ## Resumen para el dueño del producto
 
-AORAA existe para que nadie tenga que acomodar su horario a mano. Dices o escribes lo que tienes que hacer ("el viernes entrego el reporte, el martes tengo dentista a las 4") y la app lo acomoda en tu semana, deja tiempo para trasladarte, protege tus horas de sueño y te avisa si un día ya no te cabe. La IA solo entra cuando la frase es difícil; todo lo demás lo resuelven reglas que no cuestan nada. Este documento dice **para quién** es la app, **qué** tiene que hacer (requerimientos numerados RF) y **qué tan bien** (requerimientos RNF: costo, rapidez, privacidad, accesibilidad, seguridad). También dice qué queda fuera.
+AORA existe para que nadie tenga que acomodar su horario a mano. Dices o escribes lo que tienes que hacer ("el viernes entrego el reporte, el martes tengo dentista a las 4") y la app lo acomoda en tu semana, deja tiempo para trasladarte, protege tus horas de sueño y te avisa si un día ya no te cabe. La IA solo entra cuando la frase es difícil; todo lo demás lo resuelven reglas que no cuestan nada. Este documento dice **para quién** es la app, **qué** tiene que hacer (requerimientos numerados RF) y **qué tan bien** (requerimientos RNF: costo, rapidez, privacidad, accesibilidad, seguridad). También dice qué queda fuera.
 
 ---
 
@@ -12,7 +12,7 @@ Escribir y reacomodar un horario a mano es tedioso: cambiar horas, mover bloques
 
 ## 2. La visión
 
-> **Tú dilo, AORAA lo acomoda.**
+> **Tú dilo, AORA lo acomoda.**
 
 - La acción principal es **capturar**: un botón grande para hablar y un campo para escribir, al centro de la pantalla principal, junto al tablero de la semana.
 - La app **decide cuándo**: busca huecos reales respetando horario, bloques fijos, sueño, traslados, transporte disponible, máquinas que trabajan solas y preferencias.
@@ -22,14 +22,14 @@ Escribir y reacomodar un horario a mano es tedioso: cambiar horas, mover bloques
 
 ## 3. Personas
 
-| Persona | Quién es | Qué necesita de AORAA | Qué lo hace distinto |
+| Persona | Quién es | Qué necesita de AORA | Qué lo hace distinto |
 |---|---|---|---|
 | **Sofía, estudiante** (20 años, UNAM) | Clases fijas, tareas con fecha de entrega, gimnasio 3 veces por semana, vive con sus papás y se mueve en transporte público. | Capturar entregas en una frase, ver si la semana le cabe, que Classroom le traiga las tareas solas, recordatorios "sal ahora". | Tareas de escuela por la mañana; duerme poco en exámenes. |
 | **Marcos, negocio de impresión 3D** (31 años) | Imprime encargos en casa. La impresora trabaja sola horas; él solo arranca, cambia filamento y entrega. | Que la app separe **tiempo de máquina** de **tiempo suyo**, encadene impresiones ("estar en casa a las 17:00 para lanzar la siguiente") y planee las entregas antes de la fecha. | Una tarea ocupa un recurso (la impresora) más tiempo que a la persona. |
 | **Lupita, trabajo por turnos** (27 años, enfermera) | Turnos rotativos (mañana, tarde, noche) que cambia cada semana; duerme de día cuando hace noche. | Ventana de sueño que se mueve con el turno, tareas personales en los huecos, avisos si no duerme lo suficiente. | El "día" no es de 7 a 22; el sueño protegido cambia de lugar. |
 | **Diego, va al gimnasio** (24 años, oficina) | Trabaja de 9 a 18, entrena en un gimnasio específico, tiene coche (a veces en el taller). | Entrenamientos acomodados con traslado real casa → gimnasio → oficina; que si el coche está en el mecánico la app use transporte público. | Traslados y transporte cambiante. |
 | **Ana, usa Claude para trabajar** (29 años, freelance) | Programa con ayuda de Claude; su límite de uso se acaba a cierta hora. | Decir "mi límite de Claude se acaba a las 3" y que la app ponga el trabajo que lo necesita antes. | Una herramienta externa con ventana de disponibilidad. |
-| **Administrador de AORAA** | El equipo que opera la app. | Ver costo de IA por usuario y acción, detectar abuso, ajustar cuotas sin desplegar. | No es usuario final. |
+| **Administrador de AORA** | El equipo que opera la app. | Ver costo de IA por usuario y acción, detectar abuso, ajustar cuotas sin desplegar. | No es usuario final. |
 
 ## 4. Alcance
 
@@ -118,12 +118,12 @@ Prioridad: **M** = obligatorio en este ciclo, **D** = deseable, **F** = futuro (
 
 | ID | Requerimiento | Prioridad |
 |---|---|---|
-| RF-44 | **Google Calendar** en dos sentidos: eventos → bloques bloqueados; tareas de AORAA → calendario "AORAA". | M |
+| RF-44 | **Google Calendar** en dos sentidos: eventos → bloques bloqueados; tareas de AORA → calendario "AORA". | M |
 | RF-45 | **Google Classroom:** fechas de entrega de trabajos → tareas con fecha límite. | M |
 | RF-46 | **Outlook / Microsoft 365** (Microsoft Graph) en dos sentidos, igual que Google. | M |
 | RF-47 | **Notion:** integración pública, elegir una base de datos, dos sentidos. | M |
 | RF-48 | **Todoist:** importar y dos sentidos. | M |
-| RF-49 | **Apple Calendar:** feed ICS publicado por AORAA para suscribirse, y CalDAV con contraseña de app para dos sentidos; EventKit en la app nativa (F). | M / F |
+| RF-49 | **Apple Calendar:** feed ICS publicado por AORA para suscribirse, y CalDAV con contraseña de app para dos sentidos; EventKit en la app nativa (F). | M / F |
 | RF-50 | Google Tasks y Microsoft To Do (opcionales). | D |
 | RF-51 | **No** WhatsApp ni Telegram. | — |
 | RF-52 | Conflictos de sincronización se resuelven con reglas fijas y, si no se puede, se le pregunta a la persona (ver [05](05-integraciones.md)). | M |

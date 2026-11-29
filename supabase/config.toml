@@ -1,4 +1,4 @@
-# Configuración de Supabase CLI para AORAA (docs/10-puesta-en-marcha.md).
+# Configuración de Supabase CLI para AORA (docs/10-puesta-en-marcha.md).
 # Sirve para `supabase start` (local) y para `supabase config push` / `functions deploy` (nube).
 # Los secretos nunca van aquí: se leen con env(NOMBRE) desde supabase/.env (local) o del entorno.
 

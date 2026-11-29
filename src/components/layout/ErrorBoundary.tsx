@@ -18,7 +18,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, ErrorBound
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('AORAA Task: error en pantalla', error, info.componentStack)
+    console.error('AORA Task: error en pantalla', error, info.componentStack)
   }
 
   private goHome = () => {

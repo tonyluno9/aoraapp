@@ -1,6 +1,6 @@
 /**
- * Todoist en dos sentidos (docs/05 §5): sync_token para lo que cambió; las tareas AORAA con
- * fecha se escriben en el proyecto "AORAA" (se crea con el primer envío). Las recurrentes de
+ * Todoist en dos sentidos (docs/05 §5): sync_token para lo que cambió; las tareas AORA con
+ * fecha se escriben en el proyecto "AORA" (se crea con el primer envío). Las recurrentes de
  * Todoist entran solo con su próxima ocurrencia.
  */
 import { accessToken, httpFetch, saveSyncState } from '../../integrations.ts'
@@ -32,7 +32,7 @@ export const todoistAdapter: SyncAdapter = {
     const items = (result.items ?? []).filter((item) => !projects || projects.includes(item.project_id ?? '') || item.project_id === state.project_id)
     await applyIncoming(ctx, items.map((item) => todoistItemToItem(item, ctx.timeZone)), 'ambos')
     state.sync_token = result.sync_token
-    const aoraa = (result.projects ?? []).find((project) => project.name === 'AORAA' && !project.is_deleted)
+    const aoraa = (result.projects ?? []).find((project) => project.name === 'AORA' && !project.is_deleted)
     if (aoraa) state.project_id = aoraa.id
     // Los webhooks de Todoist identifican a la persona por su user_id de Todoist.
     const todoistUser = result.user?.id !== undefined ? String(result.user.id) : null
@@ -53,9 +53,9 @@ export const todoistAdapter: SyncAdapter = {
       if (state.project_id) return state.project_id
       const uuid = crypto.randomUUID()
       const tempId = crypto.randomUUID()
-      const result = await todoistCommands(httpFetch, token, [{ type: 'project_add', uuid, temp_id: tempId, args: { name: 'AORAA' } }])
+      const result = await todoistCommands(httpFetch, token, [{ type: 'project_add', uuid, temp_id: tempId, args: { name: 'AORA' } }])
       const id = result.temp_id_mapping?.[tempId]
-      if (!commandOk(result, uuid) || !id) throw new ProviderError('No se pudo crear el proyecto AORAA', 502)
+      if (!commandOk(result, uuid) || !id) throw new ProviderError('No se pudo crear el proyecto AORA', 502)
       state.project_id = id
       await saveSyncState(ctx.integration.id, { sync_state: state as Record<string, unknown> })
       return id

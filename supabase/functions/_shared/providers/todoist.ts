@@ -33,7 +33,7 @@ export interface TodoistItem {
   completed_at?: string | null
 }
 
-/** Prioridad de Todoist (4 = urgente) → AORAA. */
+/** Prioridad de Todoist (4 = urgente) → AORA. */
 export function todoistPriority(priority: number | undefined): Priority {
   if (priority === 4) return 'alta'
   if (priority === 3 || priority === 2) return 'media'

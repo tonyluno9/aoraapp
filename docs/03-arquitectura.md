@@ -2,7 +2,7 @@
 
 ## Resumen para el dueño del producto
 
-AORAA tiene dos partes. **La app** (lo que ves en el navegador o en el teléfono) hace casi todo: entiende frases sencillas, acomoda el horario, calcula la carga y detecta cuando llegas a un lugar. **El servidor** es Supabase: guarda tus datos con seguridad (cada persona solo puede ver lo suyo), maneja las cuentas, guarda en secreto las llaves de la IA, de Google Maps y de los calendarios, y manda las notificaciones a la hora correcta. Si no hay servidor configurado, la app trabaja sola en **modo local**, como hoy. Este documento describe las piezas, cómo se conectan, todas las tablas de la base de datos y qué pasa paso a paso en los flujos más importantes.
+AORA tiene dos partes. **La app** (lo que ves en el navegador o en el teléfono) hace casi todo: entiende frases sencillas, acomoda el horario, calcula la carga y detecta cuando llegas a un lugar. **El servidor** es Supabase: guarda tus datos con seguridad (cada persona solo puede ver lo suyo), maneja las cuentas, guarda en secreto las llaves de la IA, de Google Maps y de los calendarios, y manda las notificaciones a la hora correcta. Si no hay servidor configurado, la app trabaja sola en **modo local**, como hoy. Este documento describe las piezas, cómo se conectan, todas las tablas de la base de datos y qué pasa paso a paso en los flujos más importantes.
 
 ---
 
@@ -719,7 +719,7 @@ sequenceDiagram
   OC-->>App: 302 → APP_URL/conexiones?ok=google_calendar
   SY->>G: listar eventos (completo) → nextSyncToken
   SY->>DB: upsert tasks (locked) + external_links
-  SY->>G: crear calendario AORAA y subir tareas
+  SY->>G: crear calendario AORA y subir tareas
   SY->>G: events.watch(canal → webhook-google)
   Note over G,WH: Más tarde, algo cambia en Google
   G->>WH: POST notificación (X-Goog-Channel-Token)

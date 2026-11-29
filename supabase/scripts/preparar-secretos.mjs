@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Prepara los archivos de secretos de AORAA sin mostrarlos en pantalla.
+ * Prepara los archivos de secretos de AORA sin mostrarlos en pantalla.
  *
  *   node supabase/scripts/preparar-secretos.mjs <PROJECT_REF>
  *

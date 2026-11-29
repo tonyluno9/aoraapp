@@ -8,15 +8,15 @@ import { type Category, type ExternalItem, clampDuration, minutesBetween, safeTi
 export const GRAPH = 'https://graph.microsoft.com/v1.0'
 export const MICROSOFT_SCOPES = ['offline_access', 'User.Read', 'Calendars.ReadWrite']
 
-/** Propiedad extendida con el id de la tarea AORAA (PS_PUBLIC_STRINGS). */
-export const AORAA_PROPERTY_ID = 'String {00020329-0000-0000-C000-000000000046} Name aoraaTaskId'
+/** Propiedad extendida con el id de la tarea AORA (PS_PUBLIC_STRINGS). */
+export const AORA_PROPERTY_ID = 'String {00020329-0000-0000-C000-000000000046} Name aoraaTaskId'
 
 export const CATEGORY_LABEL: Record<Category, string> = {
-  escuela: 'AORAA · Escuela',
-  trabajo: 'AORAA · Trabajo',
-  salud: 'AORAA · Salud',
-  personal: 'AORAA · Personal',
-  deporte: 'AORAA · Deporte',
+  escuela: 'AORA · Escuela',
+  trabajo: 'AORA · Trabajo',
+  salud: 'AORA · Salud',
+  personal: 'AORA · Personal',
+  deporte: 'AORA · Deporte',
 }
 
 export interface GraphDateTime {
@@ -53,7 +53,7 @@ export function graphTimeToIso(value: GraphDateTime | undefined): string | null 
 
 /** Evento de Graph → elemento externo. */
 export function graphEventToItem(event: GraphEvent, options: { blockAllDay?: boolean } = {}): ExternalItem {
-  const aoraaId = event.singleValueExtendedProperties?.find((prop) => prop.id.toLowerCase() === AORAA_PROPERTY_ID.toLowerCase())?.value ?? null
+  const aoraaId = event.singleValueExtendedProperties?.find((prop) => prop.id.toLowerCase() === AORA_PROPERTY_ID.toLowerCase())?.value ?? null
   const base = {
     external_id: event.id,
     external_parent_id: event.seriesMasterId ?? null,
@@ -93,7 +93,7 @@ export interface OutgoingTask {
   completed_at: string | null
 }
 
-/** Tarea → cuerpo de evento en el calendario AORAA (horas en UTC). */
+/** Tarea → cuerpo de evento en el calendario AORA (horas en UTC). */
 export function taskToGraphEvent(task: OutgoingTask) {
   const start = new Date(task.scheduled_at)
   const end = new Date(start.getTime() + task.duration_min * 60_000)
@@ -105,7 +105,7 @@ export function taskToGraphEvent(task: OutgoingTask) {
     showAs: 'busy',
     isReminderOn: false,
     categories: [CATEGORY_LABEL[task.category] ?? CATEGORY_LABEL.personal],
-    singleValueExtendedProperties: [{ id: AORAA_PROPERTY_ID, value: task.id }],
+    singleValueExtendedProperties: [{ id: AORA_PROPERTY_ID, value: task.id }],
   }
 }
 
@@ -208,10 +208,10 @@ export async function calendarViewDelta(
   return { events, deltaLink: null }
 }
 
-/** Eventos del calendario AORAA modificados desde una fecha (para cambios hechos en Outlook). */
+/** Eventos del calendario AORA modificados desde una fecha (para cambios hechos en Outlook). */
 export async function listCalendarEventsSince(fetchImpl: FetchLike, token: string, calendarId: string, sinceIso: string) {
   const filter = encodeURIComponent(`lastModifiedDateTime ge ${sinceIso}`)
-  const expand = encodeURIComponent(`singleValueExtendedProperties($filter=id eq '${AORAA_PROPERTY_ID}')`)
+  const expand = encodeURIComponent(`singleValueExtendedProperties($filter=id eq '${AORA_PROPERTY_ID}')`)
   let url = `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/events?$filter=${filter}&$expand=${expand}&$top=200`
   const events: GraphEvent[] = []
   for (let page = 0; page < 20; page++) {

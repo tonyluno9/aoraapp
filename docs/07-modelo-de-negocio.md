@@ -42,7 +42,7 @@ Todas las cifras en pesos usan **19.66 MXN por dólar** (FIX de Banxico del 27/1
 
 ### 2.1 Personas
 
-| Persona | Su semana | Lo que le duele | Lo que AORAA le da |
+| Persona | Su semana | Lo que le duele | Lo que AORA le da |
 | --- | --- | --- | --- |
 | **Valeria, 20, universitaria** | Clases en dos planteles, trabajo de medio tiempo, va en metro y camión | Entregas que se le juntan; calcular traslados; dormir poco | Dicta "el martes entrego el ensayo de Historia" y la app le aparta horas antes, con traslados en transporte público; el anillo le avisa cuando ya no le cabe |
 | **Diego, 29, impresión 3D en casa** | Encargos de clientes, la impresora trabaja sola horas, entregas en distintos puntos | No estar en casa cuando acaba una impresión; prometer fechas que no cumple | Separa tiempo de máquina y tiempo suyo; lo planea en casa a las 17:00 para lanzar la siguiente; le dice si un encargo nuevo cabe antes del viernes |
@@ -54,7 +54,7 @@ Todas las cifras en pesos usan **19.66 MXN por dólar** (FIX de Banxico del 27/1
 
 ### 2.2 Propuesta de valor
 
-> **Lo dices como lo dirías a un amigo y AORAA acomoda tu semana de verdad: con tus traslados, tu sueño y tu oficio. En pesos.**
+> **Lo dices como lo dirías a un amigo y AORA acomoda tu semana de verdad: con tus traslados, tu sueño y tu oficio. En pesos.**
 
 Tres cosas que no encontramos juntas en ninguna app revisada (ver [`investigacion-apps.md`](investigacion-apps.md)):
 1. Captura por voz de frases de la vida real, incluidas las de oficio (tiempo de máquina contra tiempo de la persona).
@@ -68,7 +68,7 @@ Tres cosas que no encontramos juntas en ninguna app revisada (ver [`investigacio
 | Agendan solos (premium) | Motion, Reclaim, Morgen, Sunsama, Akiflow | Profesionales con muchas juntas | 10 a 34 USD al mes (200 a 670 MXN) | Caros en pesos; pensados para oficina; sin traslados |
 | Listas de tareas | Todoist, TickTick, Things | Cualquiera que apunta pendientes | 4 a 7 USD al mes, o pago único | No acomodan la semana |
 | Calendarios | Google Calendar, Apple, Fantastical | Eventos y juntas | Gratis o 7 USD al mes | No planean tareas; traslado limitado |
-| **AORAA** | | **Estudiantes, oficios, turnos, gente que se mueve por la ciudad** | **99 MXN al mes** | |
+| **AORA** | | **Estudiantes, oficios, turnos, gente que se mueve por la ciudad** | **99 MXN al mes** | |
 
 Precios y fuentes de cada competidor en [`investigacion-apps.md`](investigacion-apps.md#3-ficha-por-app).
 
@@ -331,7 +331,7 @@ Cifras en pesos. En el mes 12, con 2,800 usuarios: si paga el 1.5% (42 Pro), el 
 | 2. Cuotas en el servidor | Antes de llamar a la IA, una función de Supabase revisa la cuota del usuario (por día, por semana y por mes) en la base de datos; la app no puede saltársela | Usuarios que modifiquen la app |
 | 3. Límite por minuto | Máximo de llamadas a la IA por minuto por usuario: 4 sin cuenta, 6 en Gratis y 12 en Pro (`plan_quotas`), y 1 reorganización en curso a la vez | Scripts y ráfagas |
 | 4. Tope de longitud | Máximo 600 caracteres por frase; tope de salida de 300, 400 y 1,200 tokens según la llamada | Mensajes gigantes que inflan la entrada y la salida |
-| 5. Temas ajenos | Reglas locales que detectan peticiones fuera de agenda (poemas, tareas escolares que no son planear, código); se rechazan sin llamar a la IA, y si llegan a la IA, la respuesta es un "fuera de tema" de pocos tokens. Cuentan contra la cuota | Usar AORAA como chat gratis |
+| 5. Temas ajenos | Reglas locales que detectan peticiones fuera de agenda (poemas, tareas escolares que no son planear, código); se rechazan sin llamar a la IA, y si llegan a la IA, la respuesta es un "fuera de tema" de pocos tokens. Cuentan contra la cuota | Usar AORA como chat gratis |
 | 6. Tope de escalamiento a Sonnet | Gratis: 2 al mes. Pro: 3 al día y 30 al mes; después todo se queda en Haiku | El modelo caro, que cuesta 20 veces más |
 | 7. Freno global de gasto | Si el gasto del día pasa de 3 veces el promedio de los últimos 7 días, la IA se apaga para todos y la app sigue en modo local con un aviso | Un ataque o un error de código |
 | 8. Cuentas falsas | La IA solo se activa con correo verificado; límite blando de cuentas nuevas por dispositivo y dirección IP | Multiplicar cuentas para multiplicar cuotas |

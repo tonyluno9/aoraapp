@@ -10,12 +10,12 @@ import { cn } from '@/lib/cn'
 
 const STEPS = [
   {
-    title: 'Tú dilo, AORAA lo acomoda',
+    title: 'Tú dilo, AORA lo acomoda',
     body: 'Escribe o dicta lo que tienes que hacer. Nosotros le buscamos lugar en tu semana real.',
   },
   {
     title: 'Habla como hablas',
-    body: '"Mañana entrego el reporte y el viernes voy al dentista a las tres" es suficiente. AORAA entiende días, horas y duraciones.',
+    body: '"Mañana entrego el reporte y el viernes voy al dentista a las tres" es suficiente. AORA entiende días, horas y duraciones.',
   },
   {
     title: 'Sabrás si te cabe',
@@ -69,7 +69,7 @@ export function WelcomeScreen() {
               <div className="flex flex-col items-center gap-6">
                 <CapacityRing value={64} size="lg" showValue={false} decorative />
                 <span className="text-subtitle font-medium tracking-[0.18em] text-text">
-                  AORAA TASK
+                  AORA TASK
                 </span>
               </div>
             )}

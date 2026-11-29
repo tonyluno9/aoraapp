@@ -92,7 +92,7 @@ Proyecto de Supabase **aora** (`bfwnbaxgqjncphawldsd`), con Anthropic y Google c
 | Frase de impresión 3D con Haiku | 4 tareas encadenadas, recurso nuevo y una pregunta; **US$0.00044**, 3 s |
 | Cuota de la sesión sin cuenta (2 al día) | Corta como debe y cae al intérprete local |
 | Google Places y Routes | Buscador de direcciones y traslados reales (39 min en coche, Zócalo → CU) |
-| Google Calendar | Trae los eventos (66) y manda las tareas de AORAA al calendario "AORAA" |
+| Google Calendar | Trae los eventos (66) y manda las tareas de AORA al calendario "AORA" |
 
 **Fallos que salieron al usar los servicios reales (todos corregidos y publicados):**
 

@@ -13,7 +13,7 @@ export function Logo({ compact = false, size = 32, className }: LogoProps) {
     <span className={cn('inline-flex items-center gap-3', className)}>
       <AppIcon size={size} />
       {!compact && (
-        <span className="text-body font-medium tracking-[0.14em] text-text">AORAA TASK</span>
+        <span className="text-body font-medium tracking-[0.14em] text-text">AORA TASK</span>
       )}
     </span>
   )

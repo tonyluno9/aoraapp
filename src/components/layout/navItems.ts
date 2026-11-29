@@ -58,5 +58,5 @@ export const SCREEN_TITLE: Record<string, string> = {
 export function screenTitle(pathname: string): string {
   if (pathname.startsWith('/tarea/')) return 'Tarea'
   if (pathname.startsWith('/dia/')) return 'Día'
-  return SCREEN_TITLE[pathname.replace(/\/$/, '')] ?? 'AORAA Task'
+  return SCREEN_TITLE[pathname.replace(/\/$/, '')] ?? 'AORA Task'
 }

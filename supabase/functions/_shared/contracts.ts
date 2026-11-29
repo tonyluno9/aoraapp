@@ -363,7 +363,7 @@ export type AppleConnectRequest =
   | { op: 'connect'; username: string; password: string }
   | { op: 'connect_public'; url: string }
 
-/** `POST /functions/v1/sync-notion` con `{ op: 'list_databases' }`: bases compartidas con AORAA. */
+/** `POST /functions/v1/sync-notion` con `{ op: 'list_databases' }`: bases compartidas con AORA. */
 export interface NotionDatabasesResponse {
   ok: true
   databases: Array<{ id: string; title: string }>

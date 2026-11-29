@@ -1,7 +1,7 @@
 /**
  * Apple Calendar por CalDAV (docs/05 §6.2): contraseña específica para apps, descubrimiento
  * (principal → calendar-home-set → calendarios), REPORT sync-collection (RFC 6578) y PUT/DELETE
- * en el calendario "AORAA". XML leído con expresiones regulares (sin DOMParser en Deno).
+ * en el calendario "AORA". XML leído con expresiones regulares (sin DOMParser en Deno).
  */
 import { bytesToBase64 } from '../logic/crypto.ts'
 import { ProviderError, type FetchLike } from '../logic/http.ts'
@@ -185,7 +185,7 @@ export async function multiget(
     .map((r) => ({ url: resolve(calendarUrl, r.href), etag: r.etag, ics: xmlText(r.props, 'calendar-data') ?? '' }))
 }
 
-/** Crea el calendario AORAA (MKCALENDAR; confirmar soporte en iCloud). */
+/** Crea el calendario AORA (MKCALENDAR; confirmar soporte en iCloud). */
 export async function makeCalendar(fetchImpl: FetchLike, credentials: CalDavCredentials, homeOrSiblingUrl: string, name: string) {
   const url = new URL(`aoraa-${crypto.randomUUID()}/`, homeOrSiblingUrl.replace(/[^/]+\/?$/, '')).toString()
   const body =
@@ -256,5 +256,5 @@ export function taskToIcs(task: { id: string; title: string; scheduled_at: strin
     sequence: task.version,
     lastModified: new Date(task.updated_at),
   }
-  return buildIcs([event], { name: 'AORAA', timeZone, stamp: new Date(task.updated_at) })
+  return buildIcs([event], { name: 'AORA', timeZone, stamp: new Date(task.updated_at) })
 }

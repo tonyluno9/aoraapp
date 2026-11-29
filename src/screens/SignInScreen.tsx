@@ -49,7 +49,7 @@ function CloudSignIn() {
           <Logo />
           <div className="flex flex-col gap-2">
             <h1 className="text-title font-medium text-text">Entra a tu semana</h1>
-            <p className="text-aux text-muted">Tú dilo, AORAA lo acomoda.</p>
+            <p className="text-aux text-muted">Tú dilo, AORA lo acomoda.</p>
           </div>
         </div>
 
@@ -141,7 +141,7 @@ function DemoSignIn() {
           <Logo />
           <div className="flex flex-col gap-2">
             <h1 className="text-title font-medium text-text">Entra a tu semana</h1>
-            <p className="text-aux text-muted">Tú dilo, AORAA lo acomoda.</p>
+            <p className="text-aux text-muted">Tú dilo, AORA lo acomoda.</p>
           </div>
         </div>
 

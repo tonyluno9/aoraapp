@@ -2,7 +2,7 @@
 
 Fecha de la investigación: 29 de noviembre de 2026. Fuente de verdad del producto: [`00-decisiones.md`](00-decisiones.md).
 
-Este documento revisa 15 apps reconocidas para aprender **cómo funcionan** (sus patrones de interacción y de ingeniería) y decidir qué llevamos a AORAA. **No copiamos marcas, nombres ni apariencia de ninguna.** Cada dato lleva su fuente; cuando las fuentes no coinciden o no se pudo verificar, lo decimos.
+Este documento revisa 15 apps reconocidas para aprender **cómo funcionan** (sus patrones de interacción y de ingeniería) y decidir qué llevamos a AORA. **No copiamos marcas, nombres ni apariencia de ninguna.** Cada dato lleva su fuente; cuando las fuentes no coinciden o no se pudo verificar, lo decimos.
 
 ---
 
@@ -11,19 +11,19 @@ Este documento revisa 15 apps reconocidas para aprender **cómo funcionan** (sus
 - **Todas las apps buenas hacen fácil lo mismo: apuntar algo en segundos.** Una caja de texto que entiende "mañana a las 5" (Todoist, Things, TickTick, Fantastical) es lo básico. Lo nuevo de 2026 es **capturar con la voz y ver las tareas aparecer mientras hablas** (Todoist con su función de voz, Routine con comandos de voz).
 - **Agendar solo es lo que la gente más paga, y lo que más reclama.** Las apps que acomodan el día por ti (Motion, Reclaim, Morgen, Sunsama) cobran de 10 a 34 dólares al mes. Las quejas se repiten: caras, rígidas cuando algo cambia de último momento y confusas.
 - **El ritual diario funciona si es corto.** Sunsama guía a planear el día y a cerrarlo; a la gente le encanta, pero si no lo hace diario, deja de servir.
-- **Nadie hace bien lo que AORAA quiere hacer:** entender una frase de la vida real ("tengo un encargo de impresión 3D para el viernes"), separar el tiempo de máquina del tiempo de la persona, sumar traslados entre lugares y avisar con un anillo cuándo ya no te cabe la semana.
+- **Nadie hace bien lo que AORA quiere hacer:** entender una frase de la vida real ("tengo un encargo de impresión 3D para el viernes"), separar el tiempo de máquina del tiempo de la persona, sumar traslados entre lugares y avisar con un anillo cuándo ya no te cabe la semana.
 - **El precio en México importa.** Casi todas cobran en dólares. Spotify cuesta 139 pesos al mes y ChatGPT Go 129 en México; un planificador en dólares sale en 120 a 670 pesos al mes.
 
-## 2. Qué tomamos para AORAA (versión corta)
+## 2. Qué tomamos para AORA (versión corta)
 
 | Tomamos | Por qué |
 | --- | --- |
-| Captura en vivo por voz que muestra las tareas mientras hablas y acepta correcciones ("no, mejor el jueves") | Es la acción principal de AORAA y la que hoy sorprende más en el mercado |
+| Captura en vivo por voz que muestra las tareas mientras hablas y acepta correcciones ("no, mejor el jueves") | Es la acción principal de AORA y la que hoy sorprende más en el mercado |
 | Contar el uso de IA solo cuando sirvió (si no salió ninguna tarea, no se cobra) | Es justo para el plan Gratis y evita enojos |
 | Prioridades claras para el acomodo automático y un estado "no cupo" visible | El motor no debe esconder lo que no pudo acomodar |
 | Bloques flexibles que se encogen o se mueven antes que los fijos | Así se reacomoda sin romper lo importante |
 | Planear el día en 60 segundos y cerrar el día con un repaso | Ritual corto, opcional, con el anillo como centro |
-| Recordatorios por lugar al llegar o salir, con radio ajustable | La gente ya los conoce y AORAA los necesita para "completar al llegar" |
+| Recordatorios por lugar al llegar o salir, con radio ajustable | La gente ya los conoce y AORA los necesita para "completar al llegar" |
 | Traslado entre eventos y aviso de "sal ahora" | Pocas apps lo hacen bien; es diferenciador |
 | Repaso semanal con números | Lo elogian en las apps que lo tienen |
 | Bandeja de "por acomodar" | Lo que no tiene hueco no se pierde |
@@ -161,28 +161,28 @@ Precios en USD tal como los publica cada app o, si se indica, según terceros. "
 | Amie | Sí | — | Pendientes | — | Sí, su sello | — | — | Parece que sí | No verificado |
 | Morgen | — | — | Sí | Sí, vuelve a planear | Sí | — | — | No | 30 / 15 al mes |
 | Routine | Sí | Sí, comandos | Sí | Con IA | Sí (Personal en adelante) | Tablero | — | Sí, 250 créditos | 5–15 al mes |
-| **AORAA (meta)** | **Sí** | **Sí, eje del producto** | **Sí** | **Sí, por reglas; IA solo si hace falta** | **Sí** | **Sí, de 60 s** | **Sí, con transporte y "sal ahora"** | **Sí, con IA limitada** | **Ver `07-modelo-de-negocio.md`** |
+| **AORA (meta)** | **Sí** | **Sí, eje del producto** | **Sí** | **Sí, por reglas; IA solo si hace falta** | **Sí** | **Sí, de 60 s** | **Sí, con transporte y "sal ahora"** | **Sí, con IA limitada** | **Ver `07-modelo-de-negocio.md`** |
 
 ---
 
-## 5. Qué tomamos para AORAA (detalle)
+## 5. Qué tomamos para AORA (detalle)
 
 Cada punto dice el patrón, de dónde lo aprendimos y cómo lo hacemos a nuestra manera.
 
 ### 5.1 Captura
 
-1. **La voz muestra lo que entendió mientras hablas.** Inspirado en la captura de voz en vivo de Todoist. En AORAA: el navegador transcribe (sin costo para nosotros), el intérprete local va armando tarjetas de borrador en vivo y solo al terminar, si alguna frase quedó con baja confianza, se manda a la IA. Así la mayoría de las frases nunca gasta tokens.
+1. **La voz muestra lo que entendió mientras hablas.** Inspirado en la captura de voz en vivo de Todoist. En AORA: el navegador transcribe (sin costo para nosotros), el intérprete local va armando tarjetas de borrador en vivo y solo al terminar, si alguna frase quedó con baja confianza, se manda a la IA. Así la mayoría de las frases nunca gasta tokens.
 2. **Correcciones de palabra.** "No, mejor el jueves", "quita la última". El intérprete local puede reconocer estas órdenes con reglas; no hace falta IA.
-3. **Solo cuenta lo que sirvió.** Del límite gratis de Todoist: una sesión cuenta solo si salió una tarea. En AORAA, una frase con IA cuenta contra tu cuota **solo si la IA devolvió al menos una tarea o una respuesta útil**. Las frases que entendió el intérprete local nunca cuentan.
-4. **Lenguaje natural también en el texto,** con vista previa mientras escribes (Things, TickTick, Fantastical). AORAA ya lo hace al confirmar; lo llevamos a "mientras escribes".
-5. **Bandeja de "por acomodar".** Structured, Akiflow y Things tienen una bandeja. AORAA ya tiene Pendientes; lo reforzamos como el lugar donde cae lo que no cupo, con un botón para acomodarlo.
+3. **Solo cuenta lo que sirvió.** Del límite gratis de Todoist: una sesión cuenta solo si salió una tarea. En AORA, una frase con IA cuenta contra tu cuota **solo si la IA devolvió al menos una tarea o una respuesta útil**. Las frases que entendió el intérprete local nunca cuentan.
+4. **Lenguaje natural también en el texto,** con vista previa mientras escribes (Things, TickTick, Fantastical). AORA ya lo hace al confirmar; lo llevamos a "mientras escribes".
+5. **Bandeja de "por acomodar".** Structured, Akiflow y Things tienen una bandeja. AORA ya tiene Pendientes; lo reforzamos como el lugar donde cae lo que no cupo, con un botón para acomodarlo.
 
 ### 5.2 Agendado
 
 6. **Orden de prioridad explícito y visible:** fijo > urgente > fecha límite más cercana > prioridad > lo demás (Motion). Lo que no cabe se marca "no cupo" y va a la bandeja con el motivo. Nada se esconde.
 7. **Bloques con nivel de flexibilidad** (Reclaim): fijo (no se mueve), protegido (se mueve, no se encoge; por ejemplo el sueño) y flexible (se mueve y puede encogerse hasta un mínimo). El motor mueve primero lo flexible.
-8. **Nunca pisar lo que no creó AORAA.** Los eventos de calendarios conectados son fijos por defecto (Reclaim).
-9. **Reacomodar es una propuesta, no una sorpresa.** Contra la queja de Motion ("rígido", "no sé qué cambió"): AORAA siempre muestra el antes y el después y deja **deshacer** (Sunsama deja deshacer su borrador del día).
+8. **Nunca pisar lo que no creó AORA.** Los eventos de calendarios conectados son fijos por defecto (Reclaim).
+9. **Reacomodar es una propuesta, no una sorpresa.** Contra la queja de Motion ("rígido", "no sé qué cambió"): AORA siempre muestra el antes y el después y deja **deshacer** (Sunsama deja deshacer su borrador del día).
 10. **Reacomodar lo que se pasó** (Replan de Structured): al día siguiente, las tareas no hechas se proponen en tus huecos con un solo toque, por reglas y sin IA.
 
 ### 5.3 Ritual y repaso
@@ -192,7 +192,7 @@ Cada punto dice el patrón, de dónde lo aprendimos y cómo lo hacemos a nuestra
 
 ### 5.4 Lugar y traslado
 
-13. **Recordatorios al llegar o al salir con radio ajustable** (Apple Recordatorios). En AORAA, además, "completar al llegar" con pregunta o en automático según tus ajustes.
+13. **Recordatorios al llegar o al salir con radio ajustable** (Apple Recordatorios). En AORA, además, "completar al llegar" con pregunta o en automático según tus ajustes.
 14. **Hora de salir** (Apple Calendario), pero **que sí se actualice cuando cambian el lugar o el transporte**, que es justo la falla documentada de Apple. Si el coche está en el mecánico, el traslado se recalcula en transporte público.
 
 ### 5.5 Superficies fuera de la app
@@ -207,10 +207,10 @@ Cada punto dice el patrón, de dónde lo aprendimos y cómo lo hacemos a nuestra
 ## 6. Qué evitamos
 
 - **Precios altos en dólares** (Motion, Akiflow, Sunsama): en México se sienten caros frente a Spotify o ChatGPT Go.
-- **Tableros saturados** (queja de Motion): la pantalla principal de AORAA tiene dos cosas, el botón de captura y la semana.
-- **Reacomodar sin explicar:** cada movimiento trae su razón, como ya hace el motor de AORAA.
-- **App móvil de segunda** (Motion, Akiflow): AORAA es primero móvil.
-- **Depender de la IA para todo:** los competidores con créditos de IA (Motion, Routine) muestran que la IA cuesta; AORAA resuelve con reglas todo lo que se puede (ver `00-decisiones.md`).
+- **Tableros saturados** (queja de Motion): la pantalla principal de AORA tiene dos cosas, el botón de captura y la semana.
+- **Reacomodar sin explicar:** cada movimiento trae su razón, como ya hace el motor de AORA.
+- **App móvil de segunda** (Motion, Akiflow): AORA es primero móvil.
+- **Depender de la IA para todo:** los competidores con créditos de IA (Motion, Routine) muestran que la IA cuesta; AORA resuelve con reglas todo lo que se puede (ver `00-decisiones.md`).
 - **Copiar la apariencia de cualquiera:** conservamos la identidad oscura, el morado y el anillo de carga.
 
 ---

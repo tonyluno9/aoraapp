@@ -1,7 +1,7 @@
 /**
  * Outlook / Microsoft 365 en dos sentidos (docs/05 §3):
  *  - calendarView/delta del calendario principal → eventos bloqueados (deltaLink en sync_state).
- *  - Calendario "AORAA": cambios hechos en Outlook a tareas de AORAA (por lastModifiedDateTime).
+ *  - Calendario "AORA": cambios hechos en Outlook a tareas de AORA (por lastModifiedDateTime).
  *  - Suscripción a me/events → webhook-microsoft; maintenance la renueva.
  */
 import { env, functionsBaseUrl } from '../../env.ts'
@@ -88,7 +88,7 @@ export const microsoftAdapter: SyncAdapter = {
     const state = { ...(tokens.sync_state as MicrosoftState) }
     const calendarId = async () => {
       if (!state.aoraa_calendar_id) {
-        const created = await createCalendar(httpFetch, token, 'AORAA')
+        const created = await createCalendar(httpFetch, token, 'AORA')
         state.aoraa_calendar_id = created.id
         await saveSyncState(ctx.integration.id, { sync_state: state as Record<string, unknown> })
       }

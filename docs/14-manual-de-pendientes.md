@@ -1,4 +1,4 @@
-# 14 · Qué le falta a AORAA y manual para completarlo
+# 14 · Qué le falta a AORA y manual para completarlo
 
 Este documento tiene dos partes:
 
@@ -159,7 +159,7 @@ Sigue las etapas en orden. Cada paso dice **quién**, **qué hacer**, **cómo sa
 - [ ] **3.7 · Tú · Probar:**
   - Entrar con Google.
   - En Ajustes → Lugares, buscar tu casa y tu gimnasio y calcular traslados.
-  - En Conexiones, conectar Google Calendar: tus eventos deben aparecer bloqueados en la semana, y debe aparecer un calendario "AORAA" en Google.
+  - En Conexiones, conectar Google Calendar: tus eventos deben aparecer bloqueados en la semana, y debe aparecer un calendario "AORA" en Google.
   - Conectar Classroom.
 - [ ] **3.8 · Tú · Pedir la verificación** (cuando quieras abrir al público). Necesita dominio propio y video del flujo. Mientras tanto, la app funciona para hasta 100 usuarios de prueba, con permisos que vencen cada 7 días.
 
@@ -170,8 +170,8 @@ Sigue las etapas en orden. Cada paso dice **quién**, **qué hacer**, **cómo sa
   - Integración **pública**; guarda `NOTION_CLIENT_ID` y `NOTION_CLIENT_SECRET`.
   - Después de publicar las funciones, configura el webhook y copia el token de verificación de los logs de `webhook-notion` a `NOTION_WEBHOOK_SECRET`.
 - [ ] **4.3 · Tú · Todoist** ([10 §9](10-puesta-en-marcha.md)). App nueva y webhook con los 5 eventos. Guarda `TODOIST_CLIENT_ID` y `TODOIST_CLIENT_SECRET`.
-- [ ] **4.4 · Tú · Subir secretos y probar cada conexión en los dos sentidos.** Un cambio en AORAA debe aparecer allá, y uno allá debe aparecer en AORAA.
-- [ ] **4.5 · Tú · Apple Calendar.** No necesita consola. En Conexiones → Apple, suscríbete al calendario de AORAA desde tu iPhone o Mac, o conecta con una contraseña de app de iCloud.
+- [ ] **4.4 · Tú · Subir secretos y probar cada conexión en los dos sentidos.** Un cambio en AORA debe aparecer allá, y uno allá debe aparecer en AORA.
+- [ ] **4.5 · Tú · Apple Calendar.** No necesita consola. En Conexiones → Apple, suscríbete al calendario de AORA desde tu iPhone o Mac, o conecta con una contraseña de app de iCloud.
 
 ### Etapa 5 · Legal y dominio (depende del abogado)
 

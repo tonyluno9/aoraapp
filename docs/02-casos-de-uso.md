@@ -2,7 +2,7 @@
 
 ## Resumen para el dueño del producto
 
-Aquí está, paso a paso, **todo lo que una persona puede hacer con AORAA** y cómo responde la app: capturar con voz o texto, planear encargos de impresión 3D, avisar que el coche está en el taller, recibir "sal ahora", completar tareas al llegar, reorganizar la semana, preguntar "¿me cabe…?", conectar calendarios, compartir tareas, usar la app sin internet, pasar a Pro o borrar la cuenta. Cada caso dice si usa IA y por qué: la regla es que **la mayoría no la usa**. Si un caso marca "Haiku", es el modelo barato; "Sonnet" solo aparece cuando Haiku pide ayuda.
+Aquí está, paso a paso, **todo lo que una persona puede hacer con AORA** y cómo responde la app: capturar con voz o texto, planear encargos de impresión 3D, avisar que el coche está en el taller, recibir "sal ahora", completar tareas al llegar, reorganizar la semana, preguntar "¿me cabe…?", conectar calendarios, compartir tareas, usar la app sin internet, pasar a Pro o borrar la cuenta. Cada caso dice si usa IA y por qué: la regla es que **la mayoría no la usa**. Si un caso marca "Haiku", es el modelo barato; "Sonnet" solo aparece cuando Haiku pide ayuda.
 
 ---
 
@@ -15,7 +15,7 @@ Aquí está, paso a paso, **todo lo que una persona puede hacer con AORAA** y c�
 | **Calendarios externos** | Google Calendar, Google Classroom, Outlook / Microsoft 365, Notion, Todoist, Apple Calendar (ICS / CalDAV), Google Tasks, Microsoft To Do. |
 | **Servicio de mapas** | Google Maps Platform (Routes `computeRouteMatrix`, Places Autocomplete, Geocoding) vía Edge Functions `travel` y `places`. |
 | **Ubicación del teléfono** | Geolocation del navegador (primer plano) o geocercas nativas (Capacitor, después). |
-| **Administrador** | Equipo de AORAA: costos, cuotas, abuso. |
+| **Administrador** | Equipo de AORA: costos, cuotas, abuso. |
 | **Reloj del sistema** | `pg_cron`: dispara notificaciones, sincronizaciones y repasos. |
 
 ## Diagramas
@@ -27,7 +27,7 @@ flowchart LR
   U((Usuario))
   IA((Sistema de IA))
   R((Reloj del sistema))
-  subgraph AORAA["AORAA · captura y agenda"]
+  subgraph AORA["AORA · captura y agenda"]
     CU01([CU-01 Capturar por voz])
     CU02([CU-02 Capturar por texto])
     CU03([CU-03 Frase ambigua con IA])
@@ -71,7 +71,7 @@ flowchart LR
   M((Servicio de mapas))
   L((Ubicación del teléfono))
   R((Reloj del sistema))
-  subgraph AORAA["AORAA · lugares y bienestar"]
+  subgraph AORA["AORA · lugares y bienestar"]
     CU09([CU-09 Horario, bloques y sueño])
     CU10([CU-10 Onboarding de lugares])
     CU11([CU-11 Agendar con traslados])
@@ -99,7 +99,7 @@ flowchart LR
   U((Usuario))
   C((Calendarios externos))
   A((Administrador))
-  subgraph AORAA["AORAA · conexiones y cuenta"]
+  subgraph AORA["AORA · conexiones y cuenta"]
     CU25([CU-25 Google Calendar])
     CU26([CU-26 Google Classroom])
     CU27([CU-27 Outlook / M365])
@@ -148,7 +148,7 @@ flowchart LR
   - A1. Sin soporte o permiso denegado: la app muestra el mensaje de `speech.ts` y enfoca el campo de texto; ofrece la frase de demostración.
   - A2. Error de red del dictado: mismo mensaje; lo transcrito hasta ese momento se conserva en el campo.
   - A3. Transcripción > 600 caracteres: se corta la escucha al llegar al tope y se avisa "Lo demás dímelo en otro audio".
-- **Postcondiciones:** El texto quedó en el campo de captura listo para interpretarse. El audio no se guarda ni se envía a AORAA (lo procesa el navegador).
+- **Postcondiciones:** El texto quedó en el campo de captura listo para interpretarse. El audio no se guarda ni se envía a AORA (lo procesa el navegador).
 - **IA:** No. El reconocimiento de voz lo hace el navegador. La interpretación sigue CU-02.
 
 ### CU-02 · Capturar tareas por texto (camino sin IA)
@@ -540,7 +540,7 @@ flowchart LR
 - **Actor:** Usuario.
 - **Precondiciones:** Navegador compatible. En iPhone, iOS 16.4+ y la app agregada a la pantalla de inicio.
 - **Flujo principal:**
-  1. Tras la primera captura exitosa, aviso "Instala AORAA para recibir 'Sal ahora'".
+  1. Tras la primera captura exitosa, aviso "Instala AORA para recibir 'Sal ahora'".
   2. Instalar (Android/escritorio: `beforeinstallprompt`; iOS: instrucciones "Compartir → Agregar a inicio").
   3. Ajustes → Notificaciones → Activar: el navegador pide permiso (desde un toque), se crea la suscripción Push con `VITE_VAPID_PUBLIC_KEY` y se guarda en `push_subscriptions`.
 - **Alternativos:**
@@ -572,7 +572,7 @@ flowchart LR
   1. Conexiones → Google Calendar → Conectar.
   2. El cliente llama a `oauth-start?provider=google_calendar`; recibe la URL de consentimiento con `state` firmado y PKCE.
   3. La persona acepta en Google; Google redirige a `oauth-callback`.
-  4. `oauth-callback` cambia el código por tokens, los **cifra** y guarda en `integration_tokens`, crea `integrations` y el calendario "AORAA", y redirige a `/conexiones?ok=google_calendar`.
+  4. `oauth-callback` cambia el código por tokens, los **cifra** y guarda en `integration_tokens`, crea `integrations` y el calendario "AORA", y redirige a `/conexiones?ok=google_calendar`.
   5. La persona elige qué calendarios leer (por defecto, el principal).
   6. Primera sincronización completa (21 días atrás y 60 adelante); eventos → tareas bloqueadas (`locked`, `source = calendario`).
   7. Se registra un canal `events.watch` para recibir cambios; respaldo con sondeo cada 15 min.
@@ -580,7 +580,7 @@ flowchart LR
   - A1. La persona niega permisos → `/conexiones?error=denied`; nada cambia.
   - A2. App sin verificar en Google (modo prueba) → aviso "Google dirá que la app no está verificada" (ver [05](05-integraciones.md)).
   - A3. Token revocado después → `integrations.status = revocada` y aviso "Vuelve a conectar".
-- **Postcondiciones:** Eventos externos bloquean huecos; tareas AORAA (agendadas, no completadas) aparecen en el calendario "AORAA".
+- **Postcondiciones:** Eventos externos bloquean huecos; tareas AORA (agendadas, no completadas) aparecen en el calendario "AORA".
 - **IA:** No.
 
 ### CU-26 · Conectar Google Classroom
@@ -597,7 +597,7 @@ flowchart LR
 ### CU-27 · Conectar Outlook / Microsoft 365
 
 - **Actor:** Usuario, Calendarios externos.
-- **Flujo principal:** Como CU-25 con Microsoft Entra (`provider=microsoft`), consulta delta de `calendarView` y suscripción de cambios de Graph; calendario "AORAA" creado con `POST /me/calendars`.
+- **Flujo principal:** Como CU-25 con Microsoft Entra (`provider=microsoft`), consulta delta de `calendarView` y suscripción de cambios de Graph; calendario "AORA" creado con `POST /me/calendars`.
 - **Alternativos:** A1. Cuenta de trabajo cuyo administrador exige aprobación → mensaje con enlace para pedirla.
 - **Postcondiciones:** Igual que Google.
 - **IA:** No.
@@ -607,9 +607,9 @@ flowchart LR
 - **Actor:** Usuario, Calendarios externos.
 - **Flujo principal:**
   1. OAuth de Notion; en la pantalla de Notion la persona elige las páginas/bases a compartir.
-  2. AORAA lista las bases compartidas; la persona elige una y mapea propiedades (Título, Fecha, Estado/casilla, Duración, Categoría) con valores sugeridos.
-  3. Sincronización en dos sentidos: filas con fecha → tareas; tareas AORAA → filas nuevas.
-- **Alternativos:** A1. La base no tiene propiedad de fecha → se ofrece crearla ("Fecha AORAA").
+  2. AORA lista las bases compartidas; la persona elige una y mapea propiedades (Título, Fecha, Estado/casilla, Duración, Categoría) con valores sugeridos.
+  3. Sincronización en dos sentidos: filas con fecha → tareas; tareas AORA → filas nuevas.
+- **Alternativos:** A1. La base no tiene propiedad de fecha → se ofrece crearla ("Fecha AORA").
 - **Postcondiciones:** Base vinculada; `external_links` por fila.
 - **IA:** No.
 
@@ -624,11 +624,11 @@ flowchart LR
 ### CU-30 · Conectar Apple Calendar
 
 - **Actor:** Usuario, Calendarios externos.
-- **Flujo principal (solo ver AORAA en Apple):**
-  1. Conexiones → Apple → "Suscribirme": AORAA genera un **feed ICS** privado (`ics/<token>.ics`) y abre `webcal://…`.
-  2. Apple Calendar se suscribe y muestra las tareas AORAA (solo lectura del lado Apple).
+- **Flujo principal (solo ver AORA en Apple):**
+  1. Conexiones → Apple → "Suscribirme": AORA genera un **feed ICS** privado (`ics/<token>.ics`) y abre `webcal://…`.
+  2. Apple Calendar se suscribe y muestra las tareas AORA (solo lectura del lado Apple).
 - **Flujo alterno (dos sentidos, CalDAV):**
-  1. La persona crea una **contraseña de app** en appleid.apple.com y la escribe en AORAA junto con su Apple ID.
+  1. La persona crea una **contraseña de app** en appleid.apple.com y la escribe en AORA junto con su Apple ID.
   2. `sync-apple` valida contra `caldav.icloud.com`, guarda la contraseña cifrada, lista calendarios y sincroniza por `sync-token` cada 15 min.
 - **Alternativos:** A1. Contraseña inválida → error claro; A2. En la app nativa (después) se usará EventKit sin contraseña.
 - **Postcondiciones:** Feed activo y/o calendarios Apple bloqueando huecos.
@@ -642,12 +642,12 @@ flowchart LR
 ### CU-32 · Resolver un conflicto de sincronización
 
 - **Actor:** Calendarios externos, Usuario.
-- **Precondiciones:** El mismo elemento cambió en AORAA y en el proveedor desde la última sincronización.
+- **Precondiciones:** El mismo elemento cambió en AORA y en el proveedor desde la última sincronización.
 - **Flujo principal:**
   1. El sincronizador compara `external_links.last_synced_hash` con el hash actual de ambos lados.
-  2. Reglas automáticas ([05](05-integraciones.md) §10): eventos externos → gana el proveedor; completado en cualquier lado → completado; horario de una tarea AORAA → gana el último cambio (`updated_at`), salvo que el cambio externo deje la tarea dentro del sueño o en choque, en cuyo caso se pregunta.
-  3. Si no hay regla, aviso en Conexiones: "'Reporte' cambió en Notion y aquí. ¿Cuál conservo?" [Notion] [AORAA].
-- **Alternativos:** A1. Borrado en el proveedor de una tarea AORAA → se desvincula, no se borra en AORAA (se avisa).
+  2. Reglas automáticas ([05](05-integraciones.md) §10): eventos externos → gana el proveedor; completado en cualquier lado → completado; horario de una tarea AORA → gana el último cambio (`updated_at`), salvo que el cambio externo deje la tarea dentro del sueño o en choque, en cuyo caso se pregunta.
+  3. Si no hay regla, aviso en Conexiones: "'Reporte' cambió en Notion y aquí. ¿Cuál conservo?" [Notion] [AORA].
+- **Alternativos:** A1. Borrado en el proveedor de una tarea AORA → se desvincula, no se borra en AORA (se avisa).
 - **Postcondiciones:** Ambos lados iguales; `last_synced_hash` actualizado.
 - **IA:** No.
 
@@ -710,9 +710,9 @@ flowchart LR
 - **Actor:** Usuario.
 - **Flujo principal:**
   1. Perfil → Privacidad → "Descargar mis datos" → `account` acción `export` → JSON con todas sus filas (sin tokens).
-  2. "Borrar mi cuenta" → confirmación escribiendo "BORRAR" → `account` acción `delete`: revoca tokens con cada proveedor, borra el calendario "AORAA" si la persona lo elige, borra todas sus filas (cascada) y el usuario de Auth; cancela suscripción de pago.
+  2. "Borrar mi cuenta" → confirmación escribiendo "BORRAR" → `account` acción `delete`: revoca tokens con cada proveedor, borra el calendario "AORA" si la persona lo elige, borra todas sus filas (cascada) y el usuario de Auth; cancela suscripción de pago.
 - **Alternativos:** A1. Modo local → "Borrar datos de este navegador" limpia localStorage.
-- **Postcondiciones:** Sin datos personales en AORAA (los registros de `ai_usage` se anonimizan: `user_id = null`).
+- **Postcondiciones:** Sin datos personales en AORA (los registros de `ai_usage` se anonimizan: `user_id = null`).
 - **IA:** No.
 
 ### CU-41 · Revisar costos y abuso (administrador)

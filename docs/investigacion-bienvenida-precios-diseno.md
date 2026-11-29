@@ -22,7 +22,7 @@ Fecha: 29 de noviembre de 2026. Fuente de verdad: [`00-decisiones.md`](00-decisi
 
 Todo se puede saltar. "Personalizar más tarde" te lleva directo al paso 7, porque ver tu semana armada es lo que convence.
 
-**2. La IA, gratis para el uso normal.** Lo que te gustó de Muse (de Meta) es real: sus planes se separan **por cuánto usas, no por funciones**; el gratis tiene un límite semanal y los de pago dan más ([Tech Insider](https://tech-insider.org/meta-muse-personal-ai-agent-launch-2026/)). Proponemos lo mismo para AORAA:
+**2. La IA, gratis para el uso normal.** Lo que te gustó de Muse (de Meta) es real: sus planes se separan **por cuánto usas, no por funciones**; el gratis tiene un límite semanal y los de pago dan más ([Tech Insider](https://tech-insider.org/meta-muse-personal-ai-agent-launch-2026/)). Proponemos lo mismo para AORA:
 
 - **Gratis:** 30 frases con IA a la semana (máximo 10 en un día), 3 reorganizaciones con IA a la semana y la primera semana armada en la bienvenida sin costo. El medidor **solo aparece cuando ya usaste más de la mitad**: quien usa la app normal nunca lo ve. Lo que la app entiende sola sigue ilimitado.
 - **Costo:** una persona promedio de Gratis cuesta unos **3.6 centavos de dólar al mes (0.70 pesos)**; la que usa todo, unos 15 centavos (3 pesos). **Supuesto** de uso, hay que medirlo.
@@ -45,7 +45,7 @@ Todo se puede saltar. "Personalizar más tarde" te lleva directo al paso 7, porq
 
 **Lo que ya revisamos en [`investigacion-apps.md`](investigacion-apps.md)** (Todoist, TickTick, Things, Structured, Sunsama, Motion, Reclaim, Akiflow, Fantastical, Amie, Morgen…) es sobre captura, agendado y precio. Aquí miramos **solo cómo reciben a la persona nueva**.
 
-| App | Cuántos pasos | Tipo de pregunta | Cuándo pide cuenta | Lo que se lleva AORAA | Fuente |
+| App | Cuántos pasos | Tipo de pregunta | Cuándo pide cuenta | Lo que se lleva AORA | Fuente |
 | --- | --- | --- | --- | --- | --- |
 | **Duolingo** | Corto, con elección de idioma y meta | Botones | **Después** de terminar una lección; y aun así es opcional | Dar valor antes de pedir cuenta. Mover el registro unos pasos atrás dio **cerca de 20% más usuarios diarios**, según su exjefe de crecimiento en una entrevista citada por Appcues (cifra de segunda mano) | [Appcues](https://goodux.appcues.com/blog/duolingo-user-onboarding); [Taplytics](https://taplytics.com/blog/duolingo-ab-test-onboarding) |
 | **Noom** | Muy largo: un análisis habla de **113 pasos** (no verificado; otras fuentes dan cifras distintas) | Cuestionario con barra de avance, pantallas de "procesando" | Antes del pago | Explicar por qué preguntas cada cosa; barra de avance; variar el tipo de pregunta | [RevenueCat](https://www.revenuecat.com/blog/growth/web-to-app-onboarding-funnel); [RevenueCat (tácticas de Noom)](https://revenuecat.com/blog/growth/why-your-onboarding-experience-might-be-too-short) |
@@ -79,16 +79,16 @@ Todo se puede saltar. "Personalizar más tarde" te lleva directo al paso 7, porq
 | Los primeros días | En datos de Android de 2015, la app promedio pierde **77% de sus usuarios diarios en 3 días** | [Andrew Chen](https://andrewchen.com/new-data-shows-why-losing-80-of-your-mobile-users-is-normal/) |
 | Prueba gratis el primer día | Las pruebas se inician casi todas el día de la descarga; el día 0 concentra **55.4% de las cancelaciones** de pruebas de 3 días | [RevenueCat 2026](https://www.revenuecat.com/blog/growth/subscription-app-trends-benchmarks-2026) |
 
-**Conclusión para AORAA:** a diferencia de un juego, AORAA **sí necesita datos para arrancar** (horario, sueño, lugares): sin ellos el primer plan sale mal. Así que preguntamos, pero poco, con valores ya puestos, y cerramos con el plan armado. Nada de tarjetas que expliquen.
+**Conclusión para AORA:** a diferencia de un juego, AORA **sí necesita datos para arrancar** (horario, sueño, lugares): sin ellos el primer plan sale mal. Así que preguntamos, pero poco, con valores ya puestos, y cerramos con el plan armado. Nada de tarjetas que expliquen.
 
-### 1.3 Lo que hay hoy en AORAA
+### 1.3 Lo que hay hoy en AORA
 
 - `/bienvenida` (`src/screens/WelcomeScreen.tsx`): 3 tarjetas explicativas y "Saltar la introducción", luego `/entrar` y después `/configurar-horario`.
 - El modelo de datos ya tiene casi todo lo que la bienvenida necesita: perfil con ocupación, meta de sueño, hora de dormir y de despertar (`ProfileRow`); disponibilidad por días y horas; bloques fijos de tipo `fijo`, `dormir` o `turno`; lugares; transportes; recursos (máquinas); tema (`sistema`, `claro`, `oscuro`); categorías `escuela`, `trabajo`, `salud`, `personal`, `deporte`.
 
 Conclusión: **no hacen falta datos nuevos**, solo pantallas nuevas que llenen los que ya existen.
 
-### 1.4 Propuesta: bienvenida de AORAA
+### 1.4 Propuesta: bienvenida de AORA
 
 **Meta:** de abrir la app a ver tu semana armada en **menos de 90 segundos**, y en unos 15 si lo saltas todo. Tiempos por pantalla: **Supuesto**; hay que medirlos.
 
@@ -190,7 +190,7 @@ Si eligen dos ocupaciones (por ejemplo, Estudiante y Turnos), se suman las categ
 | **Superhuman** | Sin plan gratis | Starter ~25 USD, Business ~33 USD (anual); las funciones de IA más fuertes en Business | Funciones | [Superhuman](https://superhuman.com/plans/mail); [Dupple](https://dupple.com/learn/superhuman-pricing) |
 | **Duolingo Max** | — | Lanzado a 29.99 USD/mes; según varias fuentes, "Explica mi respuesta" pasó a ser gratis en enero de 2026 y Max se quedó con la videollamada (no verificado en fuente de Duolingo) | Funciones de IA | [TechCrunch](https://techcrunch.com/2023/03/14/duolingo-launches-new-subscription-tier-with-access-to-ai-tutor-powered-by-gpt-4); [StoryLearning](https://storylearning.com/duolingo-max-review) |
 
-**Lo que se repite:** las apps de IA general (Muse, Claude, ChatGPT, Grammarly) **dan IA gratis y cobran por más uso**. Las de productividad (Notion, Superhuman, Motion) la meten en planes caros. Duolingo parece ir hacia regalar la IA que explica y cobrar la que conversa. Para AORAA, donde la IA es barata y la mayoría de frases no la necesitan, **el modelo de Muse encaja**.
+**Lo que se repite:** las apps de IA general (Muse, Claude, ChatGPT, Grammarly) **dan IA gratis y cobran por más uso**. Las de productividad (Notion, Superhuman, Motion) la meten en planes caros. Duolingo parece ir hacia regalar la IA que explica y cobrar la que conversa. Para AORA, donde la IA es barata y la mayoría de frases no la necesitan, **el modelo de Muse encaja**.
 
 ### 2.2 Principios para poner límites
 
@@ -279,7 +279,7 @@ Regla: **nada de lo que hoy es gratis pasa a Pro**. Voz, intérprete local, acom
 
 **Las 6 funciones de Pro que proponemos anunciar:**
 
-1. **Tu día se arregla solo.** Si llegas tarde, una tarea se alarga o se cancela algo, AORAA reacomoda lo que sigue y te avisa con "Deshacer".
+1. **Tu día se arregla solo.** Si llegas tarde, una tarea se alarga o se cancela algo, AORA reacomoda lo que sigue y te avisa con "Deshacer".
 2. **IA sin medidor.** Dicta y reorganiza cuanto quieras (con un uso justo que casi nadie alcanza).
 3. **Modo negocio.** Encargos con cliente y fecha prometida, varias máquinas, "¿me cabe?", y cuántas horas le diste a cada cliente.
 4. **Sal a tiempo, con tráfico real.** El "sal ahora" se mueve si hay tráfico.
@@ -323,13 +323,13 @@ Regla: **nada de lo que hoy es gratis pasa a Pro**. Voz, intérprete local, acom
 | **Color generado, no elegido a ojo** | Un sistema que saca todos los tonos de pocos valores | Linear genera sus temas con 3 valores (base, acento y contraste) en un espacio de color parecido al ojo humano (LCH), y así sale también un tema de alto contraste ([Linear](https://linear.app/now/behind-the-latest-design-refresh)) |
 | **Oscuro con carácter, no negro puro** | Gris muy oscuro, teñido con el color de la marca | Material recomendaba `#121212` y teñir con 8% del color principal; los fondos grandes y brillantes cansan ([Material](https://m2.material.io/design/color/dark-theme)) |
 | **Números grandes y bien dibujados** | Tipografía con tamaño óptico: más fina en grande, más abierta en chico | Inter 4 incluye "Inter Display" para tamaños grandes, en la misma familia ([rsms](https://rsms.me/inter/)). Notion Calendar crea jerarquía casi solo con tipografía y espacio (fuente secundaria: [Blake Crosley](https://blakecrosley.com/guides/design/notion-calendar)) |
-| **Una gráfica propia** | Un dibujo de datos que nadie más tiene | Rise: una curva de energía del día con pico y bajón ([Ayuda de Rise](https://help.risescience.com/hc/en-us/articles/6654243671191-Getting-to-Know-Your-Daily-Energy)). Opal: un "Focus Score" y fondos e íconos que eliges según tu ánimo ([App Store](https://apps.apple.com/app/id1497465230)). **Para AORAA, el anillo** |
+| **Una gráfica propia** | Un dibujo de datos que nadie más tiene | Rise: una curva de energía del día con pico y bajón ([Ayuda de Rise](https://help.risescience.com/hc/en-us/articles/6654243671191-Getting-to-Know-Your-Daily-Energy)). Opal: un "Focus Score" y fondos e íconos que eliges según tu ánimo ([App Store](https://apps.apple.com/app/id1497465230)). **Para AORA, el anillo** |
 | **Movimiento que explica** | Las cosas entran escalonadas y salen por donde entraron | Amie: entradas de 0.3 s con 0.05 s entre elementos (fuente secundaria: [Blake Crosley](https://blakecrosley.com/guides/design/amie)). Raycast resume sus principios en "rápido, simple y agradable" ([Raycast](https://www.raycast.com/blog/a-fresh-look-and-feel)) |
 | **Un detalle que da gusto** | Un control que sorprende una vez y luego se vuelve costumbre | Things 3: el botón "+" que arrastras para insertar donde quieras; ganó el Apple Design Award 2017 ([9to5Mac](https://9to5mac.com/2017/05/19/friday-5-things-3-video-top-features/); [MacRumors](https://www.macrumors.com/2017/06/07/2017-apple-design-award-winners-announced/)). Structured fue finalista de "Delight and Fun" en 2026 ([Apple](https://www.apple.com/newsroom/2026/06/apple-reveals-winners-of-the-2026-apple-design-awards/)) |
 | **Vibración con medida** | Corta, ligada a un evento, siempre igual para lo mismo, y poca | [Apple HIG](https://developer.apple.com/design/human-interface-guidelines/playing-haptics). **En la web de iPhone no hay vibración** (Safari no la implementa); solo en Android o en la app nativa ([Can I use](https://caniuse.com/vibration); [W3C](https://w3c.github.io/vibration/reports/implementation.html)) |
 | **Menos movimiento si lo piden** | Respetar "reducir movimiento"; reducir no es quitar todo | [W3C, criterio 2.3.3](https://w3.org/WAI/WCAG21/Understanding/animation-from-interactions); [NHS](https://nhsuk.github.io/accessibility-checklist/pages/2.3.3-animation-respects-reduce-motion-settings) |
 
-**Por qué hoy AORAA se siente "normal":** el fondo es negro neutro (`#0B0B0B`), hay un solo acento, Inter en dos pesos sin tamaño óptico, poco movimiento y el anillo es plano. Es correcto y accesible (`09` §14), pero no tiene **atmósfera** ni **un momento de gusto**.
+**Por qué hoy AORA se siente "normal":** el fondo es negro neutro (`#0B0B0B`), hay un solo acento, Inter en dos pesos sin tamaño óptico, poco movimiento y el anillo es plano. Es correcto y accesible (`09` §14), pero no tiene **atmósfera** ni **un momento de gusto**.
 
 ### 3.2 Tres direcciones
 
@@ -462,7 +462,7 @@ Contraste medido (oscuro / claro, sobre `surface`): escuela 6.57 / 5.72; trabajo
 **Por qué Aurora:**
 - **Conserva la identidad** que pide `00-decisiones.md` (oscuro, morado, anillo) y le da lo que le falta: atmósfera, números con carácter y un momento de gusto.
 - **Es la más barata de hacer:** los mismos tokens de `09` §14 con valores nuevos, dos tokens más (`accent2`, `glow`) y la misma familia de letra.
-- **Encaja con el producto:** sueño, noche y "tu semana se enciende" cuentan la historia de AORAA mejor que el papel o el confeti.
+- **Encaja con el producto:** sueño, noche y "tu semana se enciende" cuentan la historia de AORA mejor que el papel o el confeti.
 - **Cuida la lectura:** vidrio solo donde no hay texto largo, como enseñó el caso de iOS 26.
 
 **Orden para probarla:** primero la revelación de la bienvenida y el anillo aurora (es lo que se ve en los primeros 90 segundos), luego el fondo teñido y Inter Display, luego la barra en vidrio. Antes de cambiar todo, haz una pantalla de prueba con las tres direcciones lado a lado en `DesignSystemScreen.tsx` (que ya existe sin ruta, `09` §17.4) y enséñasela a 5 personas de tus personas objetivo.
