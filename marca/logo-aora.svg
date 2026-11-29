@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>AORA</title>
+  <path fill="#DCE6FF" fill-rule="evenodd" d="M256 44a212 212 0 1 1 0 424a212 212 0 1 1 0-424ZM256 116a140 140 0 1 0 0 280a140 140 0 1 0 0-280Z"/>
+  <path fill="#2563EB" d="M256 44A212 212 0 0 1 256 468A36 36 0 0 1 256 396A140 140 0 0 0 256 116A36 36 0 0 1 256 44Z"/>
+</svg>

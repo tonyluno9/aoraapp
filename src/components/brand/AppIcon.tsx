@@ -5,37 +5,27 @@ interface AppIconProps {
   className?: string
 }
 
-/** Ícono de la aplicación: el anillo dentro de un contenedor redondeado. */
+/** Azul del logo; el mismo de marca/logo-aora.svg. */
+export const LOGO_BLUE = '#2563EB'
+
+/** Anillo completo (la mitad vacía). */
+const TRACK = 'M256 44a212 212 0 1 1 0 424a212 212 0 1 1 0-424ZM256 116a140 140 0 1 0 0 280a140 140 0 1 0 0-280Z'
+/** Mitad llena, con puntas redondas. */
+const ARC = 'M256 44A212 212 0 0 1 256 468A36 36 0 0 1 256 396A140 140 0 0 0 256 116A36 36 0 0 1 256 44Z'
+
+/** Logo de AORA: el círculo lleno a la mitad, en azul. */
 export function AppIcon({ size = 32, className }: AppIconProps) {
   return (
-    <span
-      className={cn(
-        'inline-flex items-center justify-center rounded-card border border-line bg-elevated',
-        className,
-      )}
-      style={{ width: size, height: size }}
+    <svg
+      className={cn('shrink-0', className)}
+      width={size}
+      height={size}
+      viewBox="0 0 512 512"
       aria-hidden="true"
     >
-      <svg
-        width={size * 0.62}
-        height={size * 0.62}
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-      >
-        <circle cx="12" cy="12" r="9" strokeWidth="3.5" className="stroke-line" />
-        <circle
-          cx="12"
-          cy="12"
-          r="9"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-          className="stroke-accent"
-          strokeDasharray={2 * Math.PI * 9}
-          strokeDashoffset={2 * Math.PI * 9 * 0.28}
-          transform="rotate(-90 12 12)"
-        />
-      </svg>
-    </span>
+      {/* La mitad vacía es el mismo azul, tenue: se ve bien en modo claro y oscuro. */}
+      <path fill={LOGO_BLUE} fillOpacity={0.22} fillRule="evenodd" d={TRACK} />
+      <path fill={LOGO_BLUE} d={ARC} />
+    </svg>
   )
 }
