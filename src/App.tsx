@@ -7,6 +7,7 @@ import { SignInScreen } from '@/screens/SignInScreen'
 import { ScheduleSetupScreen } from '@/screens/ScheduleSetupScreen'
 import { HomeScreen } from '@/screens/HomeScreen'
 import { DayScreen } from '@/screens/DayScreen'
+import { ReviewScreen } from '@/screens/ReviewScreen'
 import { WeekScreen } from '@/screens/WeekScreen'
 import { OverloadScreen } from '@/screens/OverloadScreen'
 import { TaskDetailScreen } from '@/screens/TaskDetailScreen'
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="/capturar" element={<HomeScreen />} />
               <Route path="/semana" element={<WeekScreen />} />
               <Route path="/dia/:fecha" element={<DayScreen />} />
+              <Route path="/repaso" element={<ReviewScreen />} />
               <Route path="/sobrecarga" element={<OverloadScreen />} />
               <Route path="/pendientes" element={<PendingScreen />} />
               <Route path="/tarea/:id" element={<TaskDetailScreen />} />
