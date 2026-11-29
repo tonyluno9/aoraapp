@@ -2,9 +2,11 @@
 
 > Tú dilo, AORAA lo acomoda.
 
-AORAA Task es un **prototipo de alta fidelidad** de una app web de gestión inteligente de tareas. Escribes o dictas lo que tienes que hacer con tus palabras y la app lo interpreta, le busca un hueco real en tu semana y te avisa cuando un día ya no te cabe.
+AORAA Task es una app de gestión inteligente de tareas. Le mandas un audio o escribes lo que tienes que hacer con tus palabras, y la app lo interpreta, le busca un hueco real en tu semana (con traslados, sueño y máquinas que trabajan solas) y te avisa cuando un día ya no te cabe.
 
-> **Prototipo sin backend.** Todo corre en el navegador con datos simulados. No hay servidor, cuentas reales ni llamadas a servicios de IA: el intérprete de lenguaje natural y el motor de agendado son deterministas y viven en `src/lib/`. El estado se guarda en `localStorage`.
+> **Dos modos.** Sin llaves configuradas corre en **modo local**: todo en el navegador, intérprete y motor deterministas, datos en `localStorage`. Con las variables de Supabase se activa el **modo nube**: cuentas, sincronización, IA (Claude Haiku 5.5, y Sonnet 5.5 solo si hace falta), Google Maps, calendarios conectados y notificaciones. La IA solo se llama cuando el intérprete local no entiende la frase.
+>
+> **Para ponerlo en marcha** con llaves reales sigue [docs/10-puesta-en-marcha.md](docs/10-puesta-en-marcha.md). Toda la documentación está en [docs/](docs/README.md); el estado del trabajo, en [docs/13-estado.md](docs/13-estado.md).
 
 ## Qué hace
 
@@ -15,10 +17,17 @@ AORAA Task es un **prototipo de alta fidelidad** de una app web de gestión inte
 - **Sugerencias de sobrecarga.** Si un día se pasa, la app propone tres arreglos con tus tareas reales: mover, recortar o eliminar.
 - **Aviso anticipado.** Si en los próximos siete días hay uno que ya no te cabe, la pantalla Hoy te lo dice y te lleva a las sugerencias.
 - **Vista semanal con arrastre.** Arrastra bloques a otro día u hora; los bloques fijos no se mueven. Con el teclado, `Alt` + flechas mueve el bloque 15 minutos o un día.
-- **Conexiones simuladas** con Google Calendar, Apple Calendar y Notion.
+- **Inicio con botón de audio** grande, cuadro para escribir y el tablero de tu semana.
+- **IA solo cuando hace falta.** El intérprete local da un nivel de confianza; si no entiende, llama a Claude Haiku 5.5 a través del servidor, con cuotas por plan, caché y bloqueo de temas ajenos.
+- **Lugares y traslados.** Tus lugares (casa, escuela, gimnasio…), tiempo de traslado entre tareas en lugares distintos (Google Maps o reglas), medios de transporte con disponibilidad ("el coche está en el mecánico") y aviso de "sal ahora".
+- **Tareas desatendidas.** Una impresión 3D de 8 horas solo te ocupa para arrancarla y recogerla; la máquina trabaja sola.
+- **Recursos con horario**, sueño protegido y estado del sueño, preferencias de horario, repeticiones reales, subtareas y tareas compartidas.
+- **Ubicación** (opcional): completar al llegar (preguntando o automático) y recordatorios al pasar cerca, al estar o en ruta.
+- **Conexiones** con Google Calendar, Google Classroom, Outlook / Microsoft 365, Notion, Todoist y Apple Calendar (en modo nube).
+- **App instalable** (PWA) con notificaciones.
 - **Paleta de comandos** (`⌘K` / `Ctrl+K`) y atajos: `N` nueva tarea, `T` hoy, `W` semana.
 
-La interfaz está en español de México y solo tiene tema oscuro.
+La interfaz está en español de México, con tema oscuro y claro.
 
 ## Demo en línea
 
@@ -83,30 +92,27 @@ La tipografía es Inter en dos pesos (400 y 500), con cinco tamaños: `title`, `
 ## Estructura
 
 ```
+docs/                       Documentación: decisiones, casos de uso, arquitectura, IA, negocio…
+public/                     Manifiesto de la PWA, service worker e íconos
 src/
 ├── App.tsx                 Rutas de la app
-├── main.tsx                Punto de entrada
-├── index.css               Estilos base de Tailwind
-├── components/
-│   ├── brand/              Logo, ícono y anillo de carga
-│   ├── calendar/           Cuadrícula semanal con arrastre
-│   ├── capture/            Hoja de captura por texto y voz
-│   ├── layout/             Estructura, navegación y paleta de comandos
-│   ├── task/               Tarjeta, lista, detalle y editor de tareas
-│   └── ui/                 Componentes base: botón, campo, modal, aviso…
-├── integrations/           Glifos de calendarios y apps conectables
+├── components/             brand, calendar, capture, home, layout, task, ui
 ├── lib/
-│   ├── parser.ts           Intérprete de lenguaje natural
-│   ├── scheduler.ts        Motor de agendado voraz
-│   ├── capacity.ts         Carga diaria y sugerencias de sobrecarga
-│   ├── fakeAI.ts           Simula los tiempos y estados de una IA
-│   ├── seed.ts             28 tareas de ejemplo
-│   ├── dates.ts            Utilidades de fechas en español
-│   └── types.ts            Tipos del dominio
-├── screens/                Una pantalla por ruta
-└── store/
-    ├── useAppStore.ts      Estado persistido: tareas, horario, conexiones
-    └── useUIStore.ts       Estado de interfaz: captura y paleta
+│   ├── parser.ts           Intérprete con nivel de confianza y datos de perfil
+│   ├── scheduler.ts        Planeador: traslados, sueño, recursos, tareas desatendidas
+│   ├── capacity.ts         Carga, sueño y saturación de la semana
+│   ├── travel.ts           Traslados por reglas y medio de transporte
+│   ├── recurrence.ts       Repeticiones
+│   ├── ai/                 Enrutador "¿hace falta IA?", reglas y cliente de la función ai
+│   ├── cloud/              Supabase opcional: sesión, repositorios, cola sin conexión
+│   ├── location/           Llegada y recordatorios por lugar
+│   └── notifications/      Avisos, "sal ahora" y Web Push
+├── screens/                Una pantalla por ruta; settings/ para /ajustes/*
+└── store/                  Estado persistido (versión 5, con migraciones)
+supabase/
+├── migrations/             Tablas, seguridad por filas, cuotas y cron
+├── functions/              Edge Functions: ai, travel, places, oauth, sync-*, notify…
+└── tests/                  pgTAP
 ```
 
 ### Rutas
@@ -116,19 +122,21 @@ src/
 | `/bienvenida`         | Introducción en tres pasos                 |
 | `/entrar`             | Acceso simulado                            |
 | `/configurar-horario` | Días, rango de horas y bloques fijos       |
-| `/hoy`                | Día en curso con su anillo de carga        |
-| `/capturar`           | Abre la hoja de captura sobre Hoy          |
-| `/semana`             | Cuadrícula semanal con arrastre            |
+| `/hoy` (y `/inicio`)  | Inicio: botón de audio y tablero de la semana |
+| `/capturar`           | Abre la hoja de captura sobre Inicio       |
+| `/semana`             | Semana con traslados, máquinas y sueño     |
+| `/dia/:fecha`         | Un día completo                            |
 | `/sobrecarga?dia=`    | Carga de un día y sugerencias para aliviarlo |
 | `/pendientes`         | Tareas sin agendar y vencidas              |
 | `/tarea/:id`          | Detalle y edición de una tarea             |
+| `/repaso`             | Repaso de la semana con números            |
 | `/conexiones`         | Calendarios y apps                         |
-| `/planes`             | Planes Gratis y Pro                        |
-| `/perfil`             | Cuenta, preferencias y reinicio de la demo |
+| `/planes`             | Planes Gratis, Pro y Estudiante            |
+| `/ajustes/*`          | Perfil, sueño, horario, lugares, transporte, recursos, avisos, ubicación, plan, apariencia, cuenta (`/perfil` redirige aquí) |
 
 ## Estado del proyecto
 
-Las nueve fases están completas: andamiaje, tokens, componentes base, estado, motor, rutas, pantallas y, en la fase 9, pulido y accesibilidad.
+Las nueve fases del prototipo están completas. Encima se construyó la versión con servidor, IA y conexiones descrita en [docs/](docs/README.md); el detalle de qué está hecho y qué falta está en [docs/13-estado.md](docs/13-estado.md).
 
 ### Accesibilidad
 
