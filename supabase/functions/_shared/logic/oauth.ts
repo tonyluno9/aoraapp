@@ -52,6 +52,44 @@ export function safeAppRedirect(appUrl: string, path: string | null | undefined,
   return `${base}${clean === '/' ? '/' : clean}${suffix ? `?${suffix}` : ''}`
 }
 
+/** Rutas de la app a las que OAuth puede regresar. */
+const RETURN_PATHS = ['/conexiones', '/perfil', '/ajustes', '/']
+
+/**
+ * Dirección de regreso que pidió la app (por ejemplo `http://localhost:5180/conexiones` o
+ * `https://tonyluno9.github.io/aoraapp/conexiones`). Solo se acepta si su origen es el de
+ * APP_URL o está en ALLOWED_ORIGINS y termina en una ruta permitida; si no, null (se usa APP_URL).
+ * Así OAuth regresa a la app desde la que se conectó, sin poder mandar a nadie a otro sitio.
+ */
+export function safeReturnUrl(requested: string | null | undefined, appUrl: string, allowedOrigins: string[]): string | null {
+  if (!requested) return null
+  let url: URL
+  try {
+    url = new URL(requested)
+  } catch {
+    return null
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null
+  if (url.username || url.password) return null
+  let appOrigin = ''
+  try {
+    appOrigin = new URL(appUrl).origin
+  } catch {
+    // APP_URL mal escrita: solo cuentan los orígenes permitidos.
+  }
+  const origins = new Set([appOrigin, ...allowedOrigins.map((origin) => origin.replace(/\/+$/, ''))].filter(Boolean))
+  if (!origins.has(url.origin)) return null
+  const path = url.pathname.replace(/\/+$/, '') || '/'
+  if (!RETURN_PATHS.some((allowed) => (allowed === '/' ? path === '/' || path.split('/').length === 2 : path.endsWith(allowed)))) return null
+  return `${url.origin}${path}`
+}
+
+/** Arma la redirección final a una dirección ya validada con `safeReturnUrl`. */
+export function returnRedirect(base: string, query: Record<string, string>): string {
+  const params = new URLSearchParams(query).toString()
+  return `${base}${params ? `?${params}` : ''}`
+}
+
 /** URI de retorno (una sola para todos los proveedores). */
 export function oauthRedirectUri(supabaseUrl: string): string {
   return `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/oauth-callback`

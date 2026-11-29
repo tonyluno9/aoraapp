@@ -6,11 +6,12 @@
 import { requireUser } from '../_shared/auth.ts'
 import type { IntegrationProvider, OAuthStartResponse } from '../_shared/contracts.ts'
 import { OAUTH_NOT_CONFIGURED } from '../_shared/contracts.ts'
-import { env } from '../_shared/env.ts'
+import { allowedOrigins } from '../_shared/cors.ts'
+import { APP_URL, env } from '../_shared/env.ts'
 import { HttpError, MESSAGES, fail, handler, json } from '../_shared/errors.ts'
 import { googleConfig, microsoftConfig, notionConfig, todoistConfig } from '../_shared/integrations.ts'
 import { pkceChallenge } from '../_shared/logic/crypto.ts'
-import { OAUTH_PROVIDERS, createCodeVerifier, createSignedState, isOAuthProvider } from '../_shared/logic/oauth.ts'
+import { OAUTH_PROVIDERS, createCodeVerifier, createSignedState, isOAuthProvider, safeReturnUrl } from '../_shared/logic/oauth.ts'
 import { GOOGLE_SCOPES, googleAuthUrl } from '../_shared/providers/google.ts'
 import { microsoftAuthUrl } from '../_shared/providers/microsoft.ts'
 import { notionAuthUrl } from '../_shared/providers/notion.ts'
@@ -23,7 +24,10 @@ Deno.serve(
     const auth = await requireUser(req)
     if (auth.isAnonymous) return fail(req, 403, 'permanent_account_required', MESSAGES.permanent_account)
 
-    const provider = new URL(req.url).searchParams.get('provider')
+    const requestUrl = new URL(req.url)
+    const provider = requestUrl.searchParams.get('provider')
+    // Regresa a la app desde la que se conectó (local o publicada), si su origen está permitido.
+    const returnTo = safeReturnUrl(requestUrl.searchParams.get('redirect_to'), APP_URL(), allowedOrigins()) ?? '/conexiones'
     if (!isOAuthProvider(provider)) throw new HttpError(400, 'bad_request', MESSAGES.bad_request)
     const p = provider as IntegrationProvider
     const meta = OAUTH_PROVIDERS[p]!
@@ -55,7 +59,7 @@ Deno.serve(
       user_id: auth.id,
       provider: p,
       code_verifier: verifier,
-      redirect_to: '/conexiones',
+      redirect_to: returnTo,
       expires_at: new Date(Date.now() + 10 * 60_000).toISOString(),
     })
     if (error) throw new Error(`oauth_states: ${error.message}`)

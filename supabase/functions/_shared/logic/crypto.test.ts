@@ -12,7 +12,7 @@ import {
   timingSafeEqual,
   toPgBytea,
 } from './crypto.ts'
-import { createSignedState, verifySignedState, safeAppRedirect } from './oauth.ts'
+import { createSignedState, returnRedirect, safeAppRedirect, safeReturnUrl, verifySignedState } from './oauth.ts'
 
 const KEY = bytesToBase64(new Uint8Array(32).map((_, i) => i + 1))
 const KEY2 = bytesToBase64(new Uint8Array(32).map((_, i) => 200 - i))
@@ -95,5 +95,34 @@ describe('hashes, PKCE y state', () => {
     expect(safeAppRedirect(app, '/conexiones', { ok: 'google_calendar' })).toBe('https://tonyluno9.github.io/aoraapp/conexiones?ok=google_calendar')
     expect(safeAppRedirect(app, 'https://malo.com', { error: 'x' })).toBe('https://tonyluno9.github.io/aoraapp/conexiones?error=x')
     expect(safeAppRedirect(`${app}/`, '//malo.com', {})).toBe('https://tonyluno9.github.io/aoraapp/conexiones')
+  })
+})
+
+describe('safeReturnUrl', () => {
+  const APP = 'https://tonyluno9.github.io/aoraapp'
+  const ALLOWED = ['https://tonyluno9.github.io', 'http://localhost:5173', 'http://localhost:5180']
+
+  it('regresa a la app local desde la que se conectó', () => {
+    expect(safeReturnUrl('http://localhost:5180/conexiones', APP, ALLOWED)).toBe('http://localhost:5180/conexiones')
+  })
+
+  it('acepta la app publicada con su ruta base', () => {
+    expect(safeReturnUrl('https://tonyluno9.github.io/aoraapp/conexiones', APP, ALLOWED)).toBe(
+      'https://tonyluno9.github.io/aoraapp/conexiones',
+    )
+  })
+
+  it('rechaza otros sitios, otras rutas y direcciones raras', () => {
+    expect(safeReturnUrl('https://malo.example/conexiones', APP, ALLOWED)).toBeNull()
+    expect(safeReturnUrl('http://localhost:5180/tarea/123', APP, ALLOWED)).toBeNull()
+    expect(safeReturnUrl('javascript:alert(1)', APP, ALLOWED)).toBeNull()
+    expect(safeReturnUrl('http://usuario:clave@localhost:5180/conexiones', APP, ALLOWED)).toBeNull()
+    expect(safeReturnUrl('/conexiones', APP, ALLOWED)).toBeNull()
+  })
+
+  it('arma la redirección con los parámetros', () => {
+    expect(returnRedirect('http://localhost:5180/conexiones', { ok: 'google_calendar' })).toBe(
+      'http://localhost:5180/conexiones?ok=google_calendar',
+    )
   })
 })

@@ -6,7 +6,7 @@ import { env } from './env.ts'
 
 const DEFAULT_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
 
-function allowedOrigins(): string[] {
+export function allowedOrigins(): string[] {
   const raw = env('ALLOWED_ORIGINS')
   const list = raw ? raw.split(',').map((origin) => origin.trim().replace(/\/+$/, '')).filter(Boolean) : []
   return list.length > 0 ? list : DEFAULT_ORIGINS

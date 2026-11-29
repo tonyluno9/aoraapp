@@ -11,7 +11,8 @@ import { APP_URL, env } from '../_shared/env.ts'
 import { googleConfig, httpFetch, microsoftConfig, notionConfig, saveTokens, todoistConfig } from '../_shared/integrations.ts'
 import { errorInfo, log } from '../_shared/log.ts'
 import type { OAuthTokens } from '../_shared/logic/http.ts'
-import { OAUTH_PROVIDERS, safeAppRedirect, verifySignedState } from '../_shared/logic/oauth.ts'
+import { OAUTH_PROVIDERS, returnRedirect, safeAppRedirect, safeReturnUrl, verifySignedState } from '../_shared/logic/oauth.ts'
+import { allowedOrigins } from '../_shared/cors.ts'
 import { GOOGLE_SCOPES, googleExchangeCode, googleUserEmail } from '../_shared/providers/google.ts'
 import { MICROSOFT_SCOPES, graphMe, microsoftExchangeCode } from '../_shared/providers/microsoft.ts'
 import { DEFAULT_MAPPING, notionExchangeCode, searchDatabases } from '../_shared/providers/notion.ts'
@@ -19,7 +20,10 @@ import { todoistExchangeCode } from '../_shared/providers/todoist.ts'
 import { supabaseAdmin } from '../_shared/supabaseAdmin.ts'
 
 function redirect(path: string | null, query: Record<string, string>): Response {
-  return new Response(null, { status: 302, headers: { Location: safeAppRedirect(APP_URL(), path, query), 'Cache-Control': 'no-store' } })
+  // `path` puede ser una dirección completa guardada por oauth-start (ya validada); se valida otra vez.
+  const absolute = safeReturnUrl(path, APP_URL(), allowedOrigins())
+  const location = absolute ? returnRedirect(absolute, query) : safeAppRedirect(APP_URL(), path, query)
+  return new Response(null, { status: 302, headers: { Location: location, 'Cache-Control': 'no-store' } })
 }
 
 Deno.serve(async (req) => {
