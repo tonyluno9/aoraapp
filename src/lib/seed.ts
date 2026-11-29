@@ -461,7 +461,9 @@ export function buildSeed(now: Date = new Date()): SeedData {
   const tasks = drafts.map(toTask)
 
   // Tres tareas para el día en curso, acomodadas por el motor en huecos reales.
-  const focusDay = isSameDate(today, tuesday) ? addDays(today, 1) : today
+  // El domingo no tiene horario: en ese caso las tres tareas "de hoy" van al lunes.
+  const workday = skipSunday(today)
+  const focusDay = isSameDate(workday, tuesday) ? addDays(workday, 1) : workday
   const pending: Task[] = [
     {
       id: 'seed-26',
