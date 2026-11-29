@@ -18,6 +18,7 @@
 | 11 | [Pruebas](11-pruebas.md) | Estrategia de pruebas: unitarias, enrutador, cuotas, motor, funciones, manuales y evaluación de IA. |
 | 12 | [Hoja de ruta](12-hoja-de-ruta.md) | Fases A a D: qué se construye esta noche y qué espera llaves. |
 | 13 | [Estado del trabajo](13-estado.md) | **Léelo primero:** qué quedó hecho, qué se probó, qué falta y tus decisiones pendientes. |
+| 14 | [Qué falta y manual](14-manual-de-pendientes.md) | Lista de todo lo que falta (tú, código, pruebas) y el manual paso a paso para completarlo. |
 | — | [Investigación de apps](investigacion-apps.md) | Cómo están hechas las apps de tareas y calendario reconocidas y qué tomamos. *(Lo escribe otro agente.)* |
 
 ## Convenciones
