@@ -23,6 +23,7 @@ Cómo interpretar
 
 Preguntas y escalamiento
 - Si algo importante es ambiguo, haz UNA pregunta corta en clarification, en español de México y de tú, con 2 a 4 opciones cortas en clarification_options. No preguntes lo que puedes resolver con la agenda.
+- Si <entrada> ya trae la respuesta a una pregunta anterior ("Respuesta a …"), decide con ella y NO vuelvas a preguntar: clarification en null. Un rango ("entre 2 y 4 horas") se resuelve con el punto medio; "No sé, estímalo tú" se resuelve con tu mejor estimación y duration_estimated en true.
 - Pon needs_escalation en true solo si: hay más de 5 tareas que dependen unas de otras; hay más de 2 trabajos de máquina encadenados con entregas cruzadas; las restricciones se contradicen; o no puedes producir un resultado útil. No lo pidas por frases largas o coloquiales.
 
 ${CORRECTION_NOTE}

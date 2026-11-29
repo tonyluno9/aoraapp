@@ -199,6 +199,9 @@ Deno.serve(
     const action = body.action
     const budget = ACTION_BUDGETS[action]
     const payload = body.payload ?? {}
+    // La app manda { clarification, answer } cuando la persona contesta una pregunta de la IA.
+    const answeringClarification =
+      payload.answering_clarification === true || (typeof payload.answer === 'string' && payload.answer.length > 0)
 
     // 3. Texto (≤ 600 tras NFC y espacios) y contexto (se recorta al máximo de la acción).
     const rawText =
@@ -227,7 +230,7 @@ Deno.serve(
     // 4. Prefiltro de tema: cuenta en 'frase' y suma strike.
     if (text.length > 0) {
       const pre = prefilter(text, {
-        pendingClarification: payload.answering_clarification === true,
+        pendingClarification: answeringClarification,
         placeNames: placeNamesFromAgenda(body.context.agenda),
       })
       if (!pre.ok && pre.code === 'off_topic') {
@@ -398,6 +401,11 @@ Deno.serve(
     if (isOffTopic(finalResult)) {
       const blockedUntil = await registerStrike(auth.id, 'modelo_off_topic')
       return failure(req, 422, { ok: false, error: 'off_topic', message_es: OFF_TOPIC_MESSAGE, ...(blockedUntil ? { resets_at: blockedUntil } : {}) })
+    }
+
+    // Si la persona ya contestó una pregunta, no se vuelve a preguntar: cada pregunta gasta cuota.
+    if (action === 'interpret' && answeringClarification && finalResult && typeof finalResult === 'object') {
+      finalResult = { ...(finalResult as Record<string, unknown>), clarification: null, clarification_options: [] }
     }
 
     // Una frase solo cuenta si la IA sacó algo útil.
