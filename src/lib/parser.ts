@@ -1,5 +1,5 @@
 import type { Category, Priority } from './types'
-import { addDays, atMinutes, startOfDay } from './dates'
+import { addDays, atMinutes, differenceInCalendarDays, startOfDay } from './dates'
 import { uid } from './id'
 
 export interface ParsedTask {
@@ -154,7 +154,8 @@ const DURATION_BY_VERB: Array<[string, number]> = [
   ['hablar', 15],
 ]
 
-const HIGH_PRIORITY = /\burgente\b|\btengo que\b|\bhay que\b|\bsin falta\b|\bimportante\b|\bno puedo faltar\b/
+// "Tengo que" y "hay que" son formas normales de hablar en español, no señales de urgencia.
+const HIGH_PRIORITY = /\burgente\b|\bsin falta\b|\bimportante\b|\bno puedo faltar\b|\bya mismo\b/
 const LOW_PRIORITY = /\bcuando pueda\b|\balgun dia\b|\bsin prisa\b|\bsi me da tiempo\b/
 const DEADLINE_PREFIX = /^(del|de la|para el|para la|para|antes del|antes de)$/
 
@@ -172,7 +173,8 @@ class Fragment {
   private spans: Span[] = []
 
   constructor(raw: string) {
-    this.raw = raw.trim()
+    // NFC: una "ñ" escrita como n + tilde combinada se vuelve un solo carácter.
+    this.raw = raw.normalize('NFC').trim()
     this.norm = normalize(this.raw)
     this.work = this.norm
   }
@@ -250,7 +252,10 @@ function extractDay(fragment: Fragment, now: Date): DayResult | null {
     const month = MONTHS[explicitDate[3]]
     let date = new Date(today.getFullYear(), month, day)
     if (date.getTime() < today.getTime()) date = new Date(today.getFullYear() + 1, month, day)
-    return { date, isDeadline: DEADLINE_PREFIX.test(explicitDate[1] ?? '') }
+    // "31 de febrero" no existe: no lo convertimos en marzo.
+    if (date.getMonth() === month && date.getDate() === day) {
+      return { date, isDeadline: DEADLINE_PREFIX.test(explicitDate[1] ?? '') }
+    }
   }
 
   const weekdayMatch = fragment.find(
@@ -277,11 +282,22 @@ function extractDay(fragment: Fragment, now: Date): DayResult | null {
 
 function extractTime(fragment: Fragment): number | null {
   const digits = fragment.find(
-    /\ba la(?:s)? (\d{1,2})(?::(\d{2}))?\s*(?:(?:de|por|en) la (manana|tarde|noche)|(am|pm))?/,
+    /\ba la(?:s)? (\d{1,2})(?::(\d{2}))?(?: y (media|cuarto))?\s*(?:(?:de|por|en) la (manana|tarde|noche)|(am|pm))?/,
   )
   if (digits) {
+    const hour = Number(digits[1])
+    const minutes = Number(digits[2] ?? 0)
+    // "a las 25" no es una hora: se deja en el texto en lugar de inventar una.
+    if (hour > 23 || minutes > 59) return null
     fragment.consume(digits)
-    return resolveHour(Number(digits[1]), Number(digits[2] ?? 0), digits[3] ?? digits[4])
+    const extra = digits[3] === 'media' ? 30 : digits[3] === 'cuarto' ? 15 : 0
+    return resolveHour(hour, minutes + extra, digits[4] ?? digits[5])
+  }
+
+  const clock = fragment.find(/\b([01]?\d|2[0-3]):([0-5]\d)\b/)
+  if (clock) {
+    fragment.consume(clock)
+    return Number(clock[1]) * 60 + Number(clock[2])
   }
 
   const words = fragment.find(
@@ -293,7 +309,7 @@ function extractTime(fragment: Fragment): number | null {
     return resolveHour(NUMBER_WORDS[words[1]], minutes, words[3])
   }
 
-  const noon = fragment.find(/\bal mediodia\b/)
+  const noon = fragment.find(/\b(?:al |a )?mediodia\b/)
   if (noon) {
     fragment.consume(noon)
     return 12 * 60
@@ -312,7 +328,10 @@ function extractTime(fragment: Fragment): number | null {
 
 function resolveHour(hour: number, minutes: number, meridiem?: string): number {
   let value = hour % 24
-  if (meridiem === 'tarde' || meridiem === 'noche' || meridiem === 'pm') {
+  if (meridiem === 'noche' && value === 12) {
+    // "a las 12 de la noche" es medianoche.
+    value = 0
+  } else if (meridiem === 'tarde' || meridiem === 'noche' || meridiem === 'pm') {
     if (value < 12) value += 12
   } else if (meridiem === 'manana' || meridiem === 'am') {
     if (value === 12) value = 0
@@ -396,16 +415,21 @@ function extractDuration(fragment: Fragment): number | null {
   return null
 }
 
+/** La palabra clave debe empezar una palabra: "cita" y "citas" sí, "felicitar" no. */
+function hasWord(norm: string, word: string): boolean {
+  return new RegExp(`\\b${word}`).test(norm)
+}
+
 function detectCategory(norm: string): Category {
   for (const [category, keywords] of CATEGORY_KEYWORDS) {
-    if (keywords.some((word) => norm.includes(word))) return category
+    if (keywords.some((word) => hasWord(norm, word))) return category
   }
   return 'personal'
 }
 
 function estimateDuration(norm: string): number {
   for (const [word, minutes] of DURATION_BY_VERB) {
-    if (norm.includes(word)) return minutes
+    if (hasWord(norm, word)) return minutes
   }
   return 30
 }
@@ -413,10 +437,8 @@ function estimateDuration(norm: string): number {
 function detectPriority(norm: string, deadline: Date | null, now: Date): Priority {
   if (HIGH_PRIORITY.test(norm)) return 'alta'
   if (LOW_PRIORITY.test(norm)) return 'baja'
-  if (deadline) {
-    const hours = (deadline.getTime() - now.getTime()) / 3600000
-    if (hours <= 48) return 'alta'
-  }
+  // Vence hoy o mañana: es de lo primero que hay que hacer.
+  if (deadline && differenceInCalendarDays(deadline, now) <= 1) return 'alta'
   return 'media'
 }
 
@@ -470,16 +492,59 @@ function cleanTitle(text: string): string {
   return title.charAt(0).toUpperCase() + title.slice(1)
 }
 
+/** Palabras con las que suele arrancar una tarea nueva después de "y". */
+const TASK_STARTERS = new Set([
+  'tengo',
+  'necesito',
+  'quiero',
+  'debo',
+  'hay',
+  'me',
+  'voy',
+  'ire',
+  'recuerdame',
+  'acuerdame',
+  'no',
+  'hoy',
+  'manana',
+  'pasado',
+  'el',
+  'este',
+  'la',
+  'luego',
+  'despues',
+])
+
+/** Empieza diciendo cuándo: "y el lunes…", "y a las 5…". */
+const STARTS_WITH_WHEN = /^(lunes|martes|miercoles|jueves|viernes|sabado|domingo|a las?\b)/
+
+/**
+ * ¿El texto después de "y" empieza otra tarea? "y estudiar…", "y el viernes voy…" sí;
+ * "y leche mañana a las 3", "y a papá" no: son parte de la misma.
+ */
+function startsNewTask(piece: string): boolean {
+  const norm = normalize(piece.normalize('NFC'))
+  const first = norm.split(/\s+/)[0] ?? ''
+  if (TASK_STARTERS.has(first)) return true
+  if (/(ar|er|ir)$/.test(first) && first.length > 3) return true
+  return STARTS_WITH_WHEN.test(norm)
+}
+
 function splitFragments(text: string): string[] {
-  const pieces = text
-    .split(/\s*[,;]\s*|\s+y\s+|\s+tambien\s+|\s+también\s+|\s+ademas\s+|\s+además\s+/i)
-    .map((piece) => piece.trim())
-    .filter((piece) => piece.length > 0)
+  // El separador se conserva para saber si fue una coma o una "y". "Dos horas y media"
+  // y "a las 3 y cuarto" no se parten.
+  const parts = text.split(
+    /(\s*[,;]\s*|\s+y\s+(?!media\b|cuarto\b)|\s+tambi[eé]n\s+|\s+adem[aá]s\s+)/i,
+  )
 
   const merged: string[] = []
-  for (const piece of pieces) {
+  for (let index = 0; index < parts.length; index += 2) {
+    const piece = parts[index]?.trim() ?? ''
+    if (piece.length === 0) continue
+    const separator = index > 0 ? parts[index - 1] : ''
+    const joinedByY = /^\s+y\s+$/i.test(separator)
     const words = piece.split(/\s+/).length
-    if (words < 2 && merged.length > 0) {
+    if (merged.length > 0 && (words < 2 || (joinedByY && !startsNewTask(piece)))) {
       merged[merged.length - 1] = `${merged[merged.length - 1]} y ${piece}`
       continue
     }
@@ -488,15 +553,43 @@ function splitFragments(text: string): string[] {
   return merged
 }
 
+/** Un fragmento que solo dice cuándo ("mañana", "a las 5") no es una tarea por sí mismo. */
+function isOnlyWhen(raw: string, now: Date): boolean {
+  const fragment = new Fragment(raw)
+  const time = extractTime(fragment)
+  const day = extractDay(fragment, now)
+  if (time === null && day === null) return false
+  return cleanTitle(fragment.rest()) === 'Tarea nueva'
+}
+
+/** Pega los fragmentos que solo dicen cuándo a la tarea siguiente (o a la anterior si es el último). */
+function attachWhenFragments(pieces: string[], now: Date): string[] {
+  const result: string[] = []
+  let carry = ''
+  for (const piece of pieces) {
+    if (isOnlyWhen(piece, now)) {
+      carry = carry ? `${carry} ${piece}` : piece
+      continue
+    }
+    result.push(carry ? `${carry} ${piece}` : piece)
+    carry = ''
+  }
+  if (carry) {
+    if (result.length > 0) result[result.length - 1] = `${result[result.length - 1]} ${carry}`
+    else result.push(carry)
+  }
+  return result
+}
+
 /**
  * Intérprete determinista: convierte una frase en español en tareas estructuradas.
  * No llama a ningún servicio externo.
  */
 export function parsePhrase(text: string, now: Date = new Date()): ParsedTask[] {
-  const clean = text.trim()
+  const clean = text.normalize('NFC').trim()
   if (clean.length === 0) return []
 
-  return splitFragments(clean).map((raw) => {
+  return attachWhenFragments(splitFragments(clean), now).map((raw) => {
     const fragment = new Fragment(raw)
     const time = extractTime(fragment)
     const day = extractDay(fragment, now)
@@ -513,8 +606,9 @@ export function parsePhrase(text: string, now: Date = new Date()): ParsedTask[] 
       if (day.isDeadline) {
         deadline = atMinutes(day.date, time ?? 23 * 60 + 59)
       } else if (time !== null) {
-        let candidate = atMinutes(day.date, time)
-        if (candidate.getTime() < now.getTime()) candidate = addDays(candidate, 7)
+        // El día lo dijo la persona: se respeta aunque la hora ya haya pasado ("hoy a las 9"
+        // dicho a las 10). Saltar a la semana siguiente la escondía.
+        const candidate = atMinutes(day.date, time)
         scheduledAt = candidate
         deadline = atMinutes(candidate, 23 * 60 + 59)
       } else {

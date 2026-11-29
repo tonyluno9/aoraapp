@@ -118,6 +118,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
           id: item.id,
           title: item.title,
           category: item.category,
+          priority: item.priority,
           durationMin: item.durationMin,
           scheduledAt: item.scheduledAt ?? placement?.scheduledAt ?? null,
           deadline: item.deadline,
@@ -218,7 +219,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       addTask({
         title: draft.title.trim() || 'Tarea nueva',
         category: draft.category,
-        priority: 'media',
+        priority: draft.priority,
         status: draft.scheduledAt ? 'programada' : 'pendiente',
         durationMin: draft.durationMin,
         scheduledAt: draft.scheduledAt,

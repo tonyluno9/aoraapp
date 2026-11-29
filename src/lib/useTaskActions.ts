@@ -10,7 +10,8 @@ export function useTaskActions() {
   const toggleComplete = useAppStore((state) => state.toggleComplete)
   const postponeTask = useAppStore((state) => state.postponeTask)
   const removeTask = useAppStore((state) => state.removeTask)
-  const restoreLastRemoved = useAppStore((state) => state.restoreLastRemoved)
+  const restoreTask = useAppStore((state) => state.restoreTask)
+  const updateTask = useAppStore((state) => state.updateTask)
 
   const complete = (task: Task) => {
     const wasDone = task.status === 'completada'
@@ -23,6 +24,8 @@ export function useTaskActions() {
   }
 
   const postpone = (task: Task, minutes = 30) => {
+    if (task.locked || task.status === 'completada') return
+    const before = { scheduledAt: task.scheduledAt, status: task.status }
     postponeTask(task.id, minutes)
     // Tras posponer, avisa si ahora choca con otra tarea, un bloque fijo o el fin del horario.
     const state = useAppStore.getState()
@@ -40,16 +43,20 @@ export function useTaskActions() {
         ? `Pospuesta ${formatDuration(minutes)}. ${clash}`
         : `Pospuesta ${formatDuration(minutes)}`,
       actionLabel: 'Deshacer',
-      onAction: () => postponeTask(task.id, -minutes),
+      // Deshacer regresa la hora y el estado exactos de antes, no "resta" minutos.
+      onAction: () => updateTask(task.id, before),
     })
   }
 
   const remove = (task: Task) => {
-    removeTask(task.id)
+    const removed = removeTask(task.id)
     toast({
       message: 'Tarea eliminada',
       actionLabel: 'Deshacer',
-      onAction: () => restoreLastRemoved(),
+      // Cada aviso guarda su propia tarea: deshacer uno no regresa otra que se borró después.
+      onAction: () => {
+        if (removed) restoreTask(removed)
+      },
     })
   }
 

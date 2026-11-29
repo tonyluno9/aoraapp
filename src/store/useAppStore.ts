@@ -8,12 +8,30 @@ import type {
   Task,
   User,
 } from '@/lib/types'
-import type { ParsedTask } from '@/lib/parser'
 import type { Suggestion } from '@/lib/capacity'
 import { SEED_INTEGRATIONS, buildSeed } from '@/lib/seed'
 import { scheduleTasks, type ScheduleResult } from '@/lib/scheduler'
-import { addDays, atMinutes, startOfDay, toDate } from '@/lib/dates'
+import { atMinutes, startOfDay, toDate } from '@/lib/dates'
 import { uid } from '@/lib/id'
+
+/**
+ * Versión de los datos guardados. Si cambias su forma, súbela y agrega el paso en
+ * `migratePersistedState`: sin migración, zustand descarta lo guardado y vuelve al ejemplo.
+ */
+const STORE_VERSION = 2
+
+/** Lleva datos guardados de versiones anteriores a la actual sin perder tareas. */
+export function migratePersistedState(persisted: unknown, version: number): unknown {
+  const state = { ...((persisted ?? {}) as Record<string, unknown>) }
+  if (version < 2) {
+    // v1 → v2: misma forma; se aseguran las listas que una versión vieja podía no tener.
+    const availability = { ...((state.availability ?? {}) as Record<string, unknown>) }
+    if (!Array.isArray(availability.fixedBlocks)) availability.fixedBlocks = []
+    state.availability = availability
+    if (!Array.isArray(state.tasks)) state.tasks = []
+  }
+  return state
+}
 
 interface AppState {
   user: User
@@ -23,7 +41,6 @@ interface AppState {
   authed: boolean
   onboarded: boolean
   scheduleConfigured: boolean
-  lastRemoved: Task | null
 
   signIn: (email: string) => void
   updateUser: (patch: { name?: string; email?: string }) => void
@@ -32,16 +49,17 @@ interface AppState {
   finishScheduleSetup: () => void
 
   addTask: (task: Omit<Task, 'id'>) => Task
-  addParsedTasks: (parsed: ParsedTask[], source: Task['source']) => Task[]
   updateTask: (id: string, patch: Partial<Task>) => void
   toggleComplete: (id: string) => void
   moveTask: (id: string, scheduledAtISO: string) => void
   postponeTask: (id: string, minutes: number) => void
-  removeTask: (id: string) => void
-  restoreLastRemoved: () => void
+  /** Devuelve la tarea eliminada para poder deshacer exactamente esa. */
+  removeTask: (id: string) => Task | null
+  restoreTask: (task: Task) => void
 
   scheduleAllPending: () => ScheduleResult
-  applySuggestion: (suggestion: Suggestion) => void
+  /** Devuelve false si no se pudo aplicar (por ejemplo, ya no cabe en el día destino). */
+  applySuggestion: (suggestion: Suggestion) => boolean
 
   setAvailability: (patch: Partial<Omit<Availability, 'fixedBlocks'>>) => void
   addFixedBlock: (block: Omit<FixedBlock, 'id'>) => void
@@ -69,7 +87,6 @@ export const useAppStore = create<AppState>()(
       authed: false,
       onboarded: false,
       scheduleConfigured: false,
-      lastRemoved: null,
 
       updateUser: (patch) =>
         set((state) => ({
@@ -96,24 +113,6 @@ export const useAppStore = create<AppState>()(
         return created
       },
 
-      addParsedTasks: (parsed, source) => {
-        const created: Task[] = parsed.map((item) => ({
-          id: uid('task'),
-          title: item.title,
-          category: item.category,
-          priority: item.priority,
-          status: item.scheduledAt ? 'programada' : 'pendiente',
-          durationMin: item.durationMin,
-          scheduledAt: item.scheduledAt,
-          deadline: item.deadline,
-          locked: false,
-          source,
-          recurrence: null,
-        }))
-        set((state) => ({ tasks: [...state.tasks, ...created] }))
-        return created
-      },
-
       updateTask: (id, patch) =>
         set((state) => {
           // Un título vacío nunca se guarda.
@@ -122,11 +121,15 @@ export const useAppStore = create<AppState>()(
               ? { ...patch, title: undefined }
               : patch
           return {
-            tasks: state.tasks.map((task) =>
-              task.id === id
-                ? { ...task, ...safe, title: safe.title?.trim() || task.title }
-                : task,
-            ),
+            tasks: state.tasks.map((task) => {
+              if (task.id !== id) return task
+              const next = { ...task, ...safe, title: safe.title?.trim() || task.title }
+              // Si cambió la hora y no se dijo el estado, el estado sigue a la hora.
+              if ('scheduledAt' in safe && safe.status === undefined && task.status !== 'completada') {
+                next.status = next.scheduledAt ? 'programada' : 'pendiente'
+              }
+              return next
+            }),
           }
         }),
 
@@ -143,8 +146,9 @@ export const useAppStore = create<AppState>()(
 
       moveTask: (id, scheduledAtISO) =>
         set((state) => ({
+          // Una tarea bloqueada (evento de calendario) no se mueve.
           tasks: state.tasks.map((task) =>
-            task.id === id
+            task.id === id && !task.locked
               ? {
                   ...task,
                   scheduledAt: scheduledAtISO,
@@ -157,33 +161,33 @@ export const useAppStore = create<AppState>()(
       postponeTask: (id, minutes) =>
         set((state) => ({
           tasks: state.tasks.map((task) => {
-            if (task.id !== id) return task
+            // Una completada o una bloqueada no se pospone.
+            if (task.id !== id || task.locked || task.status === 'completada') return task
             const base = task.scheduledAt ? toDate(task.scheduledAt) : new Date()
             const next = new Date(base.getTime() + minutes * 60000)
             return { ...task, scheduledAt: next.toISOString(), status: 'programada' }
           }),
         })),
 
-      removeTask: (id) =>
-        set((state) => ({
-          tasks: state.tasks.filter((task) => task.id !== id),
-          lastRemoved: state.tasks.find((task) => task.id === id) ?? null,
-        })),
+      removeTask: (id) => {
+        const removed = get().tasks.find((task) => task.id === id) ?? null
+        set((state) => ({ tasks: state.tasks.filter((task) => task.id !== id) }))
+        return removed
+      },
 
-      restoreLastRemoved: () =>
+      restoreTask: (task) =>
         set((state) =>
-          state.lastRemoved
-            ? { tasks: [...state.tasks, state.lastRemoved], lastRemoved: null }
-            : state,
+          state.tasks.some((item) => item.id === task.id) ? state : { tasks: [...state.tasks, task] },
         ),
 
       scheduleAllPending: () => {
         const state = get()
+        // Las bloqueadas (eventos de calendario) nunca se reacomodan.
         const toPlace = state.tasks.filter(
-          (task) => task.status !== 'completada' && !task.scheduledAt,
+          (task) => !task.locked && task.status !== 'completada' && !task.scheduledAt,
         )
         const overdue = state.tasks.filter(
-          (task) => task.status === 'vencida' && task.scheduledAt !== null,
+          (task) => !task.locked && task.status === 'vencida' && task.scheduledAt !== null,
         )
         const now = new Date()
         // Una fecha límite que ya pasó no puede respetarse: se busca el primer hueco libre
@@ -213,28 +217,32 @@ export const useAppStore = create<AppState>()(
       applySuggestion: (suggestion) => {
         const state = get()
         if (suggestion.kind === 'eliminar') {
-          get().removeTask(suggestion.taskId)
-          return
+          return get().removeTask(suggestion.taskId) !== null
         }
         if (suggestion.kind === 'recortar' && suggestion.newDurationMin) {
           get().updateTask(suggestion.taskId, { durationMin: suggestion.newDurationMin })
-          return
+          return true
         }
         if (suggestion.kind === 'mover' && suggestion.targetDateISO) {
           const task = state.tasks.find((item) => item.id === suggestion.taskId)
-          if (!task) return
+          if (!task || task.locked) return false
           const others = state.tasks.filter((item) => item.id !== task.id)
-          const targetDay = toDate(suggestion.targetDateISO)
+          const targetDay = startOfDay(toDate(suggestion.targetDateISO))
+          const now = new Date()
+          // Se busca hueco solo en el día destino. Si ya no cabe, no se encima con nada.
           const result = scheduleTasks(
-            [{ ...task, scheduledAt: null }],
+            [{ ...task, scheduledAt: null, deadline: atMinutes(targetDay, 23 * 60 + 59).toISOString() }],
             others,
             state.availability,
-            targetDay,
+            targetDay.getTime() > now.getTime() ? targetDay : now,
+            0,
           )
           const placement = result.placements[0]
-          const fallback = atMinutes(targetDay, state.availability.startMin).toISOString()
-          get().moveTask(task.id, placement ? placement.scheduledAt : fallback)
+          if (!placement) return false
+          get().moveTask(task.id, placement.scheduledAt)
+          return true
         }
+        return false
       },
 
       setAvailability: (patch) =>
@@ -266,10 +274,16 @@ export const useAppStore = create<AppState>()(
       refreshStatuses: () =>
         set((state) => {
           const now = Date.now()
+          const today = startOfDay(new Date()).getTime()
           return {
             tasks: state.tasks.map((task) => {
               if (task.status === 'completada') return task
-              const overdue = task.deadline ? toDate(task.deadline).getTime() < now : false
+              const pastDeadline = task.deadline ? toDate(task.deadline).getTime() < now : false
+              // Una tarea movible de un día anterior que no se hizo se pasó: hay que reacomodarla.
+              // Un evento bloqueado que ya pasó simplemente ocurrió.
+              const missed =
+                !task.locked && task.scheduledAt !== null && toDate(task.scheduledAt).getTime() < today
+              const overdue = pastDeadline || missed
               if (overdue && task.status !== 'vencida') return { ...task, status: 'vencida' }
               if (!overdue && task.status === 'vencida') {
                 return { ...task, status: task.scheduledAt ? 'programada' : 'pendiente' }
@@ -279,15 +293,21 @@ export const useAppStore = create<AppState>()(
           }
         }),
 
-      resetDemo: () =>
-        set({
-          ...initialState(),
-          lastRemoved: null,
-        }),
+      resetDemo: () => set(initialState()),
     }),
     {
       name: 'aoraa-task',
-      version: 1,
+      version: STORE_VERSION,
+      migrate: migratePersistedState,
+      // Mezcla profunda de `availability`: un campo nuevo no se pierde al cargar datos viejos.
+      merge: (persisted, current) => {
+        const saved = (persisted ?? {}) as Partial<AppState>
+        return {
+          ...current,
+          ...saved,
+          availability: { ...current.availability, ...(saved.availability ?? {}) },
+        }
+      },
       partialize: (state) => ({
         user: state.user,
         availability: state.availability,
@@ -314,8 +334,4 @@ export function useVisibleTasks(): Task[] {
   const tasks = useAppStore((state) => state.tasks)
   const integrations = useAppStore((state) => state.integrations)
   return visibleTasks(tasks, integrations)
-}
-
-export function nextWeekDay(from: Date, offset: number): Date {
-  return addDays(from, offset)
 }

@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest'
+import { parsePhrase } from './parser'
+import { DEMO_DICTATION } from './fakeAI'
+
+// Viernes 20 de noviembre de 2026, 10:00, hora del centro de México.
+const NOW = new Date(2026, 10, 20, 10, 0)
+
+function local(iso: string | null) {
+  if (!iso) return null
+  const date = new Date(iso)
+  return {
+    day: date.getDate(),
+    month: date.getMonth() + 1,
+    weekday: date.getDay(),
+    time: `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`,
+  }
+}
+
+describe('parsePhrase: frase de demostración', () => {
+  it('saca las tres tareas con su día y hora', () => {
+    const tasks = parsePhrase(DEMO_DICTATION, NOW)
+    expect(tasks).toHaveLength(3)
+    expect(tasks.map((task) => task.title)).toEqual([
+      'Entregar el reporte de Cálculo',
+      'Ir al dentista',
+      'Estudiar para el examen',
+    ])
+    expect(local(tasks[1].scheduledAt)).toMatchObject({ weekday: 5, day: 27, time: '15:00' })
+    expect(tasks[0].category).toBe('escuela')
+    expect(tasks[1].category).toBe('salud')
+  })
+})
+
+describe('parsePhrase: horas', () => {
+  it('"hoy a las 9" dicho a las 10 se queda hoy, no la semana siguiente', () => {
+    const [task] = parsePhrase('hoy a las 9 de la mañana revisar correos', NOW)
+    expect(local(task.scheduledAt)).toMatchObject({ day: 20, time: '09:00' })
+  })
+
+  it('"a las 3 y media" es 15:30 y no ensucia el título', () => {
+    const [task] = parsePhrase('dentista mañana a las 3 y media', NOW)
+    expect(local(task.scheduledAt)).toMatchObject({ day: 21, time: '15:30' })
+    expect(task.title).toBe('Dentista')
+  })
+
+  it('"a las 12 de la noche" es medianoche', () => {
+    const [task] = parsePhrase('mañana a las 12 de la noche entregar el ensayo', NOW)
+    expect(local(task.scheduledAt)?.time).toBe('00:00')
+  })
+
+  it('una hora imposible no se toma como hora', () => {
+    const [task] = parsePhrase('mañana a las 25 junta', NOW)
+    expect(task.scheduledAt).toBeNull()
+  })
+
+  it('entiende "a mediodía" y la hora en formato 17:00', () => {
+    expect(local(parsePhrase('mañana a mediodía comer con Ana', NOW)[0].scheduledAt)?.time).toBe(
+      '12:00',
+    )
+    const [junta] = parsePhrase('mañana junta 17:00', NOW)
+    expect(local(junta.scheduledAt)?.time).toBe('17:00')
+    expect(junta.title).toBe('Junta')
+  })
+})
+
+describe('parsePhrase: fechas', () => {
+  it('"el viernes" dicho en viernes es el de la próxima semana', () => {
+    const [task] = parsePhrase('el viernes voy al gimnasio', NOW)
+    expect(local(task.deadline)?.day).toBe(27)
+  })
+
+  it('una fecha que no existe no se convierte en otra', () => {
+    const [task] = parsePhrase('pagar la renta el 31 de febrero', NOW)
+    expect(task.deadline).toBeNull()
+  })
+})
+
+describe('parsePhrase: cómo parte la frase', () => {
+  it('"dos horas y media" es una sola tarea de 150 minutos', () => {
+    const tasks = parsePhrase('estudiar dos horas y media para el examen', NOW)
+    expect(tasks).toHaveLength(1)
+    expect(tasks[0].durationMin).toBe(150)
+  })
+
+  it('no parte una lista de cosas en varias tareas', () => {
+    expect(parsePhrase('comprar pan y leche deslactosada', NOW)).toHaveLength(1)
+    expect(parsePhrase('llamar a mamá y a papá', NOW)).toHaveLength(1)
+    const [groceries, ...rest] = parsePhrase('comprar pan y leche mañana a las 3 y media', NOW)
+    expect(rest).toHaveLength(0)
+    expect(groceries.title).toBe('Comprar pan y leche')
+    expect(local(groceries.scheduledAt)).toMatchObject({ day: 21, time: '15:30' })
+  })
+
+  it('sí parte dos tareas distintas unidas con "y"', () => {
+    expect(parsePhrase('comprar pan y estudiar para el examen', NOW)).toHaveLength(2)
+  })
+
+  it('un día o una hora sueltos entre comas se pegan a la tarea', () => {
+    const tasks = parsePhrase('mañana, a las 5, dentista', NOW)
+    expect(tasks).toHaveLength(1)
+    expect(tasks[0].title).toBe('Dentista')
+    expect(local(tasks[0].scheduledAt)).toMatchObject({ day: 21, time: '17:00' })
+  })
+})
+
+describe('parsePhrase: categoría y prioridad', () => {
+  it('las palabras clave se buscan como palabras, no dentro de otras', () => {
+    expect(parsePhrase('felicitar a Lupe', NOW)[0].category).toBe('personal')
+    expect(parsePhrase('cita con el doctor', NOW)[0].category).toBe('salud')
+  })
+
+  it('"tengo que" no vuelve urgente todo', () => {
+    expect(parsePhrase('tengo que lavar el coche el jueves', NOW)[0].priority).toBe('media')
+    expect(parsePhrase('es urgente pagar la luz', NOW)[0].priority).toBe('alta')
+    expect(parsePhrase('mañana entregar el ensayo', NOW)[0].priority).toBe('alta')
+  })
+
+  it('normaliza acentos escritos como caracteres combinados', () => {
+    const decomposed = 'mañana revisar apuntes'
+    const [task] = parsePhrase(decomposed, NOW)
+    expect(local(task.deadline)?.day).toBe(21)
+  })
+})

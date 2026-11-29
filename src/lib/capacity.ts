@@ -1,5 +1,15 @@
 import type { Availability, CapacityState, Task } from './types'
-import { DAY_NAME, addDays, dayKey, formatDuration, isSameDate, roundToQuarter, toDate } from './dates'
+import {
+  DAY_NAME,
+  addDays,
+  dayKey,
+  differenceInCalendarDays,
+  formatDuration,
+  isSameDate,
+  roundToQuarter,
+  toDate,
+} from './dates'
+import { subtractSlot, type Slot } from './scheduler'
 
 export interface DayCapacity {
   dateISO: string
@@ -26,16 +36,13 @@ export function dayAvailableMinutes(day: string | Date, availability: Availabili
   const weekday = date.getDay()
   if (!availability.days.includes(weekday)) return 0
 
-  const total = Math.max(0, availability.endMin - availability.startMin)
-  const blocked = availability.fixedBlocks
-    .filter((block) => block.days.includes(weekday))
-    .reduce((sum, block) => {
-      const start = Math.max(block.startMin, availability.startMin)
-      const end = Math.min(block.endMin, availability.endMin)
-      return sum + Math.max(0, end - start)
-    }, 0)
-
-  return Math.max(0, total - blocked)
+  // Se restan como tramos, no sumando duraciones: dos bloques que se enciman no cuentan doble.
+  let slots: Slot[] = [{ startMin: availability.startMin, endMin: availability.endMin }]
+  for (const block of availability.fixedBlocks) {
+    if (!block.days.includes(weekday)) continue
+    slots = subtractSlot(slots, { startMin: block.startMin, endMin: block.endMin })
+  }
+  return slots.reduce((sum, slot) => sum + Math.max(0, slot.endMin - slot.startMin), 0)
 }
 
 export function tasksOfDay(day: string | Date, tasks: Task[]): Task[] {
@@ -52,14 +59,15 @@ export function computeDayCapacity(
   const availableMin = dayAvailableMinutes(day, availability)
   const dayTasks = tasksOfDay(day, tasks).filter((task) => task.status !== 'completada')
   const scheduledMin = dayTasks.reduce((sum, task) => sum + task.durationMin, 0)
-  const percent =
+  const overloaded = scheduledMin > availableMin
+  const rounded =
     availableMin > 0
       ? Math.round((scheduledMin / availableMin) * 100)
       : scheduledMin > 0
         ? 100
         : 0
-
-  const overloaded = scheduledMin > availableMin
+  // Pasarse por un minuto ya es sobrecarga: el número no puede decir 100% junto a "sobrecargado".
+  const percent = overloaded && availableMin > 0 ? Math.max(101, rounded) : rounded
 
   return {
     dateISO: dayKey(day),
@@ -114,6 +122,10 @@ export function overloadSuggestions(
   )[0]
 
   const candidates = Array.from({ length: 7 }, (_, index) => addDays(toDate(day), index + 1))
+    // Solo días hasta su fecha límite: moverla después la dejaría vencida.
+    .filter(
+      (date) => !lowest.deadline || differenceInCalendarDays(date, toDate(lowest.deadline)) <= 0,
+    )
     .map((date) => computeDayCapacity(date, tasks, availability))
     .filter((option) => option.freeMin >= lowest.durationMin)
     .sort((a, b) => a.percent - b.percent)
@@ -158,7 +170,7 @@ export function overloadSuggestions(
         (a, b) =>
           PRIORITY_WEIGHT[a.priority] - PRIORITY_WEIGHT[b.priority] ||
           b.durationMin - a.durationMin,
-      )[0] ?? movable[movable.length - 1]
+      )[0]
 
   if (disposable) {
     suggestions.push({

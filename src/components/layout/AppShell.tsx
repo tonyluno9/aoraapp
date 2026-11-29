@@ -38,8 +38,11 @@ export function AppShell() {
     window.scrollTo({ top: 0 })
   }, [location.pathname])
 
+  // Revisa vencidas al entrar y cada minuto: una pestaña abierta todo el día no se queda vieja.
   useEffect(() => {
     refreshStatuses()
+    const timer = window.setInterval(refreshStatuses, 60000)
+    return () => window.clearInterval(timer)
   }, [refreshStatuses])
 
   useEffect(() => {

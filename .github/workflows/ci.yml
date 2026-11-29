@@ -1,0 +1,26 @@
+name: Revisar cambios
+
+# Corre en cada pull request y en cada push a una rama que no sea main
+# (main ya se revisa en el flujo de publicación).
+on:
+  pull_request:
+  push:
+    branches-ignore: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Tipos y pruebas
+        run: npm run check
+      - name: Compilación
+        run: npm run build

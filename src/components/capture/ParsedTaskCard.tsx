@@ -1,5 +1,5 @@
 import { Sparkles, TriangleAlert } from 'lucide-react'
-import type { Category } from '@/lib/types'
+import type { Category, Priority } from '@/lib/types'
 import { CATEGORIES } from '@/lib/types'
 import { Card, Chip, Field, Input, Select } from '@/components/ui'
 import {
@@ -18,6 +18,7 @@ export interface CaptureDraft {
   id: string
   title: string
   category: Category
+  priority: Priority
   durationMin: number
   /** Siempre con día y hora una vez que el motor propuso lugar. */
   scheduledAt: string | null

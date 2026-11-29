@@ -102,11 +102,15 @@ export function OverloadScreen() {
                     size="sm"
                     variant={suggestion.kind === 'eliminar' ? 'danger' : 'secondary'}
                     onClick={() => {
-                      applySuggestion(suggestion)
-                      toast({
-                        message: `Aplicado: ${suggestion.title.toLowerCase()}`,
-                        tone: suggestion.kind === 'eliminar' ? 'danger' : 'neutral',
-                      })
+                      const applied = applySuggestion(suggestion)
+                      toast(
+                        applied
+                          ? {
+                              message: `Aplicado: ${suggestion.title.toLowerCase()}`,
+                              tone: suggestion.kind === 'eliminar' ? 'danger' : 'neutral',
+                            }
+                          : { message: 'Ya no cabe en ese día. Prueba otra sugerencia.', tone: 'warn' },
+                      )
                     }}
                   >
                     Aplicar

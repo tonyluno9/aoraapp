@@ -38,7 +38,8 @@ export interface ScheduleResult {
   conflicts: Conflict[]
 }
 
-function subtract(slots: Slot[], busy: Slot): Slot[] {
+/** Quita un tramo ocupado de una lista de huecos. */
+export function subtractSlot(slots: Slot[], busy: Slot): Slot[] {
   const result: Slot[] = []
   for (const slot of slots) {
     if (busy.endMin <= slot.startMin || busy.startMin >= slot.endMin) {
@@ -69,14 +70,15 @@ export function freeSlotsForDay(
 
   for (const block of availability.fixedBlocks) {
     if (!block.days.includes(weekday)) continue
-    slots = subtract(slots, { startMin: block.startMin, endMin: block.endMin })
+    // La holgura también aplica junto a un bloque fijo: nadie sale de clase y entra a otra cosa.
+    slots = subtractSlot(slots, { startMin: block.startMin - GAP_MIN, endMin: block.endMin + GAP_MIN })
   }
 
   for (const task of tasks) {
     if (!task.scheduledAt || task.status === 'completada') continue
     if (!isSameDate(task.scheduledAt, date)) continue
     const start = minutesOfDay(task.scheduledAt)
-    slots = subtract(slots, {
+    slots = subtractSlot(slots, {
       startMin: start - GAP_MIN,
       endMin: start + task.durationMin + GAP_MIN,
     })
@@ -93,6 +95,10 @@ const PRIORITY_WEIGHT: Record<Task['priority'], number> = { alta: 0, media: 1, b
 
 function sortForScheduling(tasks: Task[]): Task[] {
   return [...tasks].sort((a, b) => {
+    // Lo que ya se pasó va primero: no tiene fecha que respetar, pero sí urge.
+    const lateA = a.status === 'vencida' ? 0 : 1
+    const lateB = b.status === 'vencida' ? 0 : 1
+    if (lateA !== lateB) return lateA - lateB
     const deadlineA = a.deadline ? toDate(a.deadline).getTime() : Number.POSITIVE_INFINITY
     const deadlineB = b.deadline ? toDate(b.deadline).getTime() : Number.POSITIVE_INFINITY
     if (deadlineA !== deadlineB) return deadlineA - deadlineB
@@ -122,7 +128,8 @@ export function scheduleTasks(
   const conflicts: Conflict[] = []
   const busy: Task[] = existing.filter((task) => task.scheduledAt && task.status !== 'completada')
 
-  for (const task of sortForScheduling(toPlace)) {
+  // Una tarea bloqueada (evento de calendario, bloque fijo) nunca se reacomoda.
+  for (const task of sortForScheduling(toPlace.filter((item) => !item.locked))) {
     const deadline = task.deadline ? toDate(task.deadline) : null
     let placed = false
 
@@ -147,7 +154,7 @@ export function scheduleTasks(
         placements.push({
           taskId: task.id,
           scheduledAt: scheduledAt.toISOString(),
-          explanation: `Colocada ${dayWord(day, new Date())} a las ${minutesToClock(start)} porque ${reason}.`,
+          explanation: `Colocada ${dayWord(day, from)} a las ${minutesToClock(start)} porque ${reason}.`,
         })
 
         busy.push({ ...task, scheduledAt: scheduledAt.toISOString(), status: 'programada' })

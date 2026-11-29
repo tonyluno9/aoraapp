@@ -36,6 +36,22 @@ npm install && npm run dev
 
 Abre la URL que imprime Vite (por defecto `http://localhost:5173`).
 
+### Pruebas
+
+```bash
+npm test          # corre las pruebas una vez
+npm run test:watch  # las vuelve a correr al guardar
+npm run check     # tipos de TypeScript + pruebas
+```
+
+Las pruebas viven junto al código (`src/lib/*.test.ts`, `src/store/*.test.ts`) y cubren el intérprete, el motor de agendado, la carga diaria y las acciones del estado. Corren siempre en la zona horaria del centro de México para que las fechas no dependan de la máquina.
+
+En GitHub, cada pull request corre tipos, pruebas y compilación (`.github/workflows/ci.yml`), y la publicación en Pages no sale si una prueba falla.
+
+### Datos guardados
+
+El estado vive en `localStorage` bajo la clave `aoraa-task`, con versión (`STORE_VERSION` en `src/store/useAppStore.ts`). Si cambias la forma de los datos, sube la versión y agrega el paso en `migratePersistedState`; sin migración, zustand descarta lo guardado.
+
 | Comando           | Qué hace                                        |
 | ----------------- | ----------------------------------------------- |
 | `npm run dev`     | Servidor de desarrollo con recarga en caliente  |
