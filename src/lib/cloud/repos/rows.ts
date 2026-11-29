@@ -127,7 +127,7 @@ export interface PreferencesRow {
   user_id: string
   gap_min: number
   default_travel_min: number
-  focus_block_min: number | null
+  focus_block_min: number
   preferred_windows: Record<string, { start_min: number; end_min: number }>
   notification_settings: { enabled?: boolean; lead_min?: number } | null
 }

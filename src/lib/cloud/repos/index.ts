@@ -86,7 +86,16 @@ function diffList<T>(
   for (const [key, item] of before) if (!after.has(key)) onDelete(item)
 }
 
-function upsert(table: TableName, row: { id: string } & object, onConflict = 'id'): OutboxOp {
+/**
+ * Tablas con llave natural única (un medio por persona y modo, un registro por noche): el
+ * servidor pudo crear la fila con otro id (al registrarse), así que se choca por esa llave.
+ */
+const NATURAL_KEY: Partial<Record<TableName, string>> = {
+  transport_modes: 'user_id,mode',
+  sleep_logs: 'user_id,night_of',
+}
+
+function upsert(table: TableName, row: { id: string } & object, onConflict = NATURAL_KEY[table] ?? 'id'): OutboxOp {
   return { kind: 'upsert', table, key: row.id, row: row as Record<string, unknown>, onConflict }
 }
 

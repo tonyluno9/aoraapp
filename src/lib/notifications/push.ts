@@ -91,6 +91,11 @@ export async function syncServerNotifications(items: PlannedNotification[], prev
   const userId = await getUserId()
   if (!client || !userId) return previousKeys
   const base = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '')
+  // '<task_id>:sal_ahora' con el id de fila de la tarea (único por persona en la tabla).
+  const dedupe = (key: string) => {
+    const [taskId, kind] = key.split(':')
+    return `${rowId(userId, taskId)}:${kind}`
+  }
   const rows = items.map((item) => ({
     id: rowId(userId, `notif:${item.key}`),
     user_id: userId,
@@ -99,14 +104,14 @@ export async function syncServerNotifications(items: PlannedNotification[], prev
     send_at: new Date(item.at).toISOString(),
     canceled_at: null,
     payload: { title: item.title, body: item.body, url: `${base}${item.url}` },
-    dedupe_key: rowId(userId, item.key),
+    dedupe_key: dedupe(item.key),
   }))
   if (rows.length > 0) {
-    const { error } = await client.from('notifications').upsert(rows, { onConflict: 'dedupe_key' })
+    const { error } = await client.from('notifications').upsert(rows, { onConflict: 'user_id,dedupe_key' })
     if (error) return previousKeys
   }
   const current = new Set(items.map((item) => item.key))
-  const gone = previousKeys.filter((key) => !current.has(key)).map((key) => rowId(userId, key))
+  const gone = previousKeys.filter((key) => !current.has(key)).map(dedupe)
   if (gone.length > 0) {
     await client
       .from('notifications')

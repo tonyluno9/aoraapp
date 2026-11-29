@@ -84,16 +84,25 @@ export async function startOAuth(provider: IntegrationProvider): Promise<ActionR
 }
 
 /**
- * Enlace del calendario de suscripción (webcal://…/ics/<token>.ics). Se pide a `oauth-start`
- * con `provider=apple_ics`: devuelve la URL del feed en lugar de una de consentimiento.
+ * Formas que agregó el backend al contrato (`IcsFeedRequest/Response`, `AppleConnectRequest`).
+ * Se repiten aquí con la misma forma para no depender de un cambio sin publicar.
  */
-export async function getIcsFeedUrl(): Promise<ActionResult & { url?: string }> {
-  const response = await callFunction<OAuthStartResponse>('oauth-start', {
-    method: 'GET',
-    query: { provider: 'apple_ics' },
-  })
+interface IcsFeedResponseShape {
+  ok: true
+  url: string | null
+  webcal: string | null
+}
+type AppleConnectShape = { op: 'connect'; username: string; password: string }
+
+/**
+ * Enlace del calendario de suscripción: `POST ics {op: 'create'}` (o `'rotate'` para
+ * cambiarlo). Devuelve el enlace webcal:// para Calendario de Apple. Solo se muestra una vez.
+ */
+export async function getIcsFeedUrl(rotate = false): Promise<ActionResult & { url?: string }> {
+  const response = await callFunction<IcsFeedResponseShape>('ics', { body: { op: rotate ? 'rotate' : 'create' } })
   if (!response.ok) return { ok: false, message: response.message_es }
-  return { ok: true, url: response.url }
+  const url = response.webcal ?? response.url
+  return url ? { ok: true, url } : { ok: false, message: 'No pude crear el enlace del calendario.' }
 }
 
 /** CalDAV de iCloud: Apple ID y contraseña específica para apps (nunca la normal). */
@@ -104,13 +113,10 @@ export async function connectAppleCalDav(appleId: string, appPassword: string): 
   if (!/^[a-z]{4}-?[a-z]{4}-?[a-z]{4}-?[a-z]{4}$/i.test(password)) {
     return { ok: false, message: 'La contraseña específica para apps tiene la forma xxxx-xxxx-xxxx-xxxx.' }
   }
-  const body: SyncRequest & { credentials: { apple_id: string; app_password: string } } = {
-    mode: 'full',
-    credentials: { apple_id: email, app_password: password },
-  }
-  const response = await callFunction<SyncResponse>('sync-apple', { body, timeoutMs: 30000 })
+  const body: AppleConnectShape = { op: 'connect', username: email, password }
+  const response = await callFunction<{ ok: true }>('sync-apple', { body, timeoutMs: 30000 })
   if (!response.ok) return { ok: false, message: response.message_es }
-  return { ok: true, message: `Conecté iCloud: ${response.changes.in} eventos traídos.` }
+  return { ok: true, message: 'Conecté iCloud. Traigo tus calendarios en un momento.' }
 }
 
 /** "Sincronizar ahora" (el servidor limita a 1 por minuto). */

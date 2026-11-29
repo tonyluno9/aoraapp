@@ -15,7 +15,7 @@ export const BUCKET_OF: Record<AIAction, string> = {
   ask: 'frase',
   profile_update: 'frase',
   replan: 'replan',
-  analyze_day: 'analisis',
+  analyze_day: 'analyze_day',
 }
 
 interface AIStatusState {

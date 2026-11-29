@@ -30,7 +30,7 @@ export function preferencesToRow(profile: Profile, userId: string): PreferencesR
     user_id: userId,
     gap_min: profile.breakMin,
     default_travel_min: profile.travelBufferMin,
-    focus_block_min: profile.focusBlockMin ?? null,
+    focus_block_min: profile.focusBlockMin ?? 90,
     preferred_windows: windows,
     notification_settings: {
       enabled: Boolean(profile.notificationsEnabled),
