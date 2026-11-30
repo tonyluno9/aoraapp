@@ -125,6 +125,9 @@ verify_jwt = true
 [functions.voz]
 verify_jwt = true
 
+[functions.horario]
+verify_jwt = true
+
 [functions.account]
 verify_jwt = true
 

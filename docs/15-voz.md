@@ -4,7 +4,7 @@ Plan para que AORA hable con una voz que suene a persona, no a robot, en toda la
 
 ## 1. La voz
 
-- **Modelo:** MiniMax Speech 2.8 HD, por Wavespeed (`api.wavespeed.ai/api/v3/minimax/speech-2.8-hd`).
+- **Modelo:** MiniMax Speech 2.8 **Turbo**, por Wavespeed (`api.wavespeed.ai/api/v3/minimax/speech-2.8-turbo`). El dueño lo eligió a oído sobre la HD ("Turbo alegre"). Cuesta US$0.06 por 1,000 caracteres: medido con el saldo real, 52 caracteres costaron US$0.0031. Generar una frase tarda ~4.7 s.
 - **Voz:** `Spanish_Kind-heartedGirl` ("chica 2"), elegida a oído por el dueño entre seis voces de mujer.
 - **Ajustes base:** `language_boost: "Spanish"`, mp3 a 32 kHz y 128 kbps, mono.
 - **Muestras:** en `capturas/voces/` (ronda 1: seis voces; ronda 2: tonos; ronda 3: respiraciones, risas y suspiros).
@@ -62,6 +62,10 @@ Todo lo que AORA dice igual siempre se graba una vez y va dentro de la app.
 - **Costo:** se paga una vez, unos centavos de dólar por todo el catálogo. No hay latencia y funciona sin internet, porque el service worker los guarda.
 - **Al hablar,** `speak()` busca primero el texto en el catálogo. Si está, reproduce su mp3.
 
+### Descartado: armar frases con piezas
+
+Se probó grabar piezas ("¡Listo! Lo agendé" + "el martes" + "a las cinco…") y unirlas en el teléfono. Costaba casi nada, pero al oírlo se notaban los cortes: sonaba montado o apresurado. El dueño prefirió frases completas grabadas con Turbo. La muestra está en `capturas/voces/comparacion/`.
+
 ### Capa 2. Frases dinámicas (construida; falta publicarla)
 
 Lo que cambia ("Agendé **el dentista** el **martes a las cinco**") se genera en el servidor.
@@ -97,6 +101,19 @@ Si no hay catálogo para esa frase, no hay internet, se acabó la bolsa o falla 
 
 Las notificaciones del sistema (con la app cerrada) no pueden reproducir audio propio en la web; ahí no hay voz.
 
+## 5b. La bienvenida con voz
+
+- **Narración:** al llegar a cada paso, AORA lo dice con su voz grabada (`bienvenida-*` en `frases.json`): se presenta, pregunta cómo llamarte, a qué te dedicas, tu horario, cuánto duermes, tus lugares y tu semana.
+- **El aro:** en la entrada, el aro del logo se llena y se vacía con la voz de AORA (`BrandIntro` con `talking`). En las preguntas, un aro arriba sigue su voz, o la tuya cuando contestas hablando. El volumen sale de Web Audio (`speechLevel.ts`).
+- **Contestar hablando:** botón "Decir mi nombre", "Decir a qué me dedico" o "Decir cuántas horas". Lo dicho se entiende sin IA (`src/lib/onboardingVoice.ts`), y si no se entiende, AORA pide que lo repitas.
+- **Ocupación "otra cosa":** se escribe o se dice libre ("Soy veterinaria" → Veterinaria).
+- **Subir el horario:** una foto o PDF del horario de clases o de trabajo lo lee Claude Haiku 5.5 con visión (función `horario`, bolsa `horario`: 3 al día en Gratis) y llena los bloques fijos para revisarlos.
+  - Las fotos se reducen a 1600 px en el teléfono.
+  - Cuesta ~US$0.001 por foto.
+  - Antes de iniciar sesión usa una sesión anónima temporal que no cambia la de la app.
+- **Permiso de audio:** sin un toque previo, el navegador calla el audio. Si pasa en la entrada, aparece "Toca la pantalla para escucharme".
+- **Silenciar:** el botón de bocina, en la entrada y en cada pregunta, apaga la voz.
+
 ## 6. Ajustes
 
 En Ajustes → Voz, pocas opciones:
@@ -106,8 +123,12 @@ En Ajustes → Voz, pocas opciones:
 
 ## 7. Plan Gratis y Pro
 
-- **Gratis:** todas las frases pregrabadas con la voz natural, más 10 frases dinámicas al día; después, la voz del dispositivo.
-- **Pro:** voz natural ilimitada y repaso semanal hablado.
+- **Gratis y sin cuenta:** todas las frases y piezas grabadas, con la voz natural y sin costo. Lo que no se puede armar lo dice la voz del dispositivo. La bolsa `voz` es 0.
+- **Pro:** además, la voz generada en el servidor para lo que no se puede armar (150 al día, uso justo) y el repaso semanal hablado.
+
+Alternativas más baratas evaluadas para la voz generada (muestras en `capturas/voces/comparacion/`):
+- **MiniMax 2.8 Turbo:** la misma voz, US$0.06 por 1,000 caracteres.
+- **Gemini 2.5 Flash TTS:** voz "Sulafat", US$0.02 por 1,000 caracteres; solo tiene español de España. El estilo se pide en inglés al inicio del texto ("Say cheerfully: …"); en español lo lee en voz alta.
 
 Así la voz es un diferenciador de Pro, sin quitarle nada a quien usa la app gratis.
 

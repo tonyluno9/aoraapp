@@ -1,7 +1,7 @@
 {
-  "_nota": "Catálogo de frases pregrabadas (docs/15-voz.md). \"muestra\" es el texto exacto que la app pasa a speak(); \"dice\" son las variantes habladas, con gestos y pausas de MiniMax. Para agregar: edita aquí y corre node scripts/generar-voz.mjs.",
+  "_nota": "Catálogo de frases grabadas con la voz de AORA (docs/15-voz.md). \"muestra\" es el texto exacto que la app pasa a speak() (las que empiezan con \"[\" se tocan por id con speakLine()); \"dice\" son las variantes habladas, con gestos y pausas de MiniMax. Para agregar: edita aquí y corre node scripts/generar-voz.mjs.",
   "voz": "Spanish_Kind-heartedGirl",
-  "modelo": "minimax/speech-2.8-hd",
+  "modelo": "minimax/speech-2.8-turbo",
   "frases": [
     {
       "id": "ir-semana",
@@ -444,6 +444,198 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.05
+    },
+    {
+      "id": "guardado-agendado",
+      "muestra": "[guardado-agendado]",
+      "dice": [
+        "¡Listo! Ya lo agendé.",
+        "(chuckle) ¡Ya quedó! Lo puse en tu semana."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "guardado-pendiente",
+      "muestra": "[guardado-pendiente]",
+      "dice": [
+        "¡Listo! Lo dejé en tus pendientes."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "guardado-varias",
+      "muestra": "[guardado-varias]",
+      "dice": [
+        "¡Listo! Ya acomodé todo en tu semana.",
+        "¡Ya quedó! Todo está en tu semana."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "guardado-mixto",
+      "muestra": "[guardado-mixto]",
+      "dice": [
+        "¡Listo! Guardé todo. <#0.2#> Algunas cosas quedaron en tus pendientes."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tarea-hecha",
+      "muestra": "[tarea-hecha]",
+      "dice": [
+        "¡Listo! Marqué la tarea como hecha.",
+        "(chuckle) ¡Bien! Una menos."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tarea-borrada",
+      "muestra": "[tarea-borrada]",
+      "dice": [
+        "Va. <#0.15#> Borré la tarea."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.03
+    },
+    {
+      "id": "tarea-no-encontrada",
+      "muestra": "[tarea-no-encontrada]",
+      "dice": [
+        "Mmm, <#0.15#> no encontré esa tarea."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tareas-borradas",
+      "muestra": "[tareas-borradas]",
+      "dice": [
+        "Va. <#0.15#> Ya las borré. <#0.2#> Si fue un error, di: Aura, deshaz."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.03
+    },
+    {
+      "id": "tareas-regresadas",
+      "muestra": "[tareas-regresadas]",
+      "dice": [
+        "Ya está, <#0.15#> regresé las tareas."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "bienvenida-hola",
+      "muestra": "[bienvenida-hola]",
+      "dice": [
+        "(chuckle) ¡Hola! Soy AORA, tu asistente personal. <#0.3#> Voy a ayudarte con tu día, para que sea más ligero, sin estrés y más productivo."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-nombre",
+      "muestra": "[bienvenida-nombre]",
+      "dice": [
+        "Para empezar... <#0.2#> ¿cómo quieres que te llame?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-ocupacion",
+      "muestra": "[bienvenida-ocupacion]",
+      "dice": [
+        "(chuckle) ¡Mucho gusto! <#0.2#> ¿A qué te dedicas? Me lo puedes decir, o elegir una opción."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-horario",
+      "muestra": "[bienvenida-horario]",
+      "dice": [
+        "Este es tu horario. <#0.2#> Si quieres, sube una foto de tu horario de clases o de trabajo, y yo lo acomodo."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-horario-leido",
+      "muestra": "[bienvenida-horario-leido]",
+      "dice": [
+        "¡Listo! Ya leí tu horario. <#0.2#> Revisa que esté bien."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.03
+    },
+    {
+      "id": "bienvenida-horario-error",
+      "muestra": "[bienvenida-horario-error]",
+      "dice": [
+        "Mmm, <#0.15#> no pude leerlo bien. <#0.2#> ¿Lo intentas con otra foto, o lo ajustas aquí?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-sueno",
+      "muestra": "[bienvenida-sueno]",
+      "dice": [
+        "¿Cuántas horas te gusta dormir? <#0.2#> Yo cuido que nada te quite ese tiempo."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-lugares",
+      "muestra": "[bienvenida-lugares]",
+      "dice": [
+        "¿Cuáles son tus lugares de siempre, <#0.1#> y cómo te mueves?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-frase",
+      "muestra": "[bienvenida-frase]",
+      "dice": [
+        "Ahora sí... <#0.2#> cuéntame todo lo que tienes esta semana, como si me lo platicaras."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-armando",
+      "muestra": "[bienvenida-armando]",
+      "dice": [
+        "Dame un segundo... <#0.3#> estoy armando tu semana."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "bienvenida-lista",
+      "muestra": "[bienvenida-lista]",
+      "dice": [
+        "(chuckle) ¡Ya quedó! <#0.2#> Esta es tu semana."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.03
+    },
+    {
+      "id": "bienvenida-no-entendi",
+      "muestra": "[bienvenida-no-entendi]",
+      "dice": [
+        "Mmm, <#0.15#> no te entendí bien. <#0.2#> ¿Me lo repites, o eliges una opción?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
     }
   ]
 }

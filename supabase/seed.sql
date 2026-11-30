@@ -20,8 +20,10 @@ insert into public.plan_quotas (plan_id, action, period, limit_count, cost_cap_u
   ('anonimo', 'weekly_review',  'semana', 0,    null),
   ('anonimo', 'travel',         'mes',    5,    null),
   ('anonimo', 'travel_traffic', 'dia',    0,    null),
-  ('anonimo', 'voz',            'dia',    5, null),
+  ('anonimo', 'voz',            'dia',    0, null),
   ('anonimo', 'voz',            'minuto', 4, null),
+  ('anonimo', 'horario',        'dia',    3, null),
+  ('anonimo', 'horario',        'minuto', 2, null),
   ('anonimo', 'all',            'minuto', 4,    null),
   ('anonimo', 'all',            'mes',    null, 0.03),
 
@@ -33,8 +35,10 @@ insert into public.plan_quotas (plan_id, action, period, limit_count, cost_cap_u
   ('gratis', 'weekly_review',  'semana', 0,    null),
   ('gratis', 'travel',         'mes',    10,   null),
   ('gratis', 'travel_traffic', 'dia',    0,    null),
-  ('gratis', 'voz',            'dia',    10, null),
+  ('gratis', 'voz',            'dia',    0, null),
   ('gratis', 'voz',            'minuto', 6, null),
+  ('gratis', 'horario',        'dia',    3, null),
+  ('gratis', 'horario',        'minuto', 2, null),
   ('gratis', 'all',            'minuto', 6,    null),
   ('gratis', 'all',            'mes',    null, 0.10),
 
@@ -51,6 +55,8 @@ insert into public.plan_quotas (plan_id, action, period, limit_count, cost_cap_u
   ('pro', 'travel_traffic', 'dia',    1,    null),
   ('pro', 'voz',            'dia',    150, null),
   ('pro', 'voz',            'minuto', 12, null),
+  ('pro', 'horario',        'dia',    10, null),
+  ('pro', 'horario',        'minuto', 3, null),
   ('pro', 'all',            'minuto', 12,   null),
   ('pro', 'all',            'mes',    null, 2.50)
 on conflict (plan_id, action, period) do update

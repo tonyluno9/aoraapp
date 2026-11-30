@@ -19,7 +19,7 @@ const catalog = JSON.parse(readFileSync(join(root, 'src', 'lib', 'voice', 'frase
 const outDir = join(root, 'public', 'voz')
 const indexFile = join(outDir, 'indice.json')
 const dry = process.argv.includes('--seco')
-const PRICE_PER_CHAR = 0.0001 // MiniMax Speech 2.8 HD en Wavespeed: US$0.10 por 1,000 caracteres.
+const PRICE_PER_CHAR = 0.00006 // MiniMax Speech 2.8 Turbo en Wavespeed: US$0.06 por 1,000 caracteres (medido 2026-11-29).
 
 mkdirSync(outDir, { recursive: true })
 const index = existsSync(indexFile) ? JSON.parse(readFileSync(indexFile, 'utf8')) : {}
