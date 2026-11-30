@@ -46,6 +46,33 @@ export interface Task {
   recurrenceRule?: RecurrenceRule
   /** Serie a la que pertenece una repetición; la plantilla usa su propio id. */
   seriesId?: string
+  /** Meta a la que pertenece esta sesión (src/lib/goals.ts). */
+  goalId?: string
+}
+
+/**
+ * Una meta que avanza sola (docs/17 §3.3): un hábito ("gimnasio 3 veces por semana") o un
+ * proyecto con fecha ("aprobar cálculo para el 12 de diciembre"). AORA agenda sus sesiones cada
+ * semana y, si una no se hizo, la vuelve a acomodar.
+ */
+export interface Goal {
+  id: string
+  title: string
+  /** El nombre de cada sesión en el calendario ("Gimnasio", "Estudiar cálculo"). */
+  sessionTitle: string
+  category: Category
+  kind: 'habito' | 'proyecto'
+  /** Sesiones por semana (en un proyecto, el ritmo mínimo). */
+  perWeek: number
+  sessionMin: number
+  /** Proyecto: tiempo total que pide (si se dijo). */
+  totalMin?: number
+  /** Proyecto: fecha límite (YYYY-MM-DD). */
+  deadline?: string
+  /** Días de la semana que prefiere (0 = domingo). Vacío = cualquiera. */
+  days?: number[]
+  status: 'activa' | 'pausada' | 'cumplida'
+  createdAt: string
 }
 
 export type Attendance = 'presente' | 'desatendida'
@@ -147,6 +174,8 @@ export interface Profile {
   conversationSummary?: { text: string; updatedAt: string }
   /** Cuándo fue el último repaso nocturno que se trajo del servidor (docs/17 §3.2). */
   memoryReviewedAt?: string
+  /** Metas que avanzan solas (docs/17 §3.3). */
+  goals?: Goal[]
 }
 
 export type MemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'patron' | 'meta' | 'otro'

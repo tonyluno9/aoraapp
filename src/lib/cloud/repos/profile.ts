@@ -40,6 +40,7 @@ export function preferencesToRow(profile: Profile, userId: string): PreferencesR
     memory_enabled: profile.memoryEnabled !== false,
     learned_durations: profile.learnedDurations ?? {},
     aura_summary: profile.conversationSummary ?? null,
+    goals: profile.goals ?? [],
   }
 }
 
@@ -80,6 +81,7 @@ export function profileFromRows(
     }
     if (preferences.aura_summary?.text) profile.conversationSummary = preferences.aura_summary
     if (preferences.aura_reviewed_at) profile.memoryReviewedAt = preferences.aura_reviewed_at
+    if (Array.isArray(preferences.goals)) profile.goals = preferences.goals
   }
   return {
     profile,

@@ -5,6 +5,7 @@ import { Screen } from '@/components/layout/Screen'
 import { CaptureHero } from '@/components/capture/CaptureHero'
 import { WeekPulse } from '@/components/brand/WeekPulse'
 import { NextUpCard } from '@/components/task/NextUpCard'
+import { GoalsCard } from '@/components/goals/GoalsCard'
 import { TaskList } from '@/components/task/TaskList'
 import { Button, Skeleton } from '@/components/ui'
 import { useAppStore, useVisibleTasks } from '@/store/useAppStore'
@@ -113,6 +114,7 @@ export function HomeScreen() {
                 ))}
               </ol>
             )}
+            {!loading && <GoalsCard className="pt-3" />}
           </section>
 
           <section aria-labelledby="today-title" className="flex flex-col gap-3 nav:col-span-5">

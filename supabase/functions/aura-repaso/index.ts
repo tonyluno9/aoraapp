@@ -113,6 +113,14 @@ async function reviewOne(userId: string, prefs: Record<string, unknown>, timeZon
     tag('resumen', clean(summary, 700) || '(sin plática reciente)'),
     tag('tareas', (tasks ?? []).map((row) => taskLine(row, now, timeZone)).join('\n') || '(sin tareas)'),
     tag('tiempos', learned.join('\n') || '(nada medido aún)'),
+    tag(
+      'metas',
+      ((Array.isArray(prefs.goals) ? prefs.goals : []) as Array<{ title?: string; status?: string }>)
+        .filter((goal) => goal?.status === 'activa' && typeof goal.title === 'string')
+        .slice(0, 10)
+        .map((goal) => clean(goal.title as string, 80))
+        .join('\n') || '(ninguna)',
+    ),
   ].join('\n\n')
 
   const decision = await consumeQuota(userId, 'aura', { estimatedCost: 0.004 })
@@ -164,7 +172,7 @@ async function run(now: Date) {
   // Una vez por noche: lo revisado en las últimas 18 h ya no entra.
   const { data: prefs } = await admin
     .from('preferences')
-    .select('user_id, aura_memory, aura_summary, learned_durations, aura_reviewed_at')
+    .select('user_id, aura_memory, aura_summary, learned_durations, aura_reviewed_at, goals')
     .in('user_id', active.slice(0, 1000))
     .eq('memory_enabled', true)
     .or(`aura_reviewed_at.is.null,aura_reviewed_at.lt.${new Date(now.getTime() - 18 * 3_600_000).toISOString()}`)

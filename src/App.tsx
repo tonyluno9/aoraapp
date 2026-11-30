@@ -27,6 +27,7 @@ import { DEV_TOOLS_ENABLED } from '@/lib/devTools'
 import { DevSettings } from '@/screens/settings/DevSettings'
 import { TutorialSettings } from '@/screens/settings/TutorialSettings'
 import { MemorySettings } from '@/screens/settings/MemorySettings'
+import { GoalsScreen } from '@/screens/GoalsScreen'
 
 function Start() {
   const onboarded = useAppStore((state) => state.onboarded)
@@ -76,6 +77,7 @@ export default function App() {
               <Route path="/repaso" element={<ReviewScreen />} />
               <Route path="/sobrecarga" element={<OverloadScreen />} />
               <Route path="/pendientes" element={<PendingScreen />} />
+              <Route path="/metas" element={<GoalsScreen />} />
               <Route path="/tarea/:id" element={<TaskDetailScreen />} />
               <Route path="/configurar-horario" element={<ScheduleSetupScreen />} />
               <Route path="/conexiones" element={<ConnectionsScreen />} />

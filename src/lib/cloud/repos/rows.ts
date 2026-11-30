@@ -1,4 +1,4 @@
-import type { AuraMemory, LearnedDuration } from '../../types'
+import type { AuraMemory, Goal, LearnedDuration } from '../../types'
 /**
  * Forma de las filas de Postgres que la app lee y escribe (docs/03-arquitectura.md §5.1).
  * Solo las columnas que el cliente usa; las de servicio (plan, facturación) no se tocan.
@@ -20,6 +20,8 @@ export type TableName =
 export interface TaskRow {
   id: string
   user_id: string
+  /** Meta a la que pertenece la sesión (migración 4000). */
+  goal_id?: string | null
   title: string
   notes: string | null
   category: string
@@ -139,6 +141,8 @@ export interface PreferencesRow {
   /** Resumen de la plática con Aura y último repaso nocturno (migración 3000). */
   aura_summary?: { text: string; updatedAt: string } | null
   aura_reviewed_at?: string | null
+  /** Metas que avanzan solas (migración 4000). */
+  goals?: Goal[]
 }
 
 export interface AvailabilityRow {

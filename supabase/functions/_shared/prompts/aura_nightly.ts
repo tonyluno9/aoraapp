@@ -7,6 +7,7 @@ Recibes:
 - <resumen>: lo importante de lo que platicaron últimamente.
 - <tareas>: sus tareas de las últimas dos semanas y la siguiente (fecha, hora, duración, si la hizo: "hecha", "no hecha" o "por venir").
 - <tiempos>: cuánto le toman de verdad algunos tipos de tarea.
+- <metas>: las metas que ya tiene en la app (AORA ya las agenda sola). No anotes como meta lo que ya está ahí.
 
 Devuelve memory con cambios pequeños y seguros:
 - remove: notas repetidas (deja la más completa) o que ya no aplican según <resumen> o <tareas>.

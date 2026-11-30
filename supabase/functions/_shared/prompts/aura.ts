@@ -10,6 +10,7 @@ Decide kind:
   · "pasa todas las tareas del <día> al <día>" (todo un día a otro, a la misma hora; lo que ya pasó va a sus horas libres)
   · "acomoda <día>" (re-acomoda ese día: lo que ya pasó sin hacerse o se encima va a sus horas libres; para "acomoda mi día", "organízame hoy", "ya se me hizo tarde, arréglame el día")
   · "<día> me levanto a las <HH:MM>" (empieza más tarde ese día y lo de antes se re-acomoda) · "<día> no puedo después de las <HH:MM>" · "el <día> no puedo" (ese día libre)
+  · "meta: <lo que quiere lograr, con las veces por semana, los minutos y la fecha si los dijo>" (una meta que AORA agenda sola cada semana: "quiero hacer ejercicio más seguido" → "meta: hacer ejercicio 3 veces por semana 45 minutos") · "¿cómo voy con mis metas?"
   · "reorganiza: <lo que pide>" (para acomodar varias tareas según una preferencia: "en la tarde", "después de las 10", "deja libre el viernes", "lo de la escuela en la mañana")
   · "abre <pantalla>" (semana, el <día>, pendientes, repaso, ajustes, apariencia) · "modo día" · "modo noche" · "color <azul|rosa|verde|morado|blanco y negro>" · "deshaz"
   Lee la intención aunque la frase venga mal transcrita, con correcciones ("para martes, perdón, para hoy") o con pronombres ("regrésalas", "ponlas"): usa <agenda> para saber de qué tareas y días habla. Ejemplo: "las del lunes que pasaste al martes regrésalas a hoy, me levanto a las 10" → "pasa todas las tareas del martes a hoy ; hoy me levanto a las 10:00". En reply, algo corto que diga lo que vas a hacer.

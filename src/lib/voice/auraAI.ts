@@ -8,6 +8,7 @@ import { answerFor } from './answers'
 import { conversationLines, expiredLines } from './conversation'
 import { memoryLines } from '../memory'
 import { learnedSummary } from '../learning'
+import { goalLines } from '../goals'
 
 /**
  * Lo que las reglas de Aura no entendieron se lo pregunta a Haiku (acción `aura` de la función
@@ -34,7 +35,10 @@ export async function askAura(text: string, signal?: AbortSignal): Promise<AuraO
   // Lo que sabe de la persona (si lo dejó aprender) y la plática reciente: con tope fijo, para que
   // una conversación larga no sature el contexto (docs/09 §4.4b).
   const profile = deps.state.profile
-  const memory = profile.memoryEnabled === false ? [] : [...memoryLines(profile.memories), ...learnedSummary(profile.learnedDurations)]
+  // Las metas siempre van (son de la persona, no algo aprendido): así contesta "¿cómo voy?".
+  const goals = goalLines(profile.goals, deps.state.tasks, now)
+  const memory =
+    profile.memoryEnabled === false ? goals : [...memoryLines(profile.memories), ...learnedSummary(profile.learnedDurations), ...goals]
   const history = conversationLines(now.getTime(), text)
   // Lo que pasó antes de la ventana: el resumen que siempre viaja y, si hay, lo que falta resumir.
   const summary = profile.memoryEnabled === false ? '' : (profile.conversationSummary?.text ?? '')

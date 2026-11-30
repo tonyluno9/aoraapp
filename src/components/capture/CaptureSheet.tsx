@@ -75,7 +75,7 @@ function wait(ms: number): Promise<void> {
 
 /** Pedidos que cambian lo que ya tiene: dichos en la hoja, los hace Aura (no son tareas nuevas). */
 const AGENDA_KINDS = new Set<VoiceIntent['kind']>([
-  'replan', 'move-day', 'day-change', 'tidy-day', 'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift', 'undo',
+  'replan', 'move-day', 'day-change', 'tidy-day', 'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift', 'undo', 'goal', 'goals',
 ])
 
 interface CaptureSheetProps {

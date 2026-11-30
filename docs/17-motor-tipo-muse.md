@@ -77,6 +77,33 @@ Ahí está la ventaja de AORA.
   - Cuenta en la bolsa diaria de Aura y en el tope de costo.
   - La app trae lo nuevo al volver a abrirse (`refreshMemoryFromServer`, como mucho cada 3 h) antes de mandar sus cambios.
 
+## 3c. Fase B, hecha (30 nov 2026): metas que avanzan solas
+
+- **Qué es una meta** (`Goal` en `src/lib/types.ts`, lógica en `src/lib/goals.ts`):
+  - Un **hábito** ("gimnasio 3 veces por semana", "leer 20 minutos diario", "correr los martes y jueves").
+  - O un **proyecto** con fecha y, si se dijo, tiempo total ("aprobar cálculo para el 12 de diciembre, 10 horas en total").
+  - `parseGoal` entiende el ritmo, los minutos, los días, el total y la fecha (la fecha con el intérprete de siempre), y conserva los acentos.
+- **El motor** (`src/lib/goalEngine.ts`, `useGoalEngine` en `AppShell`), sin IA, una vez al día al abrir la app (4 s después, para que llegue lo del servidor):
+  - Cuenta las sesiones de la semana (lunes a domingo): hechas y agendadas. Las que se pasaron sin hacerse no cuentan.
+  - Acomoda las que faltan en días distintos, repartidas, en tus huecos (`planCaptured`: sin chocar, respetando el sueño). Cada una con fecha límite ese mismo día.
+  - El fin de semana ya acomoda la semana siguiente.
+  - Un proyecto con total sube el ritmo si va atrasado (`weeklyTarget`).
+  - La meta se marca **cumplida** sola al completar el total o pasar la fecha.
+  - Si agendó algo, Aura lo dice en una línea.
+- **Cómo se crea:**
+  - Por voz: "quiero ir al gym 3 veces por semana", "mi meta es…", "meta: …", "me propongo…", "quiero aprobar…", "quiero aprender…" (`GOAL_START`, o `GOAL_WANT` con un ritmo).
+  - Con Haiku: la orden "meta: …".
+  - En la pantalla **Metas** (`/metas`, con vista previa de cómo queda).
+  - Desde una nota "meta" del repaso nocturno ("Hacerla meta").
+  - "¿Cómo voy con mis metas?" contesta el avance y abre Metas. Todo se puede deshacer.
+- **Dónde se ve:**
+  - Inicio → "Tus metas" (avance de la semana con barra).
+  - Metas: avance, próximas sesiones, pausar o reanudar, borrar. Al borrar se quitan las sesiones que aún no pasan.
+  - Ajustes → Tú → Metas.
+  - La barra lateral en escritorio.
+- **Haiku las conoce:** Aura recibe "Meta: … · Esta semana: 1 de 3" y el repaso nocturno no las anota repetidas.
+- **Nube:** `preferences.goals` y `tasks.goal_id` (migración `4000`).
+
 ## 4. Orden propuesto
 
 | Fase | Qué | Costo aprox. por persona activa |

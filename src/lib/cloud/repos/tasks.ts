@@ -77,6 +77,7 @@ export function taskToRow(task: Task, userId: string): TaskRow {
     occurrence_date: isInstance && task.scheduledAt ? dayKey(task.scheduledAt) : null,
     completion_rule: ARRIVAL_TITLE.test(task.title) ? 'al_llegar' : 'manual',
     reminder_min: task.reminderMin ?? null,
+    goal_id: task.goalId ?? null,
     completed_at: task.status === 'completada' ? new Date().toISOString() : null,
   }
 }
@@ -112,5 +113,6 @@ export function taskFromRow(row: TaskRow): Task {
   const rule = recurrenceFromRow(row.recurrence)
   if (rule) task.recurrenceRule = rule
   if (row.reminder_min !== null) task.reminderMin = row.reminder_min
+  if (row.goal_id) task.goalId = row.goal_id
   return task
 }

@@ -67,7 +67,7 @@ const IMPORT_COLUMNS: Record<string, string[]> = {
   tasks: [
     'id', 'title', 'notes', 'category', 'priority', 'duration_min', 'duration_estimated', 'scheduled_at', 'deadline',
     'preferred_day', 'locked', 'source', 'place_id', 'attendance', 'resource_id', 'setup_min', 'teardown_min', 'parent_id',
-    'series_id', 'recurrence', 'occurrence_date', 'is_exception', 'completion_rule', 'reminder_min', 'completed_at',
+    'series_id', 'recurrence', 'occurrence_date', 'is_exception', 'completion_rule', 'reminder_min', 'completed_at', 'goal_id',
   ],
   sleep_logs: ['id', 'night_of', 'slept_at', 'woke_at', 'duration_min', 'quality', 'source'],
   location_reminders: ['id', 'task_id', 'place_id', 'trigger', 'radius_m', 'message', 'active', 'cooldown_min', 'valid_until'],
@@ -76,7 +76,7 @@ const IMPORT_COLUMNS: Record<string, string[]> = {
 const IMPORT_ORDER = ['places', 'resources', 'fixed_blocks', 'transport_modes', 'constraints', 'tasks', 'sleep_logs', 'location_reminders']
 const IMPORT_LIMITS: Record<string, number> = { tasks: 3000, places: 200, sleep_logs: 800 }
 const PROFILE_COLUMNS = ['display_name', 'age', 'timezone', 'occupation', 'sleep_target_min', 'sleep_start_min', 'wake_min', 'sleep_overrides', 'auto_complete_on_arrival', 'location_enabled', 'home_place_id', 'onboarded_at']
-const PREFERENCE_COLUMNS = ['theme', 'gap_min', 'focus_block_min', 'break_every_min', 'break_min', 'default_travel_min', 'arrival_buffer_min', 'preferred_windows', 'learned_durations', 'notification_settings', 'ai_enabled', 'ai_weekly_review', 'aura_memory', 'memory_enabled', 'aura_summary']
+const PREFERENCE_COLUMNS = ['theme', 'gap_min', 'focus_block_min', 'break_every_min', 'break_min', 'default_travel_min', 'arrival_buffer_min', 'preferred_windows', 'learned_durations', 'notification_settings', 'ai_enabled', 'ai_weekly_review', 'aura_memory', 'memory_enabled', 'aura_summary', 'goals']
 const AVAILABILITY_COLUMNS = ['days', 'start_min', 'end_min']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

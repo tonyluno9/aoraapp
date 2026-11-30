@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Pencil, Trash2 } from 'lucide-react'
 import { Button, Card, Input, Modal } from '@/components/ui'
 import { Toggle } from '@/components/ui/Toggle'
@@ -90,6 +91,11 @@ export function MemorySettings() {
                         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                           <span className="text-body text-text">{memory.text}</span>
                           {memory.source === 'notado' && <span className="text-micro text-accent">Aura lo notó en su repaso</span>}
+                          {memory.kind === 'meta' && (
+                            <Link to={`/metas?nueva=${encodeURIComponent(memory.text.replace(/^Estás\s+/i, ''))}`} className="w-fit text-micro text-accent underline underline-offset-4">
+                              Hacerla meta
+                            </Link>
+                          )}
                         </span>
                         <button
                           type="button"

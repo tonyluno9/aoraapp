@@ -61,6 +61,10 @@ export type VoiceIntent =
   | { kind: 'day-change'; updates: ProfileUpdate[] }
   /** "Acomódame hoy": lo de ese día que ya pasó o se encima va a sus horas libres. */
   | { kind: 'tidy-day'; dateISO: string }
+  /** "Quiero ir al gym 3 veces por semana": una meta que avanza sola (src/lib/goals.ts). */
+  | { kind: 'goal'; text: string }
+  /** "¿Cómo voy con mis metas?". */
+  | { kind: 'goals' }
   /**
    * Reorganizar lo que ya tiene con IA ("regrésalas a hoy y ponlas cuando esté disponible").
    * `updates`: lo del día que se aplica antes ("me levanto a las 10").
@@ -125,6 +129,7 @@ interface Screen {
 const SCREENS: Screen[] = [
   { to: '/semana', say: 'Aquí está tu semana', words: /\b(semana|calendario|agenda)\b/ },
   { to: '/pendientes', say: 'Aquí están tus pendientes', words: /\b(pendientes|sin acomodar|bandeja)\b/ },
+  { to: '/metas', say: 'Aquí están tus metas', words: /\b(metas|objetivos)\b/ },
   { to: '/repaso', say: 'Aquí está tu repaso', words: /\b(repaso|resumen|estadisticas)\b/ },
   { to: '/conexiones', say: 'Tus conexiones', words: /\b(conexiones|calendarios conectados)\b/ },
   { to: '/planes', say: 'Los planes', words: /\b(planes|suscripcion)\b/ },
@@ -266,6 +271,11 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
     return { kind: 'ai', text, fallback: { kind: 'say', text: 'Para recordarlo necesito conexión. Dímelo otra vez en un momento.' } }
   }
 
+  // Metas (docs/17 §3.3): "quiero ir al gym 3 veces por semana", "mi meta es leer diario",
+  // "meta: aprobar cálculo para el 12 de diciembre". Y "¿cómo voy con mis metas?".
+  if (GOALS_STATUS.test(folded)) return { kind: 'goals' }
+  if (GOAL_START.test(folded) || (GOAL_WANT.test(folded) && GOAL_RHYTHM.test(folded))) return { kind: 'goal', text }
+
   // "Recuérdame que…", "tengo que…", "hay que…", "apunta…": es algo que anotar, sin preguntar.
   // Si empieza con una orden ("mueve lo que tengo que hacer…"), no.
   const order = ORDER_START.test(folded)
@@ -330,6 +340,14 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
  */
 const ORDER_START =
   /^(?:(?:oye|aura|porfa|por favor|bueno|a ver|ahora)\s+)*(?:(?:acomoda|reacomoda|organiza|reorganiza|ordena|arregla|mueve|borra|elimina|cancela|reprograma|reagenda|pospon|aplaza|recorre|despeja|libera|vacia|regresa|devuelve|adelanta|atrasa)(?:me|te|la|las|lo|los|le|les|mel[ao]s?)?|pasa(?:me|las|los)?\s+(?:todo|todas|todos|las|los|mis)|cambia(?:me|las|los)?\s+(?:todo|todas|todos|mis))\b/
+
+/** "Mi meta es…", "nueva meta", "meta: …", "quiero aprobar…", "me propongo…". */
+const GOAL_START =
+  /^(?:(?:oye|aura|bueno|porfa|por favor)\s+)*(?:mi meta es|mi objetivo es|tengo (?:la|como) meta|nueva meta|meta\b|ponme (?:como |una )?meta|me propongo|quiero lograr|quiero (?:aprobar|aprender|bajar de peso|dejar de|prepararme para))\b/
+/** "Quiero…", "voy a…", "quiero empezar a…" con un ritmo: entonces es meta, no una tarea. */
+const GOAL_WANT = /^(?:(?:oye|aura|bueno)\s+)*(?:quiero|voy a|quisiera|me gustaria|tengo que)\b/
+const GOAL_RHYTHM = /\b(?:\d+|una|dos|tres|cuatro|cinco|seis|siete)\s+(?:veces|dias)\s+(?:a la|por|cada|en la|a|x|de la)\s+semana\b|\b(?:todos los dias|diario|diariamente|cada dia|entre semana)\b/
+const GOALS_STATUS = /\b(?:como voy|como van|que tal voy|que tal van|mi avance|mis avances)\b.*\bmetas?\b|^(?:mis metas|muestrame mis metas|ver mis metas|abre mis metas)$/
 
 /** Datos para que Aura los recuerde u olvide (no "recuérdame…", que es una tarea). */
 const MEMORY_START =

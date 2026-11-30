@@ -19,6 +19,8 @@ import { applyDayChange, describeDayChange, findSlot, moveDayTasks, tidyDay } fr
 import { describeProfileUpdate } from '../profile'
 import { clearExpired, recordTurn } from './conversation'
 import { applyMemoryChanges } from '../memory'
+import { describeGoal, goalProgress, parseGoal } from '../goals'
+import { createGoal } from '../goalEngine'
 
 /** Tras «Aura» sin pedido, cuánto espera antes de volver a esperar su nombre. */
 const AWAKE_MS = 8000
@@ -313,6 +315,51 @@ export function useVoiceAssistant(): void {
         navigate('/semana')
         playCue('oido')
         return { text: `${before}Lo reviso en tu semana y te propongo cómo acomodarlas.`, fallbackLine: 'respuesta-en-pantalla' }
+      }
+      case 'goal': {
+        // Una meta que avanza sola (docs/17 §3.3): se crea y se agenda lo de esta semana ya.
+        const draft = parseGoal(intent.text)
+        if (!draft) {
+          playCue('duda')
+          return { text: 'No entendí qué meta es. Dime algo como "quiero ir al gym 3 veces por semana".' }
+        }
+        const created = createGoal(draft)
+        rememberUndo(() => {
+          created.undo()
+          return `Quité la meta ${draft.title}`
+        })
+        navigate('/metas')
+        playCue('listo')
+        const sessions = created.plan.tasks
+          .slice(0, 3)
+          .map((task) => `${toDate(task.scheduledAt as string).toLocaleDateString('es-MX', { weekday: 'long' })} a las ${formatTime(task.scheduledAt as string)}`)
+        const placed = created.plan.tasks.length
+        const list =
+          placed > 3
+            ? `${sessions.join(', ')} y ${placed - 3} más`
+            : sessions.length > 1
+              ? `${sessions.slice(0, -1).join(', ')} y ${sessions[sessions.length - 1]}`
+              : sessions[0]
+        return {
+          text: `Listo, tu meta: ${describeGoal(created.goal)}. ${
+            placed ? `Ya te agendé ${placed === 1 ? 'una sesión' : `${placed} sesiones`}: ${list}.` : 'Esta semana ya no hay huecos; la empiezo la que viene.'
+          } Cada semana acomodo las que falten.`,
+          undo: true,
+          fallbackLine: 'respuesta-en-pantalla',
+        }
+      }
+      case 'goals': {
+        navigate('/metas')
+        const active = (store.profile.goals ?? []).filter((goal) => goal.status === 'activa')
+        if (!active.length) return { text: 'Aún no tienes metas. Dime, por ejemplo, "quiero ir al gym 3 veces por semana".' }
+        const now = new Date()
+        return {
+          text: active
+            .slice(0, 3)
+            .map((goal) => `${goal.title}: ${goalProgress(goal, store.tasks, now).line}`)
+            .join('. '),
+          fallbackLine: 'respuesta-en-pantalla',
+        }
       }
       case 'tidy-day': {
         // "Acomódame hoy": lo que ya pasó sin hacerse o se encima va a sus horas libres; sin IA.

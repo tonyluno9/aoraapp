@@ -18,6 +18,7 @@ import { AssistantOverlay } from '@/components/voice/Assistant'
 import { useVoiceAssistant } from '@/lib/voice/useVoiceAssistant'
 import { Tour } from '@/components/tour/Tour'
 import { DeepSetup } from '@/components/tour/DeepSetup'
+import { useGoalEngine } from '@/lib/useGoalEngine'
 
 export function AppShell() {
   const location = useLocation()
@@ -44,6 +45,8 @@ export function AppShell() {
     const timer = window.setTimeout(() => setTour(true), 1200)
     return () => window.clearTimeout(timer)
   }, [tourDone, captureOpen, location.pathname, setTour])
+  // Las metas avanzan solas (docs/17 §3.3): una vez al día agenda lo que falta de la semana.
+  useGoalEngine(authed && onboarded)
   // Ubicación (solo si la persona la activó) y avisos con la app abierta.
   useLocationEngine()
   useNotifications()
