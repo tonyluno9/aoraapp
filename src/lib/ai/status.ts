@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { devHeaders } from '../cloud/mode'
 import type { AIAction, AIQuotaInfo } from '../../../supabase/functions/_shared/contracts.ts'
 
 /**
@@ -62,6 +63,8 @@ export function checkQuota(
   state: Pick<AIStatusState, 'quota' | 'blockedUntil'>,
   now: Date = new Date(),
 ): QuotaCheck {
+  // Pruebas del dueño sin límite (solo en desarrollo, con VITE_DEV_QUOTA_TOKEN): el servidor decide.
+  if (Object.keys(devHeaders()).length) return { ok: true }
   if (state.blockedUntil && new Date(state.blockedUntil).getTime() > now.getTime()) {
     return { ok: false, reason: 'blocked', resetsAt: state.blockedUntil }
   }

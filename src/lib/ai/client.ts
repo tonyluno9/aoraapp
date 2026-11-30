@@ -7,7 +7,7 @@ import type {
   AISuccess,
 } from '../../../supabase/functions/_shared/contracts.ts'
 import { AI_MAX_TEXT_CHARS } from '../../../supabase/functions/_shared/contracts.ts'
-import { CLOUD_ENABLED, SUPABASE_ANON_KEY, functionsUrl } from '../cloud/mode'
+import { CLOUD_ENABLED, SUPABASE_ANON_KEY, devHeaders, functionsUrl } from '../cloud/mode'
 import { getAccessToken } from '../cloud/supabase'
 
 /**
@@ -106,6 +106,7 @@ export async function callAI<A extends AIAction>(
         Authorization: `Bearer ${token}`,
         apikey: SUPABASE_ANON_KEY,
         'Content-Type': 'application/json',
+        ...devHeaders(),
       },
       body: JSON.stringify({ ...request, ...(text !== undefined ? { text } : {}) }),
       signal: controller.signal,

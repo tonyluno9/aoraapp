@@ -109,7 +109,7 @@ Deno.serve(
     const key = await vozCacheKey(text, parsed.data.tono, voiceId, model)
 
     // La cuota revisa el plan y el límite por minuto aunque la frase ya esté guardada.
-    const quota = await consumeQuota(auth.id, 'voz')
+    const quota = await consumeQuota(auth.id, 'voz', { req })
     if (!quota.ok) {
       throw new HttpError(429, 'quota_exceeded', 'Por hoy uso la voz del teléfono; mañana vuelve la voz de AORA.', {
         resets_at: quota.resets_at ?? null,

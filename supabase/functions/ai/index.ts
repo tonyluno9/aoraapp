@@ -237,7 +237,7 @@ Deno.serve(
         if (action === 'aura') {
           return failure(req, 422, { ok: false, error: 'off_topic', message_es: OFF_TOPIC_MESSAGE })
         }
-        await consumeQuota(auth.id, 'frase')
+        await consumeQuota(auth.id, 'frase', { req })
         const blockedUntil = await registerStrike(auth.id, `prefiltro_${pre.kind}`)
         await logUsage({ userId: auth.id, action, model: null, status: 'off_topic', parserConfidence: body.parser?.confidence })
         return failure(req, 422, {
@@ -252,7 +252,7 @@ Deno.serve(
     // 5. Límite por minuto, cuota de la bolsa y topes de costo.
     const model = defaultModel()
     const bucket = bucketFor(action)
-    const decision = await consumeQuota(auth.id, action, { estimatedCost: maxCallCost(action, model) })
+    const decision = await consumeQuota(auth.id, action, { estimatedCost: maxCallCost(action, model), req })
     if (!decision.ok) {
       const quotaError = quotaFailure(decision)
       await logUsage({
@@ -360,7 +360,7 @@ Deno.serve(
     const wants = (finalResult !== null && wantsEscalation(finalResult)) || failedTwice
     if (actionAllows && wants && body.options?.allowEscalation !== false && !isOffTopic(finalResult)) {
       const sonnetModel = escalationModel()
-      const escalationDecision = await consumeQuota(auth.id, 'escalation', { estimatedCost: maxCallCost(action, sonnetModel) })
+      const escalationDecision = await consumeQuota(auth.id, 'escalation', { estimatedCost: maxCallCost(action, sonnetModel), req })
       if (escalationDecision.ok) {
         try {
           const sonnet = await runModel({ action, model: sonnetModel, baseContent, validation, timeoutMs: SONNET_TIMEOUT_MS })

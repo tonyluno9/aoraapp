@@ -1,6 +1,6 @@
 import type { FixedBlock } from './types'
 import type { ScheduleDraft } from './onboarding'
-import { CLOUD_ENABLED, SUPABASE_ANON_KEY, SUPABASE_URL, functionsUrl } from './cloud/mode'
+import { CLOUD_ENABLED, SUPABASE_ANON_KEY, SUPABASE_URL, devHeaders, functionsUrl } from './cloud/mode'
 import { getAccessToken } from './cloud/supabase'
 import type { HorarioBlock } from '../../supabase/functions/_shared/logic/horario.ts'
 
@@ -83,7 +83,7 @@ export async function importSchedule(file: File): Promise<ImportResult> {
   try {
     const response = await fetch(functionsUrl('horario'), {
       method: 'POST',
-      headers: { Authorization: `Bearer ${jwt}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${jwt}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json', ...devHeaders() },
       body: JSON.stringify(prepared),
       signal: controller.signal,
     })

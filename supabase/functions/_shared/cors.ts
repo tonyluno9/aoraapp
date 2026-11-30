@@ -9,13 +9,18 @@ const DEFAULT_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173']
 export function allowedOrigins(): string[] {
   const raw = env('ALLOWED_ORIGINS')
   const list = raw ? raw.split(',').map((origin) => origin.trim().replace(/\/+$/, '')).filter(Boolean) : []
-  return list.length > 0 ? list : DEFAULT_ORIGINS
+  // Pruebas del dueño (devQuota.ts): mientras exista DEV_QUOTA_TOKEN, también los orígenes de
+  // DEV_EXTRA_ORIGINS (un servidor local en otro puerto). Al quitar el secreto, desaparecen.
+  const extra = env('DEV_QUOTA_TOKEN')
+    ? (env('DEV_EXTRA_ORIGINS') ?? '').split(',').map((origin) => origin.trim().replace(/\/+$/, '')).filter((origin) => /^http:\/\/localhost:\d+$/.test(origin))
+    : []
+  return [...(list.length > 0 ? list : DEFAULT_ORIGINS), ...extra]
 }
 
 export function corsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get('origin')
   const headers: Record<string, string> = {
-    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+    'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-aora-dev',
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',

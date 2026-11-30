@@ -124,7 +124,7 @@ Deno.serve(
     if (apiKey && withCoords.length > 0) {
       const unorderedPairs = new Set(withCoords.map((item) => [item.from.id, item.to.id].sort().join('|')))
       const quotaAction = departureAt ? 'travel_traffic' : 'travel'
-      const decision = await consumeQuota(auth.id, quotaAction, { amount: unorderedPairs.size })
+      const decision = await consumeQuota(auth.id, quotaAction, { amount: unorderedPairs.size, req })
       if (decision.ok) {
         const ttlMs = Math.max(1, envNumber('TRAVEL_CACHE_TTL_HOURS', 24)) * 3_600_000
         let failed = false

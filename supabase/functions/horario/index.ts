@@ -53,7 +53,7 @@ Deno.serve(
     if (!parsed.success) throw new HttpError(400, 'bad_request', 'Sube una foto (JPG o PNG) o un PDF de tu horario.')
     if (!anthropicConfigured()) throw new HttpError(503, 'not_configured', 'Leer horarios todavía no está disponible.')
 
-    const quota = await consumeQuota(auth.id, 'horario')
+    const quota = await consumeQuota(auth.id, 'horario', { req })
     if (!quota.ok) {
       throw new HttpError(429, 'quota_exceeded', 'Por hoy ya leí varios horarios. Ajústalo a mano o inténtalo mañana.', {
         resets_at: quota.resets_at ?? null,

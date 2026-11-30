@@ -2,6 +2,7 @@
  * Cuotas, límite por minuto, topes de costo y bloqueos (docs/04 §7 y §8), sobre las funciones
  * SQL security definer de la migración 0400. Todo es atómico en Postgres.
  */
+import { devUnlimited } from './devQuota.ts'
 import { envNumberOrNull } from './env.ts'
 import { log } from './log.ts'
 import type { QuotaDecision } from './logic/quota.ts'
@@ -20,8 +21,10 @@ export function globalCostCap(): number | null {
 export async function consumeQuota(
   userId: string,
   action: string,
-  options: { estimatedCost?: number; amount?: number } = {},
+  options: { estimatedCost?: number; amount?: number; req?: Request } = {},
 ): Promise<QuotaDecision> {
+  // Pruebas del dueño sin límite (devQuota.ts): no se cuenta nada.
+  if (devUnlimited(options.req)) return { ok: true, bucket: action, remaining: 9999 }
   const { data, error } = await supabaseAdmin().rpc('consume_quota', {
     p_user: userId,
     p_action: action,

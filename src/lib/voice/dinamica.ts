@@ -1,4 +1,4 @@
-import { CLOUD_ENABLED, SUPABASE_ANON_KEY, functionsUrl } from '@/lib/cloud/mode'
+import { CLOUD_ENABLED, SUPABASE_ANON_KEY, devHeaders, functionsUrl } from '@/lib/cloud/mode'
 import { getAccessToken } from '@/lib/cloud/supabase'
 import { findLine, type Frase } from './frases'
 
@@ -132,7 +132,7 @@ async function fromServer(speech: string, tono: VozTono): Promise<Blob | null> {
   try {
     const response = await fetch(functionsUrl('voz'), {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY, 'Content-Type': 'application/json', ...devHeaders() },
       body: JSON.stringify({ text: speech, tono }),
       signal: controller.signal,
     })

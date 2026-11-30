@@ -1,5 +1,5 @@
 import type { FunctionFailure } from '../../../supabase/functions/_shared/contracts.ts'
-import { CLOUD_ENABLED, SUPABASE_ANON_KEY, functionsUrl } from './mode'
+import { CLOUD_ENABLED, SUPABASE_ANON_KEY, devHeaders, functionsUrl } from './mode'
 import { getAccessToken } from './supabase'
 
 export type FunctionResult<T> = T | FunctionFailure
@@ -39,6 +39,7 @@ export async function callFunction<T extends { ok: true }>(
         Authorization: `Bearer ${token}`,
         apikey: SUPABASE_ANON_KEY,
         ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...devHeaders(),
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: controller.signal,
