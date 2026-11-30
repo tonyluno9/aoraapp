@@ -1,8 +1,7 @@
 import { NavLink } from 'react-router-dom'
-import { Mic } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { CapacityRing } from '@/components/brand/CapacityRing'
-import { Button } from '@/components/ui'
+import { AssistantPill } from '@/components/voice/Assistant'
 import { NAV_ITEMS } from './navItems'
 import { cn } from '@/lib/cn'
 import { formatDuration } from '@/lib/dates'
@@ -11,18 +10,15 @@ import type { DayCapacity } from '@/lib/capacity'
 
 interface SidebarProps {
   today: DayCapacity
-  onCapture: () => void
 }
 
-export function Sidebar({ today, onCapture }: SidebarProps) {
+export function Sidebar({ today }: SidebarProps) {
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface px-4 py-6 nav:flex">
       <Logo />
 
-      <Button variant="primary" fullWidth onClick={onCapture}>
-        <Mic size={16} aria-hidden="true" />
-        Capturar
-      </Button>
+      {/* El asistente que escucha reemplaza el botón "Capturar" (docs/09 §4.4). */}
+      <AssistantPill />
 
       <nav className="flex flex-col gap-1" aria-label="Navegación principal">
         {NAV_ITEMS.map((item) => (

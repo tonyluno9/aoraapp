@@ -28,7 +28,7 @@ AORA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las lla
 | Suscripciones push | `push_subscriptions` | Baja | Notificar | Servicio push del navegador (endpoint) | Hasta desuscribir o fallar |
 | Datos de pago | Proveedor de pago | Crítica | Cobrar Pro | Proveedor de pago (AORA solo guarda `billing_customer_id`) | Según el proveedor |
 | Texto que dijiste o escribiste | **No se guarda en el servidor** | Personal | Interpretar | Anthropic, solo si hubo llamada a IA | Tránsito |
-| Audio | **No se guarda ni se envía a AORA** | Personal | Dictado | Reconocimiento del navegador (Google / Apple según el navegador) | Lo decide el navegador |
+| Audio | **No se guarda ni se envía a AORA** | Personal | Dictado y asistente Aura | Reconocimiento del navegador (Google / Apple según el navegador). Con **Escuchar siempre** encendido, el navegador escucha mientras la app está abierta y a la vista; si el navegador reconoce en el equipo (`processLocally`), el audio no sale de ahí | Lo decide el navegador. Las respuestas en voz alta las dice el navegador (speechSynthesis), sin salir a internet desde la app |
 
 ## 2. Seguridad por filas (RLS)
 

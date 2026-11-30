@@ -35,7 +35,7 @@ interface Recognition {
 
 type RecognitionConstructor = new () => Recognition
 
-function getConstructor(): RecognitionConstructor | null {
+export function getConstructor(): RecognitionConstructor | null {
   if (typeof window === 'undefined') return null
   const scope = window as unknown as {
     SpeechRecognition?: RecognitionConstructor

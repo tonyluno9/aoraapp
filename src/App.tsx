@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { ToastProvider } from '@/components/ui'
@@ -22,6 +23,8 @@ import { AccountSettings, AppearanceSettings, NotificationsSettings, PlanSetting
 import { useAppStore } from '@/store/useAppStore'
 import { useThemeSync } from '@/lib/theme'
 import { usePaletteSync } from '@/lib/palettes'
+import { DEV_TOOLS_ENABLED } from '@/lib/devTools'
+import { DevSettings } from '@/screens/settings/DevSettings'
 
 function Start() {
   const onboarded = useAppStore((state) => state.onboarded)
@@ -36,6 +39,13 @@ export default function App() {
   useThemeSync(theme)
   const palette = useAppStore((state) => state.palette)
   usePaletteSync(palette)
+  // Pro de prueba (Ajustes → Desarrollador): si la nube trae el plan real, se vuelve a poner.
+  const planOverride = useAppStore((state) => state.planOverride)
+  const plan = useAppStore((state) => state.user.plan)
+  const setPlanForTesting = useAppStore((state) => state.setPlanForTesting)
+  useEffect(() => {
+    if (planOverride && plan !== planOverride) setPlanForTesting(planOverride)
+  }, [planOverride, plan, setPlanForTesting])
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter
@@ -76,6 +86,7 @@ export default function App() {
                 <Route path="apariencia" element={<AppearanceSettings />} />
                 <Route path="plan" element={<PlanSettings />} />
                 <Route path="cuenta" element={<AccountSettings />} />
+                {DEV_TOOLS_ENABLED && <Route path="desarrollador" element={<DevSettings />} />}
                 <Route path="*" element={<Navigate to="/ajustes" replace />} />
               </Route>
             </Route>

@@ -2,7 +2,7 @@
 
 Fecha: 29 de noviembre de 2026. Fuente de verdad: [`00-decisiones.md`](00-decisiones.md). Patrones de otras apps: [`investigacion-apps.md`](investigacion-apps.md). Límites y cuotas: [`07-modelo-de-negocio.md`](07-modelo-de-negocio.md).
 
-**Regla de este documento:** se conserva la identidad actual (fondo oscuro, acento morado `#8B82F0`, anillo de carga, Inter en dos pesos) y se mejora. Se agrega un tema claro con los **mismos nombres de tokens**. No se copia la apariencia de ninguna otra app.
+**Regla de este documento:** se conserva la identidad actual (fondo oscuro, acento morado `#8B82F0`, anillo de carga) y se mejora. La letra cambió el 29 de noviembre de 2026: Host Grotesk en dos pesos para leer y Atkinson Hyperlegible Mono para lo medido (porcentajes, horas, duraciones), en lugar de Inter. Se agrega un tema claro con los **mismos nombres de tokens**. No se copia la apariencia de ninguna otra app.
 
 ---
 
@@ -189,6 +189,40 @@ Dos columnas iguales arriba (captura y semana), y abajo lo que sigue y la lista 
 | Sin conexión | Igual que listo | "Sin conexión: entiendo lo básico sin internet" |
 
 Área tocable mínima de 48 × 48 px en todo control; el micrófono la rebasa por mucho.
+
+> Desde el 29 de noviembre de 2026 el círculo de Inicio es el aro del asistente (§4.4). La hoja de captura sigue dictando como dice esta tabla.
+
+### 4.5 Bienvenida personalizada (hecha el 29 de noviembre de 2026)
+
+`/bienvenida` (`src/screens/WelcomeScreen.tsx`) sigue la propuesta de `investigacion-bienvenida-precios-diseno.md` §1.4: inicio (el logo se dibuja, tema en vivo, términos de ejemplo), **¿Quién eres?** (nombre y hasta dos ocupaciones), **tu horario** (ya lleno según la ocupación, con un reloj de 24 h que se mueve al cambiar las respuestas), **tu sueño**, **dónde y cómo te mueves**, **tu semana en una frase** (intérprete local, sin IA ni cuota) y **Armando tu semana**: líneas con lo que la app hace de verdad y la revelación de los siete aros. Luego `/entrar` para guardar (cuenta o sin cuenta). Todo se puede saltar ("Omitir", "Personalizar más tarde"), y si se cierra a medias regresa donde se quedó (`aoraa-onboarding`). Al terminar se quitan los datos de demostración y se marca el horario como configurado.
+
+Pendiente de la propuesta: la pantalla de Google Calendar, la tarjeta previa al permiso de avisos, los enlaces a Términos y Aviso de privacidad reales y la tarjeta "Tu perfil: 3 de 5 listos" en Inicio.
+
+### 4.4 Aura, el asistente que escucha
+
+El micrófono es el logo: el aro lleno a la mitad. Con la escucha encendida, el arco sigue el volumen de la voz: en silencio queda un punto, y mientras más fuerte se oye, más se llena. Quieto (apagado), es el logo.
+
+- **Su nombre la despierta:** «Aura». Solo cuenta al **principio de una frase** ("Aura, muéstrame mi calendario"; también "oye, Aura…"). A media plática no hace nada. Tocar el aro equivale a decir «Aura». (Primero fue «ahora», pero es una palabra demasiado común en español.)
+- **Qué hace con lo que sigue** (`src/lib/voice/commands.ts`, sin IA):
+  - Ir a una pantalla: "muéstrame mi calendario", "abre pendientes", "ve a ajustes", "abre apariencia", "mi día", "mañana", "muestra mis pendientes del lunes" (abre ese día).
+  - Cambiar cómo se ve: "cambia la aplicación a tono azul" (azul, rosa, blanco y negro, morado, verde, Aurora, Océano, Atardecer), "modo día", "modo noche", "modo automático".
+  - Borrar: "límpiame mi semana" (hoy y los próximos 6 días), "borra todos los pendientes" (los sin acomodar), "borra todo", "borra la tarea del dentista". Siempre se puede deshacer: "Aura, deshaz" o el botón Deshacer de la pastilla.
+  - Marcar hecha: "marca como hecha la práctica de programación", "ya terminé el reporte".
+  - Preguntar: "¿me cabe el cine el jueves?", "qué tengo mañana" → asistente de la semana.
+  - "Deja de escuchar" apaga la escucha; "nada" o "cancela" vuelve a esperar.
+  - Todo lo demás se captura como tareas (abre la hoja con el texto ya interpretado).
+- **Contesta en voz alta** ("Aquí está tu semana", "Borré 5 tareas de tu semana") con la voz del navegador. Se apaga en Ajustes → Preferencias.
+- **Cuándo escucha:** solo con la app abierta y a la vista, y solo si la persona encendió **Escuchar siempre** (Ajustes → Preferencias, o tocando el aro la primera vez: el navegador pide permiso). Se pausa mientras la hoja de captura usa el micrófono.
+- **Un solo lugar:** ya no hay botón "Capturar" en la barra superior ni en la lateral. En escritorio, la barra lateral muestra el aro vivo con su estado; en móvil, el centro de la barra inferior es el aro (en Inicio se oculta porque está el grande). Lo que oye y lo que hizo ("Tu semana") aparece abajo, en una pastilla, en cualquier pantalla.
+
+| Estado | Aro | Texto |
+| --- | --- | --- |
+| Apagado | Logo quieto | "Toca el aro y te escucho" |
+| Esperando «Aura» | Sigue la voz | "Di «Aura» y lo que necesitas" |
+| Atento | Sigue la voz, pista más encendida | Lo que va oyendo, o "Dime…" |
+| En pausa | Logo quieto | "En pausa" |
+| Sin permiso | Logo quieto | "No tengo permiso del micrófono" |
+| Sin soporte (Firefox) | Logo quieto; tocar abre la captura escrita | "Este navegador no escucha" |
 
 ---
 
@@ -662,7 +696,7 @@ La persona no elige color por color: escoge un **estilo** en Ajustes → Aparien
 
 - **No escribir colores hexadecimales en componentes** (regla vigente del README). Todo sale de tokens.
 - **No agregar colores nuevos** más allá de `lineStrong` y `scrim`. Traslado = borde punteado neutro; máquina = trama en `accent`; sueño = trama en `line`; sobrecarga = `warn`.
-- **Tipografía sin cambios:** Inter 400 y 500, cinco tamaños. El número grande del anillo de la semana usa `text-title`.
+- **Tipografía:** Host Grotesk 400 y 500, cinco tamaños. Lo medido (porcentajes, horas, duraciones) va en Atkinson Hyperlegible Mono con la clase `measured`; nunca en títulos, etiquetas ni botones. El número grande del anillo de la semana va en `measured` a 36 px.
 - **El anillo es la marca:** cualquier medida de carga (día, semana, sueño contra meta en Repaso) se dibuja con `CapacityRing` o una variante de la misma geometría, no con barras de otro estilo. Las barras quedan solo para el medidor de cuota y las noches del repaso.
 - **Las cifras de la frase del tablero las calcula la app** (`capacity.ts`); la IA no interviene en Inicio.
 

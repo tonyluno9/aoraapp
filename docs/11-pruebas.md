@@ -183,3 +183,15 @@ Modo nube con las llaves del paso correspondiente de [10](10-puesta-en-marcha.md
 - Job nuevo `deno` (confirmar tras implementación): `denoland/setup-deno` → `deno test -A supabase/functions/tests`.
 - Job opcional `db`: `supabase/setup-cli` → `supabase start` → `supabase test db` (más lento; se puede correr solo en PRs que tocan `supabase/`).
 - `deploy.yml` no publica si falla `npm test` (ya es así).
+
+## 10. Herramientas de desarrollador
+
+Ajustes → **Desarrollador** (`src/screens/settings/DevSettings.tsx`) aparece con `npm run dev`, con `VITE_DEV_TOOLS=true` en el build, o en cualquier copia abriendo una vez `?dev=1` (se quita con `?dev=0`). Todo es local:
+
+- **Plan Pro para pruebas:** pone `user.plan = 'pro'` en este navegador. Con cuenta en la nube, el servidor sigue contando el plan real.
+- **Contador de IA:** vuelve a dejar las frases con IA del día.
+- **Ver la bienvenida otra vez:** bienvenida, entrada y horario sin borrar datos.
+- **Borrar todas las tareas:** con Deshacer.
+- **Empezar de cero:** borra todo lo de AORA en el navegador (`aoraa-*`, incluida la sesión) y abre la bienvenida.
+
+Para probar Aura sin micrófono, en desarrollo: `window.__aoraVoz('Aura, muéstrame mi semana')` en la consola.

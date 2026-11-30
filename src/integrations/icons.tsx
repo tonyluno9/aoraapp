@@ -125,7 +125,7 @@ export function MonogramGlyph({ letter, className }: GlyphProps & { letter: stri
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <circle cx="12" cy="12" r="9" {...STROKE} />
-      <text x="12" y="16.2" textAnchor="middle" fontSize="11.5" fontWeight="500" fill="currentColor" fontFamily="Inter, system-ui, sans-serif">
+      <text x="12" y="16.2" textAnchor="middle" fontSize="11.5" fontWeight="500" fill="currentColor" fontFamily="Host Grotesk, system-ui, sans-serif">
         {letter}
       </text>
     </svg>

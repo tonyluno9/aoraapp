@@ -1,21 +1,20 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { Mic } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { ListeningRing } from '@/components/brand/ListeningRing'
+import { VOICE_COPY, isLive, useAssistantPress } from '@/components/voice/Assistant'
+import { useVoiceStore } from '@/store/useVoiceStore'
 import { cn } from '@/lib/cn'
 import { HOME_PATH, MOBILE_NAV } from './navItems'
 
-interface BottomNavProps {
-  /** Toca el micrófono: abre la captura dictando. */
-  onCapture: () => void
-}
-
 /**
- * Inicio · Semana · (micrófono) · Pendientes · Tú (docs/09 §3.2). En Inicio el micrófono
- * del centro se oculta porque ya está el grande.
+ * Inicio · Semana · (el aro) · Pendientes · Tú (docs/09 §3.2). El centro es el asistente que
+ * escucha (docs/09 §4.4); en Inicio se oculta porque ya está el aro grande.
  */
-export function BottomNav({ onCapture }: BottomNavProps) {
+export function BottomNav() {
   const location = useLocation()
   const onHome = location.pathname === HOME_PATH || location.pathname === '/capturar'
+  const status = useVoiceStore((state) => state.status)
+  const press = useAssistantPress()
 
   return (
     <nav
@@ -30,11 +29,11 @@ export function BottomNav({ onCapture }: BottomNavProps) {
         {!onHome && (
           <button
             type="button"
-            onClick={onCapture}
-            aria-label="Dictar una tarea"
-            className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full border-4 border-ink bg-accent bg-accent-gradient text-ink shadow-modal transition-transform duration-150 ease-out active:scale-95"
+            onClick={press}
+            aria-label={VOICE_COPY[status].action}
+            className="-mt-7 flex h-16 w-16 items-center justify-center rounded-full border-4 border-ink bg-surface shadow-modal transition-transform duration-150 ease-out active:scale-95"
           >
-            <Mic size={22} aria-hidden="true" />
+            <ListeningRing size={44} live={isLive(status)} awake={status === 'atento'} />
           </button>
         )}
       </div>

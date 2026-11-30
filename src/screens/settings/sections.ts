@@ -13,7 +13,9 @@ import {
   Sparkles,
   UserRound,
   Wallet,
+  Wrench,
 } from 'lucide-react'
+import { DEV_TOOLS_ENABLED } from '@/lib/devTools'
 import type { LucideIcon } from 'lucide-react'
 import { useAppStore } from '@/store/useAppStore'
 import { THEME_LABEL } from '@/lib/theme'
@@ -61,6 +63,10 @@ export const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = 
       { to: '/ajustes/cuenta', label: 'Cuenta', icon: Wallet },
     ],
   },
+  // Solo en desarrollo o con ?dev=1 (src/lib/devTools.ts).
+  ...(DEV_TOOLS_ENABLED
+    ? [{ title: 'Pruebas', items: [{ to: '/ajustes/desarrollador', label: 'Desarrollador', icon: Wrench }] }]
+    : []),
 ]
 
 /** El resumen corto a la derecha de cada sección ("4", "Coche en taller", "Sistema"). */
@@ -90,6 +96,7 @@ export function useSettingsSummaries(): Record<string, string> {
     '/ajustes/apariencia': THEME_LABEL[theme],
     '/conexiones': connected > 0 ? `${connected} activas` : '',
     '/ajustes/plan': user.plan === 'pro' ? 'Pro' : 'Gratis',
+    '/ajustes/desarrollador': user.plan === 'pro' ? 'Pro de prueba' : '',
   }
 }
 

@@ -30,6 +30,7 @@ import {
   type ScheduleResult,
 } from '@/lib/scheduler'
 import { dayKey, toDate } from '@/lib/dates'
+import type { OnboardingAnswers } from '@/lib/onboarding'
 import { uid } from '@/lib/id'
 import { isThemePreference, type ThemePreference } from '@/lib/theme'
 import { DEFAULT_PALETTE, isPaletteId, type PaletteId } from '@/lib/palettes'
@@ -99,6 +100,15 @@ interface AppState {
   theme: ThemePreference
   /** Estilo de color (Classic, Sakura, Ónix…): aros, logo y acentos. */
   palette: PaletteId
+  /**
+   * Escuchar siempre con la app abierta (docs/09 §4.4): el aro oye su nombre, «Aura», y lo que
+   * sigue. Apagado hasta que la persona lo enciende la primera vez (el navegador pide permiso).
+   */
+  voiceAlways: boolean
+  /** Aura contesta en voz alta lo que hizo ("Aquí está tu semana"). */
+  voiceReplies: boolean
+  /** Plan forzado desde Ajustes → Desarrollador; gana al que llega de la nube. null: el real. */
+  planOverride: 'gratis' | 'pro' | null
   /** Lugares donde la persona pidió "No preguntar otra vez aquí" al llegar. */
   arrivalMutedPlaceIds: string[]
   authed: boolean
@@ -109,6 +119,13 @@ interface AppState {
   updateUser: (patch: { name?: string; email?: string }) => void
   signOut: () => void
   finishOnboarding: () => void
+  /** Solo para probar: vuelve a mostrar bienvenida, entrada y horario, sin borrar datos. */
+  restartOnboarding: () => void
+  /**
+   * Guarda lo que contestó en la bienvenida. Quita los datos de demostración (tareas, lugares y
+   * conexiones de ejemplo) para que la semana sea la suya; lo que ya era suyo se queda.
+   */
+  applyOnboarding: (answers: OnboardingAnswers) => void
   finishScheduleSetup: () => void
 
   addTask: (task: Omit<Task, 'id'>) => Task
@@ -140,6 +157,13 @@ interface AppState {
   removeTransport: (mode: TransportModeId) => void
   setTheme: (theme: ThemePreference) => void
   setPalette: (palette: PaletteId) => void
+  setVoiceAlways: (on: boolean) => void
+  setVoiceReplies: (on: boolean) => void
+  /** Solo para probar (Ajustes → Desarrollador): el plan local, sin cobro. */
+  setPlanForTesting: (plan: 'gratis' | 'pro') => void
+  /** Quita varias tareas de una vez y devuelve las quitadas, para poder deshacer. */
+  removeTasks: (ids: string[]) => Task[]
+  restoreTasks: (tasks: Task[]) => void
   muteArrivalPlace: (placeId: string) => void
   unmuteArrivalPlace: (placeId: string) => void
   addResource: (resource: Omit<Resource, 'id'>) => Resource
@@ -212,6 +236,9 @@ export const useAppStore = create<AppState>()(
       ...initialState(),
       theme: 'sistema' as ThemePreference,
       palette: DEFAULT_PALETTE as PaletteId,
+      voiceAlways: false,
+      voiceReplies: true,
+      planOverride: null as 'gratis' | 'pro' | null,
       arrivalMutedPlaceIds: [] as string[],
       authed: false,
       onboarded: false,
@@ -234,6 +261,54 @@ export const useAppStore = create<AppState>()(
 
       signOut: () => set({ authed: false }),
       finishOnboarding: () => set({ onboarded: true }),
+      restartOnboarding: () => set({ onboarded: false, authed: false, scheduleConfigured: false }),
+
+      applyOnboarding: (answers) =>
+        set((state) => {
+          const demo = state.tasks.some((task) => task.id.startsWith('seed-'))
+          const stamp = Date.now().toString(36)
+          const places = answers.places
+            ? answers.places.map((place, index) => ({
+                id: `place-${stamp}-${index}`,
+                name: place.name,
+                kind: place.kind,
+                radiusM: 150,
+              }))
+            : demo
+              ? []
+              : state.places
+          return {
+            user: { ...state.user, name: answers.name.trim() },
+            availability: {
+              days: answers.schedule.days,
+              startMin: answers.schedule.startMin,
+              endMin: answers.schedule.endMin,
+              fixedBlocks: answers.schedule.blocks.map((block, index) => ({ ...block, id: `block-${stamp}-${index}` })),
+            },
+            profile: {
+              ...state.profile,
+              occupation: answers.occupation ?? state.profile.occupation,
+              bedtimeMin: answers.bedtimeMin,
+              wakeMin: answers.wakeMin,
+              sleepTargetMin: answers.sleepTargetMin,
+            },
+            places,
+            transport: answers.transport
+              ? answers.transport.map((mode) => ({ mode, available: true }))
+              : state.transport,
+            tasks: state.tasks.filter((task) => !task.id.startsWith('seed-')),
+            ...(demo
+              ? {
+                  integrations: state.integrations.map((item) => ({ ...item, connected: false })),
+                  resources: [],
+                  sleepLogs: [],
+                  dayConstraints: [],
+                  locationReminders: [],
+                }
+              : {}),
+            scheduleConfigured: true,
+          }
+        }),
       finishScheduleSetup: () => set({ scheduleConfigured: true }),
 
       addTask: (task) => {
@@ -413,6 +488,27 @@ export const useAppStore = create<AppState>()(
 
       setPalette: (palette) => set({ palette }),
 
+      setVoiceAlways: (on) => set({ voiceAlways: on }),
+
+      setVoiceReplies: (on) => set({ voiceReplies: on }),
+
+      setPlanForTesting: (plan) =>
+        set((state) => ({ user: { ...state.user, plan }, planOverride: plan === 'pro' ? 'pro' : null })),
+
+      removeTasks: (ids) => {
+        const wanted = new Set(ids)
+        const removed = get().tasks.filter((task) => wanted.has(task.id))
+        if (removed.length) set((state) => ({ tasks: state.tasks.filter((task) => !wanted.has(task.id)) }))
+        return removed
+      },
+
+      restoreTasks: (tasks) =>
+        set((state) => {
+          const present = new Set(state.tasks.map((task) => task.id))
+          const missing = tasks.filter((task) => !present.has(task.id))
+          return missing.length ? { tasks: [...state.tasks, ...missing] } : state
+        }),
+
       muteArrivalPlace: (placeId) =>
         set((state) =>
           state.arrivalMutedPlaceIds.includes(placeId)
@@ -537,6 +633,9 @@ export const useAppStore = create<AppState>()(
         locationReminders: state.locationReminders,
         theme: state.theme,
         palette: state.palette,
+        voiceAlways: state.voiceAlways,
+        voiceReplies: state.voiceReplies,
+        planOverride: state.planOverride,
         arrivalMutedPlaceIds: state.arrivalMutedPlaceIds,
         authed: state.authed,
         onboarded: state.onboarded,

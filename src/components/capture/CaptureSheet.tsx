@@ -23,6 +23,8 @@ import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
 import { formatTime } from '@/lib/dates'
 import type { Task } from '@/lib/types'
 import { cn } from '@/lib/cn'
+import { speakLine } from '@/lib/voice/speak'
+import { confirmationLine } from '@/lib/voice/confirmar'
 import { ParsedTaskCard, type CaptureDraft } from './ParsedTaskCard'
 import { VoiceWave } from './VoiceWave'
 
@@ -87,6 +89,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const dictationTimer = useRef<number | null>(null)
   const speechSession = useRef<SpeechSession | null>(null)
   const transcript = useRef('')
+  /** La captura la pidió el asistente de voz: al guardar, se confirma hablando. */
+  const fromAssistant = useRef(false)
   const [voiceSource, setVoiceSource] = useState<'micro' | 'demo'>('micro')
   const [voiceError, setVoiceError] = useState<string | null>(null)
   // Cada interpretación lleva un número; si llega una más nueva o se cierra la hoja, la vieja se ignora.
@@ -125,6 +129,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     if (!open || !captureRequest) return
     const request = captureRequest
     clearCaptureRequest()
+    // Lo que llega del asistente ("Aura, …") se pidió hablando: la confirmación también se dice.
+    fromAssistant.current = Boolean(request.autorun)
     if (request.mode === 'voz') {
       startDictationRef.current()
       return
@@ -393,6 +399,11 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     const updates = analysis?.profileUpdates ?? []
     if (updates.length > 0) applyProfileUpdates(updates)
     const count = drafts.length
+    // Si se capturó hablando, AORA confirma en voz alta (docs/15-voz.md §5).
+    if ((mode === 'voz' || fromAssistant.current) && useAppStore.getState().voiceReplies) {
+      speakLine(confirmationLine(drafts.map((draft) => ({ title: draft.title, scheduledAt: draft.scheduledAt }))))
+    }
+    fromAssistant.current = false
     onClose()
     toast({
       message:

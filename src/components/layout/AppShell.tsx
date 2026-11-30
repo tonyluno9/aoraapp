@@ -14,13 +14,14 @@ import { useNotifications } from '@/lib/notifications/useNotifications'
 import { usePlanContext } from '@/lib/usePlanContext'
 import { useNotificationActions } from '@/lib/notifications/useNotificationActions'
 import { ArrivalPrompt } from '@/components/location/ArrivalPrompt'
+import { AssistantOverlay } from '@/components/voice/Assistant'
+import { useVoiceAssistant } from '@/lib/voice/useVoiceAssistant'
 
 export function AppShell() {
   const location = useLocation()
   const navigate = useNavigate()
   const captureOpen = useUIStore((state) => state.captureOpen)
   const openCapture = useUIStore((state) => state.openCapture)
-  const startCapture = useUIStore((state) => state.startCapture)
   const closeCapture = useUIStore((state) => state.closeCapture)
   const setPalette = useUIStore((state) => state.setPalette)
   const availability = useAppStore((state) => state.availability)
@@ -30,6 +31,8 @@ export function AppShell() {
   const authed = useAppStore((state) => state.authed)
 
   useShortcuts()
+  // El asistente que escucha con la app abierta, si la persona lo encendió (docs/09 §4.4).
+  useVoiceAssistant()
   // Ubicación (solo si la persona la activó) y avisos con la app abierta.
   useLocationEngine()
   useNotifications()
@@ -80,10 +83,10 @@ export function AppShell() {
       >
         Saltar al contenido
       </a>
-      <Sidebar today={todayCapacity} onCapture={openCapture} />
+      <Sidebar today={todayCapacity} />
 
       <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-        <TopBar onCapture={openCapture} onSearch={() => setPalette(true)} />
+        <TopBar onSearch={() => setPalette(true)} />
         <main
           id="contenido"
           ref={mainRef}
@@ -94,8 +97,9 @@ export function AppShell() {
         </main>
       </div>
 
-      <BottomNav onCapture={() => startCapture({ mode: 'voz' })} />
+      <BottomNav />
       <CaptureSheet open={captureOpen} onClose={closeSheet} />
+      <AssistantOverlay />
       <CommandPalette />
       <ArrivalPrompt />
     </div>

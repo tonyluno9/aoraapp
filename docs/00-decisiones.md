@@ -93,3 +93,4 @@ Al abrir la app, lo principal es:
 - **Precio:** lo propone el equipo.
 - **Estilo:** conservar y mejorar.
 - **Documentación primero**, luego implementación. Documentación en español de México.
+- **Asistente que escucha (29 nov 2026):** se llama Aura; su nombre la despierta y lo que sigue se vuelve acción (ir a una pantalla, cambiar color o modo, borrar con deshacer, marcar hecha, preguntar o capturar). Contesta en voz alta. Escucha solo con la app abierta y si la persona lo encendió. Reemplaza los botones "Capturar" repetidos. Ver `09-diseno.md` §4.4.

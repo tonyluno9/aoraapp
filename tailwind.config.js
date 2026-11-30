@@ -31,7 +31,9 @@ export default {
         scrim: 'rgb(var(--scrim) / var(--scrim-alpha))',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        sans: ['"Host Grotesk"', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        // Lo que la app midió: porcentajes, horas y duraciones. Nunca en títulos, etiquetas ni botones.
+        mono: ['"Atkinson Hyperlegible Mono"', 'ui-monospace', 'monospace'],
       },
       fontSize: {
         title: ['28px', { lineHeight: '34px', letterSpacing: '-0.02em' }],

@@ -138,7 +138,7 @@ export function DesignSystemScreen() {
         </div>
       </Section>
 
-      <Section title="Tipografía" hint="Inter en dos pesos. Siempre en formato de oración.">
+      <Section title="Tipografía" hint="Host Grotesk en dos pesos; lo medido en Atkinson Hyperlegible Mono. Siempre en formato de oración.">
         <Card className="flex flex-col gap-3">
           <p className="text-title font-medium">Título de 28 px</p>
           <p className="text-subtitle">Subtítulo de 20 px</p>

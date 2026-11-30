@@ -1,17 +1,17 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { PALETTE_SHORTCUT } from '@/lib/platform'
-import { Mic, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { Button } from '@/components/ui'
 import { Logo } from '@/components/brand/Logo'
 import { screenTitle } from './navItems'
 
 interface TopBarProps {
-  onCapture: () => void
   onSearch: () => void
 }
 
-export function TopBar({ onCapture, onSearch }: TopBarProps) {
+/** Título y Buscar. Capturar ya no se repite aquí: lo hace el asistente (docs/09 §4.4). */
+export function TopBar({ onSearch }: TopBarProps) {
   const location = useLocation()
   const title = screenTitle(location.pathname)
 
@@ -34,12 +34,6 @@ export function TopBar({ onCapture, onSearch }: TopBarProps) {
           <span className="hidden nav:inline">Buscar</span>
           <span className="hidden text-micro text-muted nav:inline">{PALETTE_SHORTCUT}</span>
         </Button>
-        <span className="hidden nav:inline">
-          <Button variant="secondary" size="sm" onClick={onCapture}>
-            <Mic size={16} aria-hidden="true" />
-            Capturar
-          </Button>
-        </span>
       </div>
     </header>
   )

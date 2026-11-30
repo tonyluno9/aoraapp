@@ -11,6 +11,7 @@ import { CATEGORIES, type Category } from '@/lib/types'
 import { addDays, dayKey, formatDuration, minutesToClock, startOfDay, toDate } from '@/lib/dates'
 import { cn } from '@/lib/cn'
 import { SettingsPage } from './SettingsShell'
+import { VoiceSettingsCard } from '@/components/voice/VoiceSettingsCard'
 
 /** "HH:MM" para un <input type="time"> (24:00 no existe: se muestra 23:59). */
 export function toClock(minutes: number): string {
@@ -337,6 +338,7 @@ export function PreferencesSettings() {
 
   return (
     <SettingsPage title="Preferencias" description="Son preferencias, no reglas: si no cabe, lo acomodo en otra hora.">
+      <VoiceSettingsCard />
       <Card className="flex flex-col gap-4">
         <p className="text-body text-text">Horas favoritas por tipo de tarea</p>
         <ul className="flex flex-col gap-3">

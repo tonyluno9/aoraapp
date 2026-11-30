@@ -87,7 +87,7 @@ Ningún componente escribe colores hexadecimales. Todos salen de los tokens defi
 
 `ink` · `surface` · `elevated` · `line` · `text` · `muted` · `accent` · `accentDim` · `warn` · `warnDim` · `danger`
 
-La tipografía es Inter en dos pesos (400 y 500), con cinco tamaños: `title`, `subtitle`, `body`, `aux` y `micro`.
+La tipografía es Host Grotesk en dos pesos (400 y 500); lo medido (porcentajes, horas, duraciones) va en Atkinson Hyperlegible Mono con la clase `measured`, con cinco tamaños: `title`, `subtitle`, `body`, `aux` y `micro`.
 
 ## Estructura
 

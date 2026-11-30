@@ -1,3 +1,8 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Console (deal 2/3, seed personal-week-planner-app-7d34·37b5bce4·2026-11-30·r0) faces and surfaces only, AORA palette kept · redesign: full (/hoy)
+ * nav: kept (AppShell) · signature: the week reading, its ring and seven days cut from one surface · states: loading, empty, nothing next, nothing today, full · console: graphite ground kept as AORA ink/surface/elevated
+ * axes: dark/grotesk-sans/brand-accent · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P2 H- E2 S2 R1 V2 · weakest: R, the ring is the brand, so the reading sits inside it in the measured face instead of a new device */
+/* Hallmark · waive 26b · the shared Button styles disabled at src/components/ui/Button.tsx:52 · the home screen's only control that can be disabled is that Button */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -11,6 +16,8 @@
   :root,
   [data-theme='dark'] {
     color-scheme: dark;
+    /* La letra de lo medido (la misma en los dos temas). */
+    --font-measured: 'Atkinson Hyperlegible Mono', ui-monospace, monospace;
     --ink: 11 11 11; /* #0B0B0B */
     --surface: 22 22 22; /* #161616 */
     --elevated: 30 30 30; /* #1E1E1E */
@@ -245,6 +252,12 @@
 
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* Lo medido (porcentajes, horas, duraciones): cifras tabulares y cero con barra. */
+  .measured {
+    font-family: var(--font-measured);
+    font-variant-numeric: tabular-nums slashed-zero;
   }
 }
 

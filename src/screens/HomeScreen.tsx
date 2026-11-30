@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, ChevronDown, Sparkles } from 'lucide-react'
+import { ChevronDown, Sparkles } from 'lucide-react'
 import { Screen } from '@/components/layout/Screen'
 import { CaptureHero } from '@/components/capture/CaptureHero'
 import { WeekPulse } from '@/components/brand/WeekPulse'
@@ -21,6 +21,9 @@ import { addDays, dayKey, formatLongDate, greeting, startOfDay } from '@/lib/dat
 /**
  * Inicio (docs/09 §4): primero la captura (micrófono grande y caja para escribir), luego el
  * tablero de la semana, lo que sigue (máximo dos) y la lista de hoy plegada.
+ *
+ * Captura y semana son una sola superficie partida por una línea fina; lo que sigue se lee
+ * como un horario, con la hora en la columna de la izquierda.
  */
 export function HomeScreen() {
   const loading = useSkeleton()
@@ -49,31 +52,36 @@ export function HomeScreen() {
   )
   const upcoming = useMemo(() => nextUp(new Date(), tasks, plan, 2), [tasks, plan])
   const todayTasks = tasksOfDay(now, tasks)
+  const doneToday = todayTasks.filter((task) => task.status === 'completada').length
   const firstName = user.name.split(' ')[0]
   const empty = tasks.length === 0
 
   return (
     <Screen wide className="max-w-5xl">
       <div className="flex flex-col gap-6 nav:gap-8">
-        <header className="flex flex-col gap-1 text-center nav:text-left">
-          <p className="text-aux text-muted">{formatLongDate(now)}</p>
-          <h2 className="text-title font-medium text-text">
-            {greeting(now)}, {firstName}
+        <header className="flex flex-col gap-1 nav:flex-row nav:items-baseline nav:justify-between nav:gap-6">
+          <h2 className="text-title font-medium tracking-[-0.03em] text-text">
+            {greeting(now)}
+            {firstName ? `, ${firstName}` : ''}
           </h2>
+          <p className="text-aux text-muted">{formatLongDate(now)}</p>
         </header>
 
-        <div className="grid gap-6 nav:grid-cols-2 nav:items-stretch">
-          <CaptureHero />
+        {/* Una superficie, dos paneles: las líneas entre ellos son el fondo `line` asomando por el `gap-px`. */}
+        <div className="grid gap-px overflow-hidden rounded-card border border-line bg-line nav:grid-cols-12">
+          <CaptureHero className="nav:col-span-5" />
           {loading ? (
-            <Skeleton className="h-[260px] w-full" />
+            <div className="bg-surface p-5 nav:col-span-7">
+              <Skeleton className="h-[300px] w-full" />
+            </div>
           ) : (
-            <WeekPulse days={days} summary={summary} today={now} />
+            <WeekPulse days={days} summary={summary} today={now} className="nav:col-span-7" />
           )}
         </div>
 
-        <div className="grid gap-6 nav:grid-cols-2 nav:items-start">
-          <section aria-labelledby="next-title" className="flex flex-col gap-3">
-            <h3 id="next-title" className="text-body font-medium text-text">
+        <div className="grid gap-6 nav:grid-cols-12 nav:items-start">
+          <section aria-labelledby="next-title" className="flex flex-col gap-3 nav:col-span-7">
+            <h3 id="next-title" className="flex min-h-[40px] items-center text-body font-medium text-text">
               Lo que sigue
             </h3>
             {loading ? (
@@ -97,25 +105,26 @@ export function HomeScreen() {
                 No tienes nada más por hoy ni en los próximos días. Lo que captures aparecerá aquí.
               </p>
             ) : (
-              <div className="flex flex-col gap-3">
+              <ol className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
                 {upcoming.map((item) => (
-                  <NextUpCard key={item.task.id} item={item} places={places} now={new Date()} />
+                  <li key={item.task.id}>
+                    <NextUpCard item={item} places={places} now={new Date()} />
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
           </section>
 
-          <section aria-labelledby="today-title" className="flex flex-col gap-3">
+          <section aria-labelledby="today-title" className="flex flex-col gap-3 nav:col-span-5">
             <div className="flex items-center justify-between gap-3">
               <h3 id="today-title" className="text-body font-medium text-text">
                 Hoy
               </h3>
               <Link
                 to={`/dia/${dayKey(now)}`}
-                className="flex min-h-[40px] items-center gap-1 rounded-button px-2 text-aux text-muted transition-colors duration-150 ease-out hover:text-text"
+                className="flex min-h-[40px] items-center rounded-button px-2 text-aux text-muted underline decoration-lineStrong underline-offset-4 transition-colors duration-150 ease-out hover:text-accent hover:decoration-accent"
               >
                 Ver el día
-                <ArrowRight size={14} aria-hidden="true" />
               </Link>
             </div>
             {loading ? (
@@ -125,11 +134,12 @@ export function HomeScreen() {
                 {days[0].availableMin === 0 ? 'Hoy no tienes horario disponible. Disfrútalo.' : 'Nada agendado para hoy.'}
               </p>
             ) : (
-              <details className="group rounded-card border border-line bg-surface shadow-card">
-                <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 rounded-card px-4 text-aux text-text [&::-webkit-details-marker]:hidden">
+              <details className="group overflow-hidden rounded-card border border-line bg-surface">
+                <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 text-aux text-text transition-colors duration-150 ease-out hover:bg-elevated focus-visible:ring-inset focus-visible:ring-offset-0 [&::-webkit-details-marker]:hidden">
                   <span>
-                    {todayTasks.length} {todayTasks.length === 1 ? 'tarea' : 'tareas'} ·{' '}
-                    {todayTasks.filter((task) => task.status === 'completada').length} hechas
+                    <span className="measured">{todayTasks.length}</span>{' '}
+                    {todayTasks.length === 1 ? 'tarea' : 'tareas'}, <span className="measured">{doneToday}</span>{' '}
+                    {doneToday === 1 ? 'hecha' : 'hechas'}
                   </span>
                   <span className="flex items-center gap-1 text-muted">
                     <span className="group-open:hidden">Ver lista</span>

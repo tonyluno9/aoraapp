@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
 import { CornerDownLeft, Mic, MicOff } from 'lucide-react'
 import { useUIStore } from '@/store/useUIStore'
+import { useVoiceStore } from '@/store/useVoiceStore'
 import { speechSupported } from '@/lib/speech'
+import { ListeningRing } from '@/components/brand/ListeningRing'
+import { VOICE_COPY, isLive, useAssistantPress } from '@/components/voice/Assistant'
 import { QuotaMeter } from '@/components/ui/QuotaMeter'
 import { cn } from '@/lib/cn'
 
@@ -20,8 +23,9 @@ function useOnline(): boolean {
 }
 
 /**
- * Lo primero de Inicio (docs/09 §4.3): el micrófono grande y, justo debajo, la caja para
- * escribir. El micrófono abre la hoja dictando; la caja la abre con el texto y lo acomoda.
+ * Lo primero de Inicio (docs/09 §4.3 y §4.4): el aro que escucha y, justo debajo, la caja para
+ * escribir. El aro es el asistente: se llena con la voz y toma el pedido tras «Aura» (o al
+ * tocarlo); la caja abre la hoja con el texto y lo acomoda.
  */
 export function CaptureHero({ className }: { className?: string }) {
   const startCapture = useUIStore((state) => state.startCapture)
@@ -29,11 +33,20 @@ export function CaptureHero({ className }: { className?: string }) {
   const canDictate = speechSupported()
   const [text, setText] = useState('')
 
-  const hint = !online
-    ? 'Sin conexión: entiendo lo básico sin internet'
-    : canDictate
-      ? 'Toca y dime qué tienes'
-      : 'Tu navegador no dicta: escribe abajo o prueba la demostración'
+  const status = useVoiceStore((state) => state.status)
+  const transcript = useVoiceStore((state) => state.transcript)
+  const press = useAssistantPress()
+  const copy = VOICE_COPY[status]
+  const awake = status === 'atento'
+
+  const title = awake ? transcript || 'Dime…' : !online && canDictate ? 'Sin conexión' : copy.title
+  const hint = awake
+    ? copy.hint
+    : !online
+      ? 'Entiendo lo básico sin internet: escribe abajo'
+      : canDictate
+        ? copy.hint
+        : 'Tu navegador no dicta: escribe abajo o prueba la demostración'
 
   const submit = () => {
     const value = text.trim()
@@ -45,7 +58,7 @@ export function CaptureHero({ className }: { className?: string }) {
     <section
       aria-labelledby="capture-hero-title"
       className={cn(
-        'flex flex-col items-center gap-4 py-2 nav:justify-center nav:rounded-card nav:border nav:border-line nav:bg-surface nav:px-6 nav:py-8 nav:shadow-card',
+        'flex flex-col items-center justify-center gap-4 bg-surface px-5 py-6 nav:px-6 nav:py-8',
         className,
       )}
     >
@@ -53,30 +66,29 @@ export function CaptureHero({ className }: { className?: string }) {
         Capturar
       </h3>
 
-      <div className="relative my-6 flex items-center justify-center">
-        {/* Halo: dos pistas como las del anillo de carga, solo de adorno. */}
-        <span aria-hidden="true" className="absolute h-[148px] w-[148px] rounded-full border border-line" />
-        <span aria-hidden="true" className="absolute h-[124px] w-[124px] rounded-full border border-accent/25" />
-        <button
-          type="button"
-          onClick={() => startCapture({ mode: 'voz' })}
-          aria-describedby="capture-hero-hint"
-          aria-label="Dictar lo que tienes"
+      {/* El aro es el logo y es el micrófono: se llena con tu voz (docs/09 §4.4). */}
+      <button
+        type="button"
+        onClick={press}
+        aria-describedby="capture-hero-hint"
+        aria-label={copy.action}
+        className="group relative my-2 flex h-[152px] w-[152px] items-center justify-center rounded-full transition-transform duration-150 ease-out active:scale-[0.97]"
+      >
+        <ListeningRing size={152} live={isLive(status)} awake={awake} />
+        <span
           className={cn(
-            'group relative flex h-24 w-24 items-center justify-center rounded-full transition-transform duration-150 ease-out active:scale-95',
-            canDictate
-              ? 'bg-accent bg-accent-gradient text-ink hover:brightness-110'
-              : 'border border-lineStrong bg-elevated text-text hover:bg-surface',
+            'absolute inset-0 flex items-center justify-center transition-colors duration-150 ease-out',
+            awake ? 'text-accent' : 'text-muted group-hover:text-text',
           )}
         >
-          {canDictate ? <Mic size={36} aria-hidden="true" /> : <MicOff size={32} aria-hidden="true" />}
-        </button>
-      </div>
+          {canDictate ? <Mic size={28} aria-hidden="true" /> : <MicOff size={26} aria-hidden="true" />}
+        </span>
+      </button>
 
-      <p id="capture-hero-hint" className="text-center text-aux text-muted">
-        {hint}
-        <span className="hidden nav:inline">{canDictate && online ? ' · o presiona Espacio' : ''}</span>
-      </p>
+      <div id="capture-hero-hint" className="flex min-h-[48px] max-w-sm flex-col items-center gap-0.5 text-center" aria-live="polite">
+        <p className={cn('text-body', awake && transcript ? 'text-text' : 'font-medium text-text')}>{title}</p>
+        <p className="text-aux text-muted">{hint}</p>
+      </div>
 
       <form
         className="relative w-full max-w-md"

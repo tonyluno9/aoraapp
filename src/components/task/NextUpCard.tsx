@@ -7,7 +7,10 @@ import { formatDuration, formatRelativeDay, formatTime, toDate } from '@/lib/dat
 import { ModeIcon, sourceLabel } from '@/components/travel/ModeIcon'
 import { cn } from '@/lib/cn'
 
-/** Una tarjeta de "Lo que sigue": hora de salida si hay que moverse y la tarea. */
+/**
+ * Una fila de "Lo que sigue", leída como un horario: la hora a la izquierda, la tarea y, si
+ * hay que moverse, la hora de salida a la derecha. Va dentro de una lista partida por líneas.
+ */
 export function NextUpCard({ item, places, now }: { item: NextItem; places: Place[]; now: Date }) {
   const { task, leave, presence } = item
   const start = toDate(task.scheduledAt as string)
@@ -19,40 +22,57 @@ export function NextUpCard({ item, places, now }: { item: NextItem; places: Plac
   return (
     <Link
       to={`/tarea/${task.id}`}
-      className="group flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card transition-colors duration-150 ease-out hover:border-lineStrong"
+      className="group grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 px-4 py-3.5 transition-colors duration-150 ease-out hover:bg-elevated focus-visible:ring-inset focus-visible:ring-offset-0"
     >
-      {leave && !running && (
-        <span
-          className={cn(
-            'flex flex-wrap items-center gap-x-2 gap-y-0.5 border-b border-dashed border-lineStrong pb-2 text-aux',
-            leaveSoon ? 'text-warn' : 'text-text',
-          )}
-        >
-          <ModeIcon mode={leave.mode} />
-          <span>
-            Sal {day === 'hoy' ? '' : `${day} `}a las <span className="tabular-nums">{formatTime(leave.atISO)}</span> ·{' '}
-            {formatDuration(leave.minutes)} en {MODE_LABEL[leave.mode]}
-          </span>
-          <span className="text-micro text-muted">{sourceLabel(leave.source)}</span>
-        </span>
-      )}
-      <span className="flex items-baseline gap-3">
-        <span className={cn('text-aux tabular-nums', running ? 'text-accent' : 'text-muted')}>
-          {running ? 'Ahora' : day === 'hoy' ? formatTime(start) : `${day} ${formatTime(start)}`}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-body text-text">{task.title}</span>
-      </span>
-      <span className="flex flex-wrap items-center gap-x-2 text-micro text-muted">
-        {presence ? (
-          <>
-            <Printer size={12} aria-hidden="true" />
-            Arrancar {formatDuration(presence.setupMin)} · la máquina trabaja hasta{' '}
-            {formatTime(presence.endISO)} · retirar {formatDuration(presence.teardownMin)}
-          </>
+      <span className="flex flex-col pt-px">
+        {running ? (
+          <span className="text-body font-medium text-accent">Ahora</span>
         ) : (
-          <>{formatDuration(task.durationMin)}</>
+          <>
+            <span className="measured text-body text-text">{formatTime(start)}</span>
+            {day !== 'hoy' && <span className="text-micro text-muted">{day}</span>}
+          </>
         )}
-        {place && <span>· {place.name}</span>}
+      </span>
+
+      <span className="flex min-w-0 flex-col gap-1">
+        <span className="truncate text-body text-text">{task.title}</span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-aux text-muted">
+          {presence ? (
+            <>
+              <Printer size={12} aria-hidden="true" />
+              <span>
+                Arrancar <span className="measured">{formatDuration(presence.setupMin)}</span>
+              </span>
+              <span>
+                la máquina trabaja hasta <span className="measured">{formatTime(presence.endISO)}</span>
+              </span>
+              <span>
+                retirar <span className="measured">{formatDuration(presence.teardownMin)}</span>
+              </span>
+            </>
+          ) : (
+            <span className="measured">{formatDuration(task.durationMin)}</span>
+          )}
+          {place && <span>{place.name}</span>}
+        </span>
+        {leave && !running && (
+          <span
+            className={cn(
+              'mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 border-t border-line pt-2 text-aux',
+              leaveSoon ? 'text-warn' : 'text-text',
+            )}
+          >
+            <ModeIcon mode={leave.mode} />
+            <span>
+              Sal {day === 'hoy' ? '' : `${day} `}a las <span className="measured">{formatTime(leave.atISO)}</span>
+            </span>
+            <span>
+              <span className="measured">{formatDuration(leave.minutes)}</span> en {MODE_LABEL[leave.mode]}
+            </span>
+            <span className="text-micro text-muted">{sourceLabel(leave.source)}</span>
+          </span>
+        )}
       </span>
     </Link>
   )

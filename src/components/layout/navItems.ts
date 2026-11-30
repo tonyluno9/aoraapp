@@ -53,6 +53,7 @@ export const SCREEN_TITLE: Record<string, string> = {
   '/ajustes/plan': 'Plan y uso de IA',
   '/ajustes/apariencia': 'Apariencia',
   '/ajustes/cuenta': 'Cuenta',
+  '/ajustes/desarrollador': 'Desarrollador',
 }
 
 export function screenTitle(pathname: string): string {
