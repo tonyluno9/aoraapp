@@ -5,7 +5,7 @@ import { checkQuota, useAIStatus } from '../ai/status'
 import { CLOUD_ENABLED } from '../cloud/mode'
 import { currentRouterDeps } from '../ai/deps'
 import { answerFor } from './answers'
-import { conversationLines } from './conversation'
+import { conversationLines, expiredLines } from './conversation'
 import { memoryLines } from '../memory'
 import { learnedSummary } from '../learning'
 
@@ -36,7 +36,16 @@ export async function askAura(text: string, signal?: AbortSignal): Promise<AuraO
   const profile = deps.state.profile
   const memory = profile.memoryEnabled === false ? [] : [...memoryLines(profile.memories), ...learnedSummary(profile.learnedDurations)]
   const history = conversationLines(now.getTime(), text)
-  const payload = { state, ...(memory.length ? { memory } : {}), ...(history.length ? { history } : {}) }
+  // Lo que pasó antes de la ventana: el resumen que siempre viaja y, si hay, lo que falta resumir.
+  const summary = profile.memoryEnabled === false ? '' : (profile.conversationSummary?.text ?? '')
+  const toSummarize = profile.memoryEnabled === false ? [] : expiredLines()
+  const payload = {
+    state,
+    ...(memory.length ? { memory } : {}),
+    ...(summary ? { summary } : {}),
+    ...(toSummarize.length ? { to_summarize: toSummarize } : {}),
+    ...(history.length ? { history } : {}),
+  }
   const response = await callAI({ action: 'aura', text, context, payload }, { signal, timeoutMs: 9000 })
   const status = useAIStatus.getState()
   if (response.ok) {

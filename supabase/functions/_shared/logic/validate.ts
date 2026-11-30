@@ -379,9 +379,10 @@ export function checkAura(result: AuraResult, ctx: ValidationContext): CheckOutc
       }
     : null
   const hasMemory = memory && (memory.add.length || memory.update.length || memory.remove.length)
+  const summary = typeof result.summary === 'string' && result.summary.trim().length >= 3 && !/https?:\/\//i.test(result.summary) ? result.summary.trim().slice(0, 600) : null
   return {
     errors: c.errors,
-    value: { kind: result.kind, reply: c.text('reply', result.reply, 240, { required: true }), text, memory: hasMemory ? memory : null },
+    value: { kind: result.kind, reply: c.text('reply', result.reply, 240, { required: true }), text, memory: hasMemory ? memory : null, summary },
   }
 }
 

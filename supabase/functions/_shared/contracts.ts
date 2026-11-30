@@ -266,9 +266,16 @@ export interface AuraResult {
   text: string | null
   /** Lo que conviene recordar de la persona (docs/09 §4.4b); null si nada cambia. */
   memory: AuraMemoryChanges | null
+  /** El resumen de la plática actualizado, solo si se mandó <por_resumir> (docs/17 §3.1). */
+  summary: string | null
 }
 
-export type AuraMemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'otro'
+export type AuraMemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'patron' | 'meta' | 'otro'
+
+/** Repaso nocturno (función `aura-repaso`, docs/17 §3.2): ordena la memoria y anota lo que notó. */
+export interface AuraNightlyResult {
+  memory: AuraMemoryChanges
+}
 
 /** Notas nuevas, correcciones (por número: "n3") y las que ya no aplican. */
 export interface AuraMemoryChanges {

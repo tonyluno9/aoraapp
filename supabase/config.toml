@@ -181,3 +181,7 @@ verify_jwt = false
 
 [functions.billing-webhook]
 verify_jwt = false
+
+# Repaso nocturno de Aura (docs/17 §3.2): lo llama pg_cron con Bearer CRON_SECRET.
+[functions.aura-repaso]
+verify_jwt = false

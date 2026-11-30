@@ -17,7 +17,7 @@ import { RequestGate, splitWakes } from './wake'
 import { playCue } from '../sounds'
 import { applyDayChange, describeDayChange, findSlot, moveDayTasks, tidyDay } from '../dayChange'
 import { describeProfileUpdate } from '../profile'
-import { recordTurn } from './conversation'
+import { clearExpired, recordTurn } from './conversation'
 import { applyMemoryChanges } from '../memory'
 
 /** Tras «Aura» sin pedido, cuánto espera antes de volver a esperar su nombre. */
@@ -451,13 +451,18 @@ export function useVoiceAssistant(): void {
       say(local ? local.text : null, local ? { undo: local.undo, spoken: local.spoken } : {})
       return
     }
-    const { kind, reply, text, memory } = outcome.result
+    const { kind, reply, text, memory, summary } = outcome.result
     // Lo que conviene recordar de la persona (si lo dejó aprender): se guarda en su perfil y se
     // ve, corrige o borra en Ajustes → Lo que Aura sabe de ti.
     const app = useAppStore.getState()
     if (memory && app.profile.memoryEnabled !== false) {
       const next = applyMemoryChanges(app.profile.memories, memory)
       if (next.added || next.updated || next.removed) app.setProfile({ memories: next.memories })
+    }
+    // Lo que salió de la plática ya quedó resumido: se guarda (viaja con la cuenta) y se suelta.
+    if (summary && app.profile.memoryEnabled !== false) {
+      useAppStore.getState().setProfile({ conversationSummary: { text: summary, updatedAt: new Date().toISOString() } })
+      clearExpired()
     }
     if (kind === 'tarea' && text) {
       playCue('oido')

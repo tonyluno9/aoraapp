@@ -67,6 +67,16 @@ Ahí está la ventaja de AORA.
 - Navegar la web ni comprar por la persona, como hace Muse con su computadora virtual. Cuesta, es riesgoso y no es de lo que trata AORA.
 - Tampoco WhatsApp por ahora.
 
+## 3b. Fase A, hecha (30 nov 2026)
+
+- **Plática continua:** lo que sale de la ventana de 30 min / 8 turnos queda en `aoraa-conversacion-por-resumir` (máximo 12 turnos). En la siguiente llamada a Aura va en `<por_resumir>` junto con el `<resumen>` actual, y Haiku devuelve `summary`: el resumen actualizado (600 caracteres como máximo). Así no hay llamada extra y el contexto nunca crece. El resumen viaja con la cuenta (`preferences.aura_summary`, migración `3000`) y se ve y borra en Ajustes ("Lo que platicaron").
+- **Repaso nocturno:** la función `aura-repaso` corre por pg_cron cada 20 minutos de 2:00 a 5:40 (Ciudad de México), con hasta 40 personas por vuelta y una vez por persona por noche (`preferences.aura_reviewed_at`).
+  - Entran solo quienes tuvieron actividad en las últimas 24 h y dejan aprender a Aura. Los menores de edad no entran.
+  - Haiku recibe la memoria, el resumen, las tareas de dos semanas atrás a una adelante (hechas, no hechas y por venir) y los tiempos medidos.
+  - Junta notas repetidas, corrige y agrega como máximo 3 cosas que se notan: patrones y metas (tipos nuevos `patron` y `meta`), marcadas `source: 'notado'` ("Aura lo notó en su repaso").
+  - Cuenta en la bolsa diaria de Aura y en el tope de costo.
+  - La app trae lo nuevo al volver a abrirse (`refreshMemoryFromServer`, como mucho cada 3 h) antes de mandar sus cambios.
+
 ## 4. Orden propuesto
 
 | Fase | Qué | Costo aprox. por persona activa |

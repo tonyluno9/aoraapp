@@ -143,9 +143,13 @@ export interface Profile {
   memoryEnabled?: boolean
   /** Cuánto tarda de verdad en cada tipo de tarea, comparado con lo planeado (src/lib/learning.ts). */
   learnedDurations?: Record<string, LearnedDuration>
+  /** Lo importante de pláticas anteriores con Aura, para retomar donde se quedaron (docs/17 §3.1). */
+  conversationSummary?: { text: string; updatedAt: string }
+  /** Cuándo fue el último repaso nocturno que se trajo del servidor (docs/17 §3.2). */
+  memoryReviewedAt?: string
 }
 
-export type MemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'otro'
+export type MemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'patron' | 'meta' | 'otro'
 
 export interface AuraMemory {
   id: string
@@ -154,6 +158,8 @@ export interface AuraMemory {
   kind: MemoryKind
   createdAt: string
   updatedAt: string
+  /** 'dicho': lo dijo la persona; 'notado': Aura lo notó en el repaso nocturno. */
+  source?: 'dicho' | 'notado'
 }
 
 export interface LearnedDuration {

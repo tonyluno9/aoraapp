@@ -40,6 +40,22 @@ describe('Haiku recibe lo que Aura sabe y la plática reciente', () => {
     expect(payload.history).toEqual(['Tú: mueve el dentista al viernes', 'Aura: Listo, el viernes a las 5'])
   })
 
+  it('manda el resumen de pláticas anteriores y lo que falta resumir', async () => {
+    const at = new Date().toISOString()
+    useAppStore.setState({
+      profile: { ...useAppStore.getState().profile, memoryEnabled: true, memories: [], conversationSummary: { text: 'Quería mover el dentista al viernes.', updatedAt: at } },
+    })
+    const now = Date.now()
+    recordTurn('tu', 'pasa el gimnasio al sábado', now - 45 * 60000)
+    recordTurn('aura', 'Listo, el sábado a las 9', now - 44 * 60000)
+    recordTurn('tu', 'y el dentista?', now)
+    await askAura('y el dentista?')
+    const payload = calls[0].payload as { summary: string; to_summarize: string[]; history?: string[] }
+    expect(payload.summary).toBe('Quería mover el dentista al viernes.')
+    expect(payload.to_summarize).toEqual(['Tú: pasa el gimnasio al sábado', 'Aura: Listo, el sábado a las 9'])
+    expect(payload.history).toBeUndefined()
+  })
+
   it('si no la dejan aprender, no manda notas', async () => {
     useAppStore.setState({ profile: { ...useAppStore.getState().profile, memoryEnabled: false } })
     await askAura('hola')

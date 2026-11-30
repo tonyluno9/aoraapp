@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { MAX_MEMORIES, applyMemoryChanges, memoryLines } from './memory'
 import { adjustedDuration, applyLearnedDurations, durationKey, learnedFor, learnedSummary, observeCompletion } from './learning'
-import { clearConversation, conversationLines, recordTurn, recentTurns } from './voice/conversation'
+import { clearConversation, clearExpired, conversationLines, expiredLines, recordTurn, recentTurns } from './voice/conversation'
 import { hasExplicitDuration } from './parser'
 import { isAgendaOrder, parseVoiceCommand } from './voice/commands'
 import { routeForQuestion } from './voice/answers'
@@ -75,6 +75,17 @@ describe('la plática reciente', () => {
     const lines = conversationLines(start, 'no, mejor a las 6')
     expect(lines[lines.length - 1]).toBe('Aura: turno 9')
     expect(lines.every((line) => /^(?:Tú|Aura): /.test(line))).toBe(true)
+  })
+
+  it('lo que sale de la ventana no se pierde: queda por resumir hasta que Haiku lo resume', () => {
+    const start = NOW.getTime()
+    recordTurn('tu', 'mueve el dentista al viernes', start - 40 * 60000)
+    recordTurn('aura', 'Listo, el viernes a las 5', start - 39 * 60000)
+    recordTurn('tu', 'qué tengo hoy', start)
+    expect(expiredLines()).toEqual(['Tú: mueve el dentista al viernes', 'Aura: Listo, el viernes a las 5'])
+    expect(recentTurns(start).map((turn) => turn.text)).toEqual(['qué tengo hoy'])
+    clearExpired()
+    expect(expiredLines()).toEqual([])
   })
 })
 

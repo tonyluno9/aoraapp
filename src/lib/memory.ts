@@ -8,7 +8,7 @@ import type { AuraMemory, MemoryKind } from './types'
 
 export const MAX_MEMORIES = 40
 const MAX_TEXT = 140
-export const MEMORY_KINDS: MemoryKind[] = ['preferencia', 'rutina', 'persona', 'lugar', 'proyecto', 'otro']
+export const MEMORY_KINDS: MemoryKind[] = ['meta', 'patron', 'preferencia', 'rutina', 'persona', 'lugar', 'proyecto', 'otro']
 
 export const MEMORY_KIND_LABEL: Record<MemoryKind, string> = {
   preferencia: 'Preferencias',
@@ -16,6 +16,8 @@ export const MEMORY_KIND_LABEL: Record<MemoryKind, string> = {
   persona: 'Personas',
   lugar: 'Lugares',
   proyecto: 'Proyectos',
+  patron: 'Lo que se repite',
+  meta: 'Tus metas',
   otro: 'Otras cosas',
 }
 
@@ -89,7 +91,7 @@ export function applyMemoryChanges(
       same.updatedAt = at
       continue
     }
-    next.push({ id: newId(), text, kind: MEMORY_KINDS.includes(item.kind) ? item.kind : 'otro', createdAt: at, updatedAt: at })
+    next.push({ id: newId(), text, kind: MEMORY_KINDS.includes(item.kind) ? item.kind : 'otro', createdAt: at, updatedAt: at, source: 'dicho' })
     added += 1
   }
   if (next.length > MAX_MEMORIES) {

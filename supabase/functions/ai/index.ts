@@ -273,7 +273,7 @@ Deno.serve(
     // 6. Caché: no castiga (se devuelve la unidad).
     const payloadDigest =
       action === 'analyze_day' || action === 'replan' || action === 'ask' || action === 'aura'
-        ? await sha256Hex(JSON.stringify([payload.numbers ?? null, payload.movable ?? null, payload.free_slots ?? null, payload.state ?? null, payload.memory ?? null, payload.history ?? null]))
+        ? await sha256Hex(JSON.stringify([payload.numbers ?? null, payload.movable ?? null, payload.free_slots ?? null, payload.state ?? null, payload.memory ?? null, payload.history ?? null, payload.summary ?? null, payload.to_summarize ?? null]))
         : undefined
     const baseKey = await aiCacheKey({
       action,

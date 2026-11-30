@@ -39,6 +39,7 @@ export function preferencesToRow(profile: Profile, userId: string): PreferencesR
     aura_memory: profile.memories ?? [],
     memory_enabled: profile.memoryEnabled !== false,
     learned_durations: profile.learnedDurations ?? {},
+    aura_summary: profile.conversationSummary ?? null,
   }
 }
 
@@ -77,6 +78,8 @@ export function profileFromRows(
     if (preferences.learned_durations && typeof preferences.learned_durations === 'object') {
       profile.learnedDurations = preferences.learned_durations
     }
+    if (preferences.aura_summary?.text) profile.conversationSummary = preferences.aura_summary
+    if (preferences.aura_reviewed_at) profile.memoryReviewedAt = preferences.aura_reviewed_at
   }
   return {
     profile,

@@ -76,7 +76,7 @@ const IMPORT_COLUMNS: Record<string, string[]> = {
 const IMPORT_ORDER = ['places', 'resources', 'fixed_blocks', 'transport_modes', 'constraints', 'tasks', 'sleep_logs', 'location_reminders']
 const IMPORT_LIMITS: Record<string, number> = { tasks: 3000, places: 200, sleep_logs: 800 }
 const PROFILE_COLUMNS = ['display_name', 'age', 'timezone', 'occupation', 'sleep_target_min', 'sleep_start_min', 'wake_min', 'sleep_overrides', 'auto_complete_on_arrival', 'location_enabled', 'home_place_id', 'onboarded_at']
-const PREFERENCE_COLUMNS = ['theme', 'gap_min', 'focus_block_min', 'break_every_min', 'break_min', 'default_travel_min', 'arrival_buffer_min', 'preferred_windows', 'learned_durations', 'notification_settings', 'ai_enabled', 'ai_weekly_review', 'aura_memory', 'memory_enabled']
+const PREFERENCE_COLUMNS = ['theme', 'gap_min', 'focus_block_min', 'break_every_min', 'break_min', 'default_travel_min', 'arrival_buffer_min', 'preferred_windows', 'learned_durations', 'notification_settings', 'ai_enabled', 'ai_weekly_review', 'aura_memory', 'memory_enabled', 'aura_summary']
 const AVAILABILITY_COLUMNS = ['days', 'start_min', 'end_min']
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

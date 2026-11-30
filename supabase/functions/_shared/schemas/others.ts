@@ -76,7 +76,7 @@ export const AuraOutput = assertShape<AuraResult>()(
         add: z.array(
           z.object({
             text: z.string().describe('Dato duradero sobre la persona, en segunda persona, máximo 140 caracteres'),
-            kind: z.enum(['preferencia', 'persona', 'lugar', 'proyecto', 'rutina', 'otro']),
+            kind: z.enum(['preferencia', 'persona', 'lugar', 'proyecto', 'rutina', 'patron', 'meta', 'otro']),
           }),
         ),
         update: z.array(z.object({ id: z.string().describe('Número de la nota en <memoria>, como "n3"'), text: z.string() })),
@@ -84,8 +84,26 @@ export const AuraOutput = assertShape<AuraResult>()(
       })
       .nullable()
       .describe('Solo si dijo algo duradero sobre sí mismo o corrigió una nota; si no, null'),
+    summary: z
+      .string()
+      .nullable()
+      .describe('Solo si hay <por_resumir>: <resumen> actualizado con lo importante, máximo 600 caracteres; si no, null'),
   }),
 )
+
+/** Repaso nocturno: cambios a la memoria (docs/17 §3.2). */
+export const AuraNightlyOutput = z.object({
+  memory: z.object({
+    add: z.array(
+      z.object({
+        text: z.string().describe('Algo que notaste, en segunda persona, máximo 140 caracteres'),
+        kind: z.enum(['preferencia', 'persona', 'lugar', 'proyecto', 'rutina', 'patron', 'meta', 'otro']),
+      }),
+    ),
+    update: z.array(z.object({ id: z.string().describe('Número de la nota, como "n3"'), text: z.string() })),
+    remove: z.array(z.string().describe('Número de la nota repetida u obsoleta, como "n3"')),
+  }),
+})
 
 export const ProfileUpdateOutput = assertShape<ProfileUpdateResult>()(
   z.object({

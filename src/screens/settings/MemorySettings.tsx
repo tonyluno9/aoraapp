@@ -44,7 +44,8 @@ export function MemorySettings() {
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="text-body text-text">Que Aura aprenda de lo que le digo</span>
             <span className="text-aux text-muted">
-              Guarda datos que duran (tus preferencias, rutinas, personas y proyectos) para entenderte mejor. Te avisa cuando aprende algo.
+              Guarda datos que duran (tus preferencias, rutinas, personas y proyectos) para entenderte mejor. Te avisa cuando aprende algo, y cada
+              madrugada repasa tus notas y tu semana para ordenarlas y notar lo que se repite.
             </span>
           </span>
           <Toggle label="Que Aura aprenda de lo que le digo" checked={enabled} onChange={(next) => setProfile({ memoryEnabled: next })} />
@@ -86,7 +87,10 @@ export function MemorySettings() {
                       </form>
                     ) : (
                       <>
-                        <span className="min-w-0 flex-1 text-body text-text">{memory.text}</span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span className="text-body text-text">{memory.text}</span>
+                          {memory.source === 'notado' && <span className="text-micro text-accent">Aura lo notó en su repaso</span>}
+                        </span>
                         <button
                           type="button"
                           aria-label={`Corregir: ${memory.text}`}
@@ -114,6 +118,31 @@ export function MemorySettings() {
           </Card>
         ))
       )}
+
+      <Card className="flex flex-col gap-2">
+        <h3 className="text-body text-text">Lo que platicaron</h3>
+        <p className="text-aux text-muted">
+          Lo de pláticas anteriores que Aura tiene presente para retomar donde se quedaron. Lo más viejo y resuelto se va solo.
+        </p>
+        {profile.conversationSummary?.text ? (
+          <>
+            <p className="rounded-button border border-line bg-elevated px-3 py-2.5 text-aux text-text">{profile.conversationSummary.text}</p>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                setProfile({ conversationSummary: undefined })
+                clearConversation()
+              }}
+            >
+              Olvidar lo que platicamos
+            </Button>
+          </>
+        ) : (
+          <p className="text-aux text-muted">Todavía no hay nada que recordar de sus pláticas.</p>
+        )}
+      </Card>
 
       <Card className="flex flex-col gap-2">
         <h3 className="text-body text-text">Tus tiempos reales</h3>
@@ -145,7 +174,7 @@ export function MemorySettings() {
         )}
       </Card>
 
-      {(memories.length > 0 || learned.length > 0) && (
+      {(memories.length > 0 || learned.length > 0 || Boolean(profile.conversationSummary)) && (
         <Button variant="danger" onClick={() => setConfirmAll(true)} className="self-start">
           Borrar todo lo que sabe de mí
         </Button>
@@ -164,7 +193,7 @@ export function MemorySettings() {
             <Button
               variant="danger"
               onClick={() => {
-                setProfile({ memories: [], learnedDurations: {} })
+                setProfile({ memories: [], learnedDurations: {}, conversationSummary: undefined })
                 clearConversation()
                 setConfirmAll(false)
               }}

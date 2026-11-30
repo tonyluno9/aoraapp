@@ -6,6 +6,7 @@ import { onAuthChange } from './auth'
 import { createOutbox } from './outbox'
 import { diffToOps, loadAll, stateToOps, supabaseSender, type SyncedState } from './repos'
 import { alreadyMigrated, migrateLocal } from './migrateLocal'
+import type { PreferencesRow } from './repos/rows'
 
 /**
  * Integración del store con la nube (solo en modo nube).
@@ -194,8 +195,39 @@ export async function startCloudSync(): Promise<void> {
     scheduleFlush(0)
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') scheduleFlush(0)
+    if (document.visibilityState !== 'visible') return
+    // Primero lo que Aura notó en la madrugada; luego se manda lo pendiente (así no se pisa).
+    void refreshMemoryFromServer().finally(() => scheduleFlush(0))
   })
+}
+
+let memoryCheckedAt = 0
+
+/**
+ * Lo que dejó el repaso nocturno (docs/17 §3.2): si el servidor repasó la memoria después de la
+ * última vez que se trajo, se adopta su lista (y su resumen, si es más nuevo). Como mucho cada 3 h.
+ */
+export async function refreshMemoryFromServer(force = false): Promise<boolean> {
+  if (!userId || (!force && Date.now() - memoryCheckedAt < 3 * 3_600_000)) return false
+  memoryCheckedAt = Date.now()
+  const client = await getSupabase()
+  if (!client) return false
+  const { data, error } = await client
+    .from('preferences')
+    .select('aura_memory, aura_summary, aura_reviewed_at')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error || !data) return false
+  const row = data as Pick<PreferencesRow, 'aura_memory' | 'aura_summary' | 'aura_reviewed_at'>
+  const profile = useAppStore.getState().profile
+  if (!row.aura_reviewed_at || (profile.memoryReviewedAt && row.aura_reviewed_at <= profile.memoryReviewedAt)) return false
+  const newerSummary = row.aura_summary?.text && (!profile.conversationSummary || row.aura_summary.updatedAt > profile.conversationSummary.updatedAt)
+  useAppStore.getState().setProfile({
+    memoryReviewedAt: row.aura_reviewed_at,
+    ...(Array.isArray(row.aura_memory) ? { memories: row.aura_memory } : {}),
+    ...(newerSummary && row.aura_summary ? { conversationSummary: row.aura_summary } : {}),
+  })
+  return true
 }
 
 export function currentCloudUserId(): string | null {

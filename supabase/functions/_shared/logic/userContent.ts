@@ -93,6 +93,10 @@ export function buildUserContent(action: AIAction | 'weekly_review', input: User
       // Lo que sabe de la persona y la plática reciente (docs/09 §4.4b), con tope fijo.
       const memory = payloadLine(payload.memory, 5000)
       if (memory) parts.push(tag('memoria', memory))
+      const summary = payloadLine(payload.summary, 700)
+      if (summary) parts.push(tag('resumen', summary))
+      const toSummarize = payloadLine(payload.to_summarize, 2500)
+      if (toSummarize) parts.push(tag('por_resumir', toSummarize))
       const history = payloadLine(payload.history, 2000)
       if (history) parts.push(tag('conversacion', history))
       parts.push(entrada(input.text))

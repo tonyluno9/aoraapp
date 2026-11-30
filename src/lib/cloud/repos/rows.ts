@@ -136,6 +136,9 @@ export interface PreferencesRow {
   memory_enabled?: boolean
   /** Tiempo real ÷ planeado por tipo de tarea (src/lib/learning.ts). */
   learned_durations?: Record<string, LearnedDuration>
+  /** Resumen de la plática con Aura y último repaso nocturno (migración 3000). */
+  aura_summary?: { text: string; updatedAt: string } | null
+  aura_reviewed_at?: string | null
 }
 
 export interface AvailabilityRow {
