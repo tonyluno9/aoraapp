@@ -177,6 +177,10 @@ const ONLY_DAY =
 export function fixDictation(folded: string): string {
   return folded
     .replace(/\bmuelas\b/g, 'muevelas')
+    // "Quiero que muevas…", "¿puedes mover…?": la orden directa.
+    .replace(/^(?:(?:oye|aura)\s+)?(?:quiero que|necesito que|me puedes|puedes|podrias|me podrias)\s+(muevas|mover|pases|pasar|cambies|cambiar|recorras|recorrer)\b/, (_, verb: string) =>
+      verb.startsWith('muev') || verb === 'mover' ? 'mueve' : verb.startsWith('pas') ? 'pasa' : verb.startsWith('cambi') ? 'cambia' : 'recorre',
+    )
     .replace(/\bacomo(?:da)? a las\b/g, 'acomodalas')
     .replace(/\bacomoda las\b(?! tareas)/g, 'acomodalas')
     .replace(
@@ -206,6 +210,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   if (everyday) return everyday
 
   const edit = renameIntent(text) ?? reminderIntent(folded) ?? postponeIntent(folded) ?? moveIntent(folded, now, text)
+  // "Mueve todo para el viernes": "todo" no es una tarea que se llame así. Lo entiende Haiku con
+  // la agenda a la vista, en lugar de contestar "no encontré todo".
+  if (edit && 'query' in edit && /^(?:todo|todas|todos)\b/.test(foldSpeech(edit.query))) return { kind: 'ai', text, fallback: { kind: 'ask', text } }
   if (edit) return edit
 
   const complete = /^(?:marca(?:me|la|lo)?|pon(?:me|la|lo)?|tacha(?:me|la|lo)?)\s+(?:como\s+)?(?:hecha|hecho|terminada|terminado|lista|listo)\s*(?:la tarea\s+|la\s+|el\s+|lo de\s+)?(.*)$/.exec(folded) ??
@@ -420,23 +427,42 @@ const MOVE_DAY = [
   new RegExp(`^${ALL_OF_DAY}\\s+(?:de|del)\\s+(?:el\\s+)?(.+?)\\s+${MOVE_DAY_VERB}\\s+(?:para|al|a|hacia)\\s+(?:el\\s+)?(.+)$`),
 ]
 
+/** "Todo", "todas", "todos" (no "todo el día" de una tarea: ese no es un día completo que mover). */
+const ALL_WORD = /\b(?:todo|todas|todos)\b(?! el dia\b)/
+const DAY_NAME = '(?:pasado manana|hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)'
+const MOVE_ALL_TARGET = new RegExp(`\\b(?:para|al|a|hacia)\\s+(?:el\\s+)?(?:dia\\s+)?(${DAY_NAME}(?:\\s+${DAY_NAME})?)\\b`)
+const MOVE_ALL_SOURCE = new RegExp(`\\b${DAY_NAME}\\b`)
+
+function moveDayOf(fromText: string, toText: string, now: Date): VoiceIntent | null {
+  // "Hoy lunes a la misma hora": el día es lo que dice primero; lo demás no cambia nada.
+  const from = dayFromText(fromText, now)
+  const to = dayFromText(toText.replace(/\b(?:a la misma hora|misma hora|igual)\b/g, ' '), now)
+  if (!from || !to) return null
+  const fromISO = dayKey(from.date)
+  // "Al lunes" dicho un lunes es hoy (salvo "el próximo lunes"): mover a la semana que viene
+  // algo de esta semana casi nunca es lo que se quiere.
+  const sameWeekdayAsToday = dayKey(to.date) === dayKey(addDays(startOfDay(now), 7)) && !/\b(?:proximo|siguiente|que viene)\b/.test(toText)
+  const toISO = sameWeekdayAsToday ? dayKey(now) : dayKey(to.date)
+  if (fromISO === toISO) return null
+  return { kind: 'move-day', fromISO, toISO }
+}
+
 function moveDayIntent(folded: string, now: Date): VoiceIntent | null {
   for (const pattern of MOVE_DAY) {
     const match = pattern.exec(folded)
     if (!match) continue
-    // "Hoy lunes a la misma hora": el día es lo que dice primero; lo demás no cambia nada.
-    const from = dayFromText(match[1], now)
-    const to = dayFromText(match[2].replace(/\b(?:a la misma hora|misma hora|igual)\b/g, ' '), now)
-    if (!from || !to) continue
-    const fromISO = dayKey(from.date)
-    // "Al lunes" dicho un lunes es hoy (salvo "el próximo lunes"): mover a la semana que viene
-    // algo de esta semana casi nunca es lo que se quiere.
-    const sameWeekdayAsToday = dayKey(to.date) === dayKey(addDays(startOfDay(now), 7)) && !/\b(?:proximo|siguiente|que viene)\b/.test(match[2])
-    const toISO = sameWeekdayAsToday ? dayKey(now) : dayKey(to.date)
-    if (fromISO === toISO) continue
-    return { kind: 'move-day', fromISO, toISO }
+    const intent = moveDayOf(match[1], match[2], now)
+    if (intent) return intent
   }
-  return null
+  // Como lo dice la gente, en cualquier orden: "mueve todo el martes para hoy", "pasa todo lo que
+  // tengo el martes a hoy", "mueve todo para hoy lunes lo del martes". Con "todo" y un verbo de
+  // mover, el día después de "para/al" es a dónde y el otro día dicho es de dónde.
+  if (!new RegExp(`^${MOVE_DAY_VERB}(?:me)?\\b`).test(folded) || !ALL_WORD.test(folded)) return null
+  const target = MOVE_ALL_TARGET.exec(folded)
+  if (!target) return null
+  const rest = `${folded.slice(0, target.index)} ${folded.slice(target.index + target[0].length)}`
+  const source = MOVE_ALL_SOURCE.exec(rest)
+  return source ? moveDayOf(source[0], target[1], now) : null
 }
 
 function moveIntent(folded: string, now: Date, text: string = folded): VoiceIntent | null {

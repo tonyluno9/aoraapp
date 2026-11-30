@@ -62,6 +62,9 @@ describe('"hoy me levanto a las 10": lo de antes se vuelve a acomodar solo', () 
   })
 })
 
+// Sin clases ni turnos: aquí solo importa la hora.
+const FREE = { days: [0, 1, 2, 3, 4, 5, 6], startMin: 7 * 60, endMin: 22 * 60, fixedBlocks: [] }
+
 describe('"mueve todas las tareas del martes a hoy"', () => {
   it('se entiende y pasa todo el día a la misma hora, con deshacer', async () => {
     const { moveDayTasks } = await import('./dayChange')
@@ -75,15 +78,52 @@ describe('"mueve todas las tareas del martes a hoy"', () => {
     const tuesday = (hour: number) => new Date(2026, 11, 1, hour, 0).toISOString()
     useAppStore.setState({
       tasks: [task('a', 'Paquetes', tuesday(9)), task('b', 'Reporte', tuesday(16)), task('c', 'Hecha', tuesday(11), { status: 'completada' })],
+      availability: FREE,
     })
-    const result = moveDayTasks('2026-12-01', '2026-11-30')
+    const result = moveDayTasks('2026-12-01', '2026-11-30', NOW)
     expect(result.moved.map((move) => [move.title, new Date(move.to as string).getDate(), new Date(move.to as string).getHours()])).toEqual([
       ['Paquetes', 30, 9],
       ['Reporte', 30, 16],
     ])
+    expect(result.shifted).toBe(0)
     expect(useAppStore.getState().tasks.find((item) => item.id === 'c')?.scheduledAt).toBe(tuesday(11))
     result.undo()
     expect(useAppStore.getState().tasks.find((item) => item.id === 'a')?.scheduledAt).toBe(tuesday(9))
+  })
+
+  it('como lo dice la gente: "todo lo de martes", "todo el martes", "quiero que muevas…"', () => {
+    for (const phrase of [
+      'mueve todo lo de martes para hoy lunes',
+      'mueve todo el martes para hoy',
+      'pasa todo lo que tengo el martes para hoy',
+      'mueve todo para hoy lunes lo del martes',
+      'quiero que muevas todo lo del martes para hoy',
+    ]) {
+      expect(parseVoiceCommand(phrase, NOW), phrase).toEqual({ kind: 'move-day', fromISO: '2026-12-01', toISO: '2026-11-30' })
+    }
+    // "Todo" no es el nombre de una tarea: sin día de origen, lo entiende Haiku.
+    expect(parseVoiceCommand('mueve todo para el viernes', NOW)).toMatchObject({ kind: 'ai' })
+  })
+
+  it('pasadas las 11 no pone nada a las 9: lo que ya pasó va al siguiente hueco, en orden', async () => {
+    const { moveDayTasks } = await import('./dayChange')
+    const late = new Date(2026, 10, 30, 11, 0)
+    const tuesday = (hour: number) => new Date(2026, 11, 1, hour, 0).toISOString()
+    useAppStore.setState({
+      tasks: [task('a', 'Paquetes', tuesday(9)), task('b', 'Correos', tuesday(10)), task('c', 'Reporte', tuesday(16))],
+      availability: FREE,
+    })
+    const result = moveDayTasks('2026-12-01', '2026-11-30', late)
+    const times = result.moved.map((move) => [move.title, new Date(move.to as string).getDate(), new Date(move.to as string).getHours() * 60 + new Date(move.to as string).getMinutes()])
+    for (const [, day, minutes] of times) {
+      expect(day).toBe(30)
+      expect(minutes as number).toBeGreaterThanOrEqual(11 * 60)
+    }
+    // Paquetes antes que Correos (como estaban) y sin encimarse; el Reporte sigue a las 16:00.
+    const byTitle = Object.fromEntries(times.map(([title, , minutes]) => [title, minutes as number]))
+    expect(byTitle.Paquetes + 45).toBeLessThanOrEqual(byTitle.Correos)
+    expect(byTitle.Reporte).toBe(16 * 60)
+    expect(result.shifted).toBe(2)
   })
 })
 

@@ -129,23 +129,34 @@ export function describeDayChange(result: DayChangeResult, now: Date = new Date(
  * "Mueve todas las tareas del martes a hoy": todo lo de un día (sin hacer y que no venga de un
  * calendario conectado) pasa al otro a la misma hora. Devuelve qué movió y cómo deshacerlo.
  */
-export function moveDayTasks(fromISO: string, toISO: string): { moved: MovedTask[]; undo: () => void } {
-  const state = useAppStore.getState()
+export function moveDayTasks(
+  fromISO: string,
+  toISO: string,
+  now: Date = new Date(),
+): { moved: MovedTask[]; undo: () => void; shifted: number } {
   const target = toDate(`${toISO}T00:00:00`)
-  const picked = state.tasks.filter(
-    (task) => task.scheduledAt && dayKey(task.scheduledAt) === fromISO && task.status !== 'completada' && !task.externalOrigin,
-  )
+  const picked = useAppStore
+    .getState()
+    .tasks.filter((task) => task.scheduledAt && dayKey(task.scheduledAt) === fromISO && task.status !== 'completada' && !task.externalOrigin)
+    .sort((a, b) => (a.scheduledAt as string).localeCompare(b.scheduledAt as string))
   const previous = new Map(picked.map((task) => [task.id, { scheduledAt: task.scheduledAt, status: task.status }]))
   const moved: MovedTask[] = []
+  let shifted = 0
+  // A la misma hora si cabe; si esa hora ya pasó (pasarlas a hoy a las 11 de la mañana) o choca,
+  // el primer hueco libre después de ahora, en el mismo orden en que estaban.
   for (const task of picked) {
     const minutes = minutesOfDay(task.scheduledAt as string)
-    const to = new Date(target.getFullYear(), target.getMonth(), target.getDate(), Math.floor(minutes / 60), minutes % 60).toISOString()
+    const state = useAppStore.getState()
+    const slot = findSlot(task, target, state, { prefer: minutes, now })
+    const to = slot.toISOString()
+    if (slot.getHours() * 60 + slot.getMinutes() !== minutes) shifted += 1
     state.updateTask(task.id, { scheduledAt: to, status: 'programada' })
     moved.push({ id: task.id, title: task.title, to })
   }
   moved.sort((a, b) => (a.to ?? '').localeCompare(b.to ?? ''))
   return {
     moved,
+    shifted,
     undo: () => {
       const current = useAppStore.getState()
       for (const [id, old] of previous) current.updateTask(id, old)
@@ -168,11 +179,16 @@ export function findSlot(
   task: Task,
   day: Date,
   state: { tasks: Task[]; availability: import('./types').Availability },
-  options: { part?: 'manana' | 'tarde' | 'noche'; after?: string; prefer?: number | null } = {},
+  options: { part?: 'manana' | 'tarde' | 'noche'; after?: string; prefer?: number | null; now?: Date } = {},
 ): Date {
   const others = state.tasks.filter((other) => other.id !== task.id && other.status !== 'completada')
   const weekday = day.getDay()
   let [from, to] = options.part ? PART_WINDOW[options.part] : [state.availability.startMin ?? 7 * 60, state.availability.endMin ?? 22 * 60]
+  // Hoy no se agenda en una hora que ya pasó: desde el siguiente cuarto de hora.
+  const now = options.now ?? new Date()
+  const floor = dayKey(day) === dayKey(now) ? Math.ceil((now.getHours() * 60 + now.getMinutes()) / 15) * 15 : 0
+  from = Math.max(from, floor)
+  const prefer = options.prefer !== null && options.prefer !== undefined && options.prefer >= floor ? options.prefer : null
   // "Después del entrenamiento": cuando termina ese bloque fijo o esa tarea de ese día.
   if (options.after) {
     const wanted = options.after.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -195,13 +211,13 @@ export function findSlot(
       state.availability,
     )
   const at = (minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60)
-  if (options.prefer !== null && options.prefer !== undefined && fits(options.prefer)) return at(options.prefer)
+  if (prefer !== null && fits(prefer)) return at(prefer)
   for (let minutes = from; minutes + task.durationMin <= Math.max(to, from + task.durationMin); minutes += 15) {
     if (fits(minutes)) return at(minutes)
   }
   // Nada cabe en esa ventana: el resto del día, y si tampoco, el inicio de la ventana.
-  for (let minutes = to; minutes + task.durationMin <= 23 * 60; minutes += 15) {
+  for (let minutes = Math.max(to, from); minutes + task.durationMin <= 23 * 60; minutes += 15) {
     if (fits(minutes)) return at(minutes)
   }
-  return at(options.prefer ?? from)
+  return at(prefer ?? from)
 }

@@ -325,8 +325,15 @@ export function useVoiceAssistant(): void {
         const list = result.moved.slice(0, 3).map((move) => `${move.title} a las ${formatTime(move.to as string)}`)
         const more = result.moved.length > 3 ? ` y ${result.moved.length - 3} más` : ''
         const names = list.length > 1 ? `${list.slice(0, -1).join(', ')} y ${list[list.length - 1]}` : list[0]
+        const count = result.moved.length === 1 ? 'una tarea' : `${result.moved.length} tareas`
+        // Las que ya habían pasado (o chocaban) van al siguiente hueco libre: se dice.
+        const how = !result.shifted
+          ? 'a la misma hora'
+          : result.shifted === result.moved.length
+            ? 'en tus siguientes horas libres'
+            : 'a la misma hora, y las que ya no cabían en tus siguientes horas libres'
         return {
-          text: `Listo: pasé ${result.moved.length === 1 ? 'una tarea' : `${result.moved.length} tareas`} de ${fromLabel} a ${toLabel}, a la misma hora: ${names}${more}.`,
+          text: `Listo: pasé ${count} de ${fromLabel} a ${toLabel}, ${how}: ${names}${more}.`,
           undo: true,
           fallbackLine: 'respuesta-en-pantalla',
         }
