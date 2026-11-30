@@ -144,6 +144,13 @@ async function onSession(session: Session | null) {
     unsubscribeStore = null
     return
   }
+  // La cuenta es obligatoria (decisión del 30 de noviembre de 2026): una sesión de prueba
+  // anónima ya no deja usar la app. En "Entrar" puede vincular Google, Apple o su correo y
+  // conserva lo que hizo (es el mismo usuario).
+  if (session.user.is_anonymous) {
+    if (useAppStore.getState().authed) useAppStore.getState().signOut()
+    return
+  }
   if (userId === session.user.id) return
   userId = session.user.id
   const store = useAppStore.getState()

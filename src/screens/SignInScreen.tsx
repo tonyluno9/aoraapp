@@ -5,19 +5,25 @@ import { Logo } from '@/components/brand/Logo'
 import { MonogramGlyph } from '@/integrations/icons'
 import { useAppStore } from '@/store/useAppStore'
 import { CLOUD_ENABLED } from '@/lib/cloud/mode'
-import { signInAnonymously, signInWithApple, signInWithEmail, signInWithGoogle, type AuthResult } from '@/lib/cloud/auth'
+import { linkEmail, linkIdentity, signInWithApple, signInWithEmail, signInWithGoogle, type AuthResult } from '@/lib/cloud/auth'
+import { useCloudSession } from '@/lib/cloud/useCloudSession'
 
 export function SignInScreen() {
   return CLOUD_ENABLED ? <CloudSignIn /> : <DemoSignIn />
 }
 
-/** Acceso real (modo nube): Google, Apple, enlace por correo o probar sin cuenta. */
+/**
+ * Acceso real (modo nube): Google, Apple o enlace por correo. La cuenta es obligatoria: ya no hay
+ * "Probar sin cuenta". Quien todavía tiene una sesión de prueba la vuelve cuenta aquí y conserva
+ * lo que hizo (se vincula al mismo usuario).
+ */
 function CloudSignIn() {
   const navigate = useNavigate()
+  const { anonymous } = useCloudSession()
   const authed = useAppStore((state) => state.authed)
   const scheduleConfigured = useAppStore((state) => state.scheduleConfigured)
   const [email, setEmail] = useState('')
-  const [busy, setBusy] = useState<'correo' | 'google' | 'apple' | 'anonimo' | null>(null)
+  const [busy, setBusy] = useState<'correo' | 'google' | 'apple' | null>(null)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(() => {
     // Si Google o Apple regresaron con error (por ejemplo, cancelaste), se muestra aquí.
     const error = sessionStorage.getItem('aoraa-auth-error')
@@ -48,17 +54,19 @@ function CloudSignIn() {
         <div className="flex flex-col items-center gap-6 text-center">
           <Logo />
           <div className="flex flex-col gap-2">
-            <h1 className="text-title font-medium text-text">Entra a tu semana</h1>
-            <p className="text-aux text-muted">Tú dilo, AORA lo acomoda.</p>
+            <h1 className="text-title font-medium text-text">{anonymous ? 'Crea tu cuenta para seguir' : 'Entra a tu semana'}</h1>
+            <p className="text-aux text-muted">
+              {anonymous ? 'Lo que ya hiciste se queda contigo. Necesitas cuenta para usar AORA.' : 'Tú dilo, AORA lo acomoda.'}
+            </p>
           </div>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Button size="lg" fullWidth loading={busy === 'google'} onClick={() => void run('google', signInWithGoogle)}>
+          <Button size="lg" fullWidth loading={busy === 'google'} onClick={() => void run('google', anonymous ? () => linkIdentity('google') : signInWithGoogle)}>
             <MonogramGlyph letter="G" className="h-4 w-4" />
             Continuar con Google
           </Button>
-          <Button size="lg" fullWidth loading={busy === 'apple'} onClick={() => void run('apple', signInWithApple)}>
+          <Button size="lg" fullWidth loading={busy === 'apple'} onClick={() => void run('apple', anonymous ? () => linkIdentity('apple') : signInWithApple)}>
             <MonogramGlyph letter="A" className="h-4 w-4" />
             Continuar con Apple
           </Button>
@@ -74,7 +82,7 @@ function CloudSignIn() {
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault()
-            void run('correo', () => signInWithEmail(email))
+            void run('correo', () => (anonymous ? linkEmail(email) : signInWithEmail(email)))
           }}
         >
           <Field label="Correo" hint="Te mando un enlace para entrar, sin contraseña.">
@@ -99,11 +107,8 @@ function CloudSignIn() {
           </p>
         )}
 
-        <Button variant="ghost" fullWidth loading={busy === 'anonimo'} onClick={() => void run('anonimo', signInAnonymously)}>
-          Probar sin cuenta
-        </Button>
         <p className="text-center text-micro text-muted">
-          Sin cuenta entras con una sesión de prueba; después puedes vincular Google o Apple sin perder nada.
+          Necesitas una cuenta para usar AORA: así tus tareas y lo que Aura sabe de ti se guardan y te siguen a cualquier teléfono.
         </p>
       </div>
     </div>

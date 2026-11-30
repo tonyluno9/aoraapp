@@ -49,12 +49,16 @@ export async function signInWithEmail(email: string): Promise<AuthResult> {
     : { ok: true, message: `Te mandé un enlace a ${clean}. Ábrelo en este dispositivo.` }
 }
 
-/** Probar sin cuenta. Sus datos se pueden conservar después con `linkIdentity`. */
-export async function signInAnonymously(): Promise<AuthResult> {
+/** Una sesión de prueba (anónima) se vuelve cuenta con su correo: le llega un enlace para confirmarlo. */
+export async function linkEmail(email: string): Promise<AuthResult> {
   const client = await getSupabase()
   if (!client) return LOCAL
-  const { error } = await client.auth.signInAnonymously()
-  return error ? { ok: false, message: 'No pude crear la sesión de prueba.' } : { ok: true }
+  const clean = email.trim()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return { ok: false, message: 'Escribe un correo válido.' }
+  const { error } = await client.auth.updateUser({ email: clean }, { emailRedirectTo: redirectTo() })
+  return error
+    ? { ok: false, message: 'No pude vincular ese correo. ¿Ya tiene una cuenta? Entra con él.' }
+    : { ok: true, message: `Te mandé un enlace a ${clean} para confirmar tu cuenta.` }
 }
 
 /** Convierte una cuenta anónima en permanente sin perder sus datos. */
