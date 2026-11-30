@@ -62,15 +62,20 @@ Todo lo que AORA dice igual siempre se graba una vez y va dentro de la app.
 - **Costo:** se paga una vez, unos centavos de dólar por todo el catálogo. No hay latencia y funciona sin internet, porque el service worker los guarda.
 - **Al hablar,** `speak()` busca primero el texto en el catálogo. Si está, reproduce su mp3.
 
-### Capa 2. Frases dinámicas (siguiente fase)
+### Capa 2. Frases dinámicas (construida; falta publicarla)
 
-Lo que cambia ("Quedó **el dentista** el **martes a las cinco**") se genera en el servidor.
-- **Función `voz` (Edge Function):** recibe el texto ya armado con su tono, valida la sesión y cobra de la bolsa `voz`.
-  - Llama a MiniMax 2.8 Turbo (más rápido y barato) en modo síncrono.
-  - Guarda el mp3 en Storage con el nombre `sha256(voz + tono + texto)`, así la misma frase no se paga dos veces.
-- **Latencia:** generar tarda 3–4 s. Para que no se note, la app toca primero un arranque pregrabado ("¡Listo!") y luego la parte dinámica.
+Lo que cambia ("Agendé **el dentista** el **martes a las cinco**") se genera en el servidor.
+- **Función `voz`** (`supabase/functions/voz/`):
+  - Recibe `{ text, tono }`, valida la sesión y cobra de la bolsa `voz` (migración `0800_voz.sql`). Si Wavespeed falla, devuelve la unidad.
+  - Limpia el texto: solo los gestos permitidos y pausas de hasta 1 s.
+  - Llama a MiniMax 2.8 HD (la misma voz y calidad de las grabadas) y devuelve el mp3.
+  - Se puede cambiar con los secretos `VOZ_MODELO` y `VOZ_ID`.
+- **Privacidad:** el servidor **no guarda** ni el audio ni el texto, porque las frases traen títulos de tareas. La caché vive en el dispositivo (Cache Storage `aora-voz-v1`), así que la misma frase no se paga dos veces en ese teléfono.
+- **Latencia:** generar tarda 3–4 s. La app toca al instante un arranque grabado ("¡Listo!", "Mmm…", "Va.") y luego la parte generada. Si en 8 s no llega, habla la voz del teléfono.
+- **Arranques y tonos:** `src/lib/voice/dinamica.ts` reescribe lo que muestra la pastilla a cómo lo diría una persona ("Listo, «gimnasio» hecha" → "¡Listo!" + "Marqué gimnasio como hecha.").
+- **Sin cuota o sin llave:** la app deja de pedir voz hasta que se renueva la bolsa y usa la del teléfono.
 - **Llave:** `WAVESPEED_API_KEY` como secreto de Supabase. La pone el dueño; nunca pasa por el chat.
-- **Costo estimado:** ~US$0.002–0.005 por frase. Con caché y frases cortas, unos US$0.30–0.60 al mes por persona activa.
+- **Costo:** US$0.10 por 1,000 caracteres. Una confirmación típica (~60 caracteres) cuesta ~US$0.006; con el límite de Gratis (10 al día), el máximo es ~US$1.80 al mes por persona, y lo normal mucho menos.
 
 ### Capa 3. Respaldo
 
@@ -81,8 +86,8 @@ Si no hay catálogo para esa frase, no hay internet, se acabó la bolsa o falla 
 | Lugar | Qué dice | Capa | Estado |
 |---|---|---|---|
 | Asistente "Aura" (palabra de activación) | Navegar, cambiar tema o color, deshacer, dejar de escuchar | 1 | **Hecho** |
-| Asistente: borrar o completar una tarea por nombre | "Borré el dentista", "Listo, gimnasio hecho" | 2 | Siguiente |
-| Captura por voz | Confirmación de lo agendado | 1 + 2 | Siguiente |
+| Asistente: borrar o completar una tarea por nombre | "Borré el dentista", "Marqué gimnasio como hecha" | 1 + 2 | **Hecho** |
+| Captura por voz (dictado o "Aura, …") | "¡Listo! Agendé el dentista el martes a las cinco de la tarde." | 1 + 2 | **Hecho** |
 | Bienvenida | AORA se presenta | 1 | Siguiente |
 | Saludo del día (una vez al día, opcional) | "¡Buenos días! Hoy tienes tres cosas." | 1 + 2 | Siguiente |
 | Completar una tarea | Celebración corta, a veces con risita | 1 | Siguiente |

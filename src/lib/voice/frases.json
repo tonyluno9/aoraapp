@@ -413,6 +413,37 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.0
+    },
+    {
+      "id": "arranque-listo",
+      "muestra": "Listo",
+      "dice": [
+        "¡Listo!",
+        "¡Ya quedó!",
+        "(chuckle) ¡Listo!"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "arranque-mmm",
+      "muestra": "Mmm",
+      "dice": [
+        "Mmm...",
+        "A ver..."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "arranque-va",
+      "muestra": "Va",
+      "dice": [
+        "Va.",
+        "Okey."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
     }
   ]
 }

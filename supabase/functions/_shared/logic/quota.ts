@@ -13,6 +13,7 @@ export type QuotaBucket =
   | 'weekly_review'
   | 'travel'
   | 'travel_traffic'
+  | 'voz'
 
 export type QuotaPeriod = 'minuto' | 'dia' | 'semana' | 'mes'
 
