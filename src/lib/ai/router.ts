@@ -25,7 +25,7 @@ import {
   type ReviewField,
 } from './confidence'
 import { applyProfileRules, type ProfileRulesResult } from './profileRules'
-import { isReplanRequest, parseReplan, applyReplan, type ParsedReplan, type ReplanOutcome, type ReplanState } from './replanRules'
+import { REARRANGE_EXISTING, isReplanRequest, parseReplan, applyReplan, type ParsedReplan, type ReplanOutcome, type ReplanState } from './replanRules'
 import { answerAsk, freeSlotsText, isQuestion, parseAsk, verifyProposal, type AskProposal, type AskQuery } from './askRules'
 import { buildCompactAgenda, type CompactAgenda } from './compactAgenda'
 import { AI_ERROR_MESSAGES, callAI, failureMessage, type AIClientErrorCode, type AIClientFailure, type AICallResult } from './client'
@@ -80,7 +80,7 @@ export function decideRoute(text: string, options: DecideOptions = {}): RouteDec
     const parsed = parseReplan(text)
     // Una frase de captura con "pon…" ("pon la lavadora") no es reorganización: solo cuenta
     // si se reconoció una regla o si habla de la semana.
-    if (parsed || /\b(semana|todo lo|mis tareas|mi agenda|mi horario)\b/.test(text.toLowerCase())) {
+    if (parsed || /\b(semana|todo lo|mis tareas|mi agenda|mi horario)\b/.test(text.toLowerCase()) || REARRANGE_EXISTING.test(normalize(text))) {
       return { kind: 'replan', local: parsed?.complete ? parsed : null }
     }
   }

@@ -726,6 +726,45 @@
       ],
       "emocion": "happy",
       "velocidad": 1.0
+    },
+    {
+      "id": "captura-revisa",
+      "muestra": "[captura-revisa]",
+      "dice": [
+        "Así quedan tus tareas. <#0.2#> Revísalas, y si quieres cambiar algo, dímelo.",
+        "Listo, así las acomodé. <#0.2#> Si quieres cambiar algo, dímelo."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "captura-cambiado",
+      "muestra": "[captura-cambiado]",
+      "dice": [
+        "Listo, ya lo cambié. <#0.15#> ¿Algo más?",
+        "Va, así quedan. <#0.15#> ¿Algo más?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "captura-no-entendi",
+      "muestra": "[captura-no-entendi]",
+      "dice": [
+        "Mmm, no entendí el cambio. <#0.15#> Dímelo de otra forma, o toca la tarea para editarla."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "respuesta-en-pantalla",
+      "muestra": "[respuesta-en-pantalla]",
+      "dice": [
+        "Te lo dejo aquí en la pantalla.",
+        "Mira, aquí te lo dejo en la pantalla."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
     }
   ]
 }

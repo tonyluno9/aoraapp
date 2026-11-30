@@ -107,6 +107,8 @@ export interface AppState {
   voiceAlways: boolean
   /** Aura contesta en voz alta lo que hizo ("Aquí está tu semana"). */
   voiceReplies: boolean
+  /** Sonidos cortos al escuchar, entender, cambiar y guardar (src/lib/sounds.ts). */
+  voiceSounds: boolean
   /** Plan forzado desde Ajustes → Desarrollador; gana al que llega de la nube. null: el real. */
   planOverride: 'gratis' | 'pro' | null
   /** Hay respuestas de la bienvenida que todavía no suben a la nube (src/lib/cloud/sync.ts). */
@@ -171,6 +173,7 @@ export interface AppState {
   setPalette: (palette: PaletteId) => void
   setVoiceAlways: (on: boolean) => void
   setVoiceReplies: (on: boolean) => void
+  setVoiceSounds: (on: boolean) => void
   /** Solo para probar (Ajustes → Desarrollador): el plan local, sin cobro. */
   setPlanForTesting: (plan: 'gratis' | 'pro') => void
   /** Quita varias tareas de una vez y devuelve las quitadas, para poder deshacer. */
@@ -250,6 +253,7 @@ export const useAppStore = create<AppState>()(
       palette: DEFAULT_PALETTE as PaletteId,
       voiceAlways: false,
       voiceReplies: true,
+      voiceSounds: true,
       planOverride: null as 'gratis' | 'pro' | null,
       onboardingToUpload: false,
       tourDone: false,
@@ -510,6 +514,7 @@ export const useAppStore = create<AppState>()(
       setVoiceAlways: (on) => set({ voiceAlways: on }),
 
       setVoiceReplies: (on) => set({ voiceReplies: on }),
+      setVoiceSounds: (on) => set({ voiceSounds: on }),
 
       setPlanForTesting: (plan) =>
         set((state) => ({ user: { ...state.user, plan }, planOverride: plan === 'pro' ? 'pro' : null })),
@@ -654,6 +659,7 @@ export const useAppStore = create<AppState>()(
         palette: state.palette,
         voiceAlways: state.voiceAlways,
         voiceReplies: state.voiceReplies,
+        voiceSounds: state.voiceSounds,
         planOverride: state.planOverride,
         onboardingToUpload: state.onboardingToUpload,
         pendingPhrase: state.pendingPhrase,

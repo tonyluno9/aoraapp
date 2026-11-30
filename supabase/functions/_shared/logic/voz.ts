@@ -83,3 +83,10 @@ export function readWavespeed(payload: unknown): WavespeedState {
   if (data.id) return { kind: 'pending', id: data.id }
   return { kind: 'failed', reason: 'respuesta inesperada' }
 }
+
+/** Clave de la caché compartida: sha256 en hex de "voz|modelo|tono|texto" (texto ya limpio). */
+export async function vozCacheKey(text: string, tono: VozTono, voiceId: string, model: string): Promise<string> {
+  const bytes = new TextEncoder().encode(`${voiceId}|${model}|${tono}|${text}`)
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}

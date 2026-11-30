@@ -3,9 +3,10 @@ import { planContextFrom } from '@/store/useAppStore'
 import { computeDayCapacity, sleepStatus, tasksOfDay } from '../capacity'
 import { nextUp } from '../dayPlan'
 import { unplacedTasks, weekSummary } from '../weekInsights'
-import { addDays, DAY_NAME, differenceInCalendarDays, formatDuration, formatTime, minutesToClock, startOfDay, toDate } from '../dates'
+import { addDays, DAY_NAME, dayKey, differenceInCalendarDays, formatDuration, formatTime, minutesToClock, startOfDay, toDate } from '../dates'
+import { dayFromText } from '../parser'
 import { answerAsk, parseAsk } from '../ai/askRules'
-import type { VoiceIntent } from './commands'
+import { foldSpeech, type DayPart, type VoiceIntent } from './commands'
 
 /**
  * Lo que Aura contesta sin IA (docs/09 §4.4): cómo vas, qué sigue, qué tienes un día, cuánto
@@ -37,11 +38,61 @@ function capacityOptions(state: AnswerState) {
   return { places: state.places, transport: state.transport, resources: state.resources, bufferMin: state.profile.travelBufferMin }
 }
 
+const PART_LABEL: Record<DayPart, string> = { manana: 'mañana', tarde: 'tarde', noche: 'noche' }
+
+/** Mañana hasta las 12, tarde de 12 a 19, noche desde las 19. Sin parte, todo el día. */
+function inPart(at: string | null, part?: DayPart): boolean {
+  if (!part) return true
+  if (!at) return false
+  const hour = toDate(at).getHours()
+  return part === 'manana' ? hour < 12 : part === 'tarde' ? hour >= 12 && hour < 19 : hour >= 19
+}
+
 /** "Hoy", "Mañana"… con su hora: "Entregar el reporte a las 7:00". */
 function listTasks(titles: Array<{ title: string; at: string | null }>): string {
   const items = titles.map((item) => (item.at ? `${item.title} a las ${formatTime(item.at)}` : item.title))
   if (items.length <= 1) return items[0] ?? ''
   return `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`
+}
+
+/**
+ * Dónde se ve lo que contestó (docs/09 §4.4): "¿qué pendientes tengo?" abre Pendientes, "¿cómo
+ * está mi tarde?" abre ese día, "¿cómo voy?" el calendario. null: se queda donde está.
+ */
+export function answerRoute(intent: Extract<VoiceIntent, { kind: 'answer' }>): string | null {
+  switch (intent.topic) {
+    case 'dia':
+    case 'libre':
+      return intent.dateISO ? `/dia/${intent.dateISO}` : null
+    case 'pendientes':
+      return '/pendientes'
+    case 'estado':
+    case 'sobrecarga':
+      return '/semana'
+    case 'siguiente':
+      return '/hoy'
+    case 'sueno':
+      return '/ajustes/sueno'
+    default:
+      return null
+  }
+}
+
+/**
+ * Lo mismo para lo que contestó Haiku: por la pregunta se sabe dónde se ve ("¿qué pendientes
+ * tengo para hoy?" → ese día; "¿cómo va mi semana?" → el calendario). null: no aplica.
+ */
+export function routeForQuestion(text: string, now: Date = new Date()): string | null {
+  const folded = foldSpeech(text)
+  const part = /\b(?:mi|la|esta|en la|por la)\s+(?:manana|tarde|noche)\b/
+  const day = dayFromText(folded.replace(part, ' '), now)
+  const aboutTasks = /\b(?:tengo|tareas?|pendientes?|agenda|hay|toca|libre|ocupad\w*|cargad\w*|organiz\w*|acomod\w*)\b/
+  if (day && aboutTasks.test(folded)) return `/dia/${dayKey(day.date)}`
+  if (part.test(folded)) return `/dia/${dayKey(now)}`
+  if (/\bpendientes?\b/.test(folded)) return '/pendientes'
+  if (/\b(?:semana|calendario|saturad\w*|sobrecarg\w*)\b/.test(folded)) return '/semana'
+  if (/\b(?:sueno|dorm\w*|desvel\w*)\b/.test(folded)) return '/ajustes/sueno'
+  return null
 }
 
 export function answerFor(intent: Extract<VoiceIntent, { kind: 'answer' }>, state: AnswerState, now: Date = new Date()): string {
@@ -86,9 +137,9 @@ export function answerFor(intent: Extract<VoiceIntent, { kind: 'answer' }>, stat
     }
     case 'dia': {
       const tasks = tasksOfDay(date, state.tasks)
-        .filter((task) => task.status !== 'completada')
+        .filter((task) => task.status !== 'completada' && inPart(task.scheduledAt, intent.part))
         .sort((a, b) => (a.scheduledAt ?? '').localeCompare(b.scheduledAt ?? ''))
-      const label = dayLabel(date, now)
+      const label = intent.part ? `${dayLabel(date, now)} en la ${PART_LABEL[intent.part]}` : dayLabel(date, now)
       if (!tasks.length) return `${label} no tienes nada agendado.`
       const shown = tasks.slice(0, 3).map((task) => ({ title: task.title, at: task.scheduledAt }))
       const more = tasks.length > 3 ? ` y ${tasks.length - 3} más` : ''

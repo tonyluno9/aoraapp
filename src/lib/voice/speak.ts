@@ -1,4 +1,4 @@
-import { dynamicVoice, planSpeech } from './dinamica'
+import { dynamicVoice, planSpeech, splitSpeech } from './dinamica'
 import { FRASES, findLine, lineAudioPath, pickVariant, type Frase } from './frases'
 import { followAudio, setSpeaking } from './speechLevel'
 
@@ -156,8 +156,12 @@ export function speakLine(id: string, onDone?: (ok: boolean) => void, _options: 
   })()
 }
 
-/** Dice el texto (corta lo que estuviera diciendo). `onDone` llega al terminar o si falla. */
-export function speak(text: string, onDone?: () => void): void {
+/**
+ * Dice el texto (corta lo que estuviera diciendo). `onDone` llega al terminar o si falla.
+ * `fallbackLine`: frase grabada (id) para cuando el texto no está grabado y la voz generada no se
+ * puede (plan Gratis, sin cuota, sin internet): "Te lo dejo aquí en la pantalla", en vez de callar.
+ */
+export function speak(text: string, onDone?: () => void, options: { fallbackLine?: string } = {}): void {
   if (!text) {
     stopSpeaking()
     onDone?.()
@@ -180,16 +184,25 @@ export function speak(text: string, onDone?: () => void): void {
   const { mine, finish } = begin(onDone)
   void (async () => {
     const started = Date.now()
-    const dynamic = dynamicVoice(plan.speech, plan.tono)
+    // Por oraciones: cada una se pide (y se guarda) aparte, todas a la vez, y suenan en orden.
+    const pieces = splitSpeech(plan.speech).map((piece) => dynamicVoice(piece, plan.tono))
     if (plan.opener) await playLine(plan.opener, mine)
     if (mine !== turn) return
-    const url = await withTimeout(dynamic, Math.max(500, DYNAMIC_WAIT_MS - (Date.now() - started)))
+    let played = 0
+    for (const piece of pieces) {
+      const url = await withTimeout(piece, Math.max(500, DYNAMIC_WAIT_MS - (Date.now() - started)))
+      if (mine !== turn) return
+      if (!url || !(await playUrl(url, mine))) break
+      played += 1
+    }
     if (mine !== turn) return
-    if (url && (await playUrl(url, mine))) {
+    if (played > 0) {
       finish()
       return
     }
-    // Sin la voz buena, mejor nada.
+    // Sin la voz buena: la frase grabada de respaldo si la hay; si no, mejor nada.
+    const fallback = options.fallbackLine ? FRASES.find((frase) => frase.id === options.fallbackLine) : undefined
+    if (fallback && mine === turn) await playLine(fallback, mine)
     finish()
   })()
 }

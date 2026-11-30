@@ -20,15 +20,31 @@ import { AssistantResult } from '@/components/assistant/AssistantResult'
 import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
 import { findPresenceClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
-import { formatTime } from '@/lib/dates'
+import { atMinutes, formatTime, startOfDay, toDate } from '@/lib/dates'
 import type { Task } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { speakLine } from '@/lib/voice/speak'
 import { confirmationLine } from '@/lib/voice/confirmar'
+import { parseDraftEdit, parseRedirect, type DraftEdit } from '@/lib/voice/draftEdits'
+import { parseVoiceCommands } from '@/lib/voice/commands'
+import { useVoiceStore } from '@/store/useVoiceStore'
+import { playCue } from '@/lib/sounds'
+import { applyDayChange } from '@/lib/dayChange'
 import { ParsedTaskCard, type CaptureDraft } from './ParsedTaskCard'
 import { VoiceWave } from './VoiceWave'
 
 type Phase = 'idle' | 'dictando' | 'procesando' | 'revision'
+
+/** Silencio tras el cual el dictado se da por terminado (las pausas para pensar son más cortas). */
+const PAUSE_MS = 2000
+/** Al pedir cambios por voz: silencio que cierra el cambio y cuánto espera a que empiece a hablar. */
+const EDIT_PAUSE_MS = 1600
+const EDIT_WAIT_MS = 9000
+
+type EditStatus = 'idle' | 'escuchando' | 'pensando'
+
+/** Tras un sonido, cuánto esperar antes de que hable Aura (que no se encimen). */
+const AFTER_CUE_MS = 350
 type Mode = 'texto' | 'voz'
 
 /** Campos del intérprete que la tarjeta no muestra pero la tarea sí guarda. */
@@ -95,6 +111,14 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const [voiceError, setVoiceError] = useState<string | null>(null)
   // Cada interpretación lleva un número; si llega una más nueva o se cierra la hoja, la vieja se ignora.
   const runId = useRef(0)
+  // Cambios por voz antes de guardar (docs/09 §5.2): "cambia todas para el lunes".
+  const [editStatus, setEditStatus] = useState<EditStatus>('idle')
+  const [editHeard, setEditHeard] = useState('')
+  const [editNote, setEditNote] = useState<string | null>(null)
+  /** Cada vez que la hoja muestra una propuesta nueva (para que Aura la diga una vez). */
+  const [reviewTick, setReviewTick] = useState(0)
+  const editSession = useRef<SpeechSession | null>(null)
+  const editTimers = useRef<number[]>([])
 
   useEffect(() => {
     if (open) return
@@ -110,9 +134,19 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setVoiceError(null)
     runId.current += 1
     stopDictation()
+    stopEditListening()
+    setEditStatus('idle')
+    setEditHeard('')
+    setEditNote(null)
   }, [open])
 
-  useEffect(() => () => stopDictation(), [])
+  useEffect(
+    () => () => {
+      stopDictation()
+      stopEditListening()
+    },
+    [],
+  )
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -141,6 +175,14 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       if (request.autorun) void runRef.current(request.text, false)
     }
   }, [open, captureRequest, clearCaptureRequest])
+
+  /** Deja de escuchar cambios por voz. */
+  function stopEditListening() {
+    for (const timer of editTimers.current) window.clearTimeout(timer)
+    editTimers.current = []
+    editSession.current?.abort()
+    editSession.current = null
+  }
 
   /** Detiene cualquier dictado en curso: el del micrófono y el de demostración. */
   function stopDictation() {
@@ -173,6 +215,17 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   ) => {
     stopDictation()
     if (phrase.trim().length === 0) return
+    // Mover o reacomodar lo que ya tiene ("muévelas para hoy, me levanto a las 10"), cambiar un
+    // día o pasar todo un día a otro no es anotar tareas nuevas: lo hace Aura.
+    if (!clarification) {
+      const intents = parseVoiceCommands(phrase)
+      if (intents.length === 1 && ['replan', 'move-day', 'day-change'].includes(intents[0].kind)) {
+        fromAssistant.current = false
+        onClose()
+        useVoiceStore.getState().handOff(phrase)
+        return
+      }
+    }
     setPhase('procesando')
     const id = ++runId.current
     aiController.current?.abort()
@@ -253,6 +306,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       }),
     )
     setPhase('revision')
+    setEditStatus('idle')
+    setReviewTick((tick) => tick + 1)
   }
 
   /** Respuesta rápida a la aclaración de la IA: se vuelve a mandar la frase con la respuesta. */
@@ -296,27 +351,50 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     transcript.current = ''
 
     let failed = false
-    const session = startSpeech({
-      onText: (value) => {
-        transcript.current = value
-        setText(value)
-      },
-      onError: (message) => {
-        failed = true
-        setVoiceError(message)
-      },
-      onEnd: () => {
-        if (speechSession.current !== session) return
-        speechSession.current = null
-        const heard = transcript.current.trim()
-        if (heard.length > 0 && !failed) {
-          void runRef.current(heard, true)
-          return
-        }
-        setPhase('idle')
-        if (!failed) setVoiceError('No te escuché. Toca "Grabar otra vez" o usa la frase de demostración.')
-      },
-    })
+    let pause: number | undefined
+    // El navegador cierra el micrófono en las pausas para pensar. No se acomoda ahí: se vuelve a
+    // escuchar y lo nuevo se pega a lo ya dicho. Se acomoda tras PAUSE_MS sin hablar, o al tocar
+    // "Detener y acomodar".
+    const listen = (base: string): SpeechSession | null => {
+      const session = startSpeech({
+        onText: (value) => {
+          window.clearTimeout(pause)
+          const joined = base && value ? `${base} ${value}` : base || value
+          transcript.current = joined
+          setText(joined)
+        },
+        onError: (message) => {
+          failed = true
+          setVoiceError(message)
+        },
+        onEnd: () => {
+          if (speechSession.current !== session) return
+          speechSession.current = null
+          const heard = transcript.current.trim()
+          if (heard.length > 0 && !failed) {
+            speechSession.current = listen(heard)
+            // No se pudo volver a escuchar: se acomoda lo que hay.
+            if (!speechSession.current) {
+              playCue('oido')
+              void runRef.current(heard, true)
+              return
+            }
+            pause = window.setTimeout(() => {
+              if (!speechSession.current) return
+              speechSession.current.abort()
+              speechSession.current = null
+              playCue('oido')
+              void runRef.current(transcript.current.trim(), true)
+            }, PAUSE_MS)
+            return
+          }
+          setPhase('idle')
+          if (!failed) setVoiceError('No te escuché. Toca "Grabar otra vez" o usa la frase de demostración.')
+        },
+      })
+      return session
+    }
+    const session = listen('')
 
     if (!session) {
       startDemo()
@@ -324,6 +402,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     }
     speechSession.current = session
     setPhase('dictando')
+    playCue('escucha')
   }
 
   const startDictationRef = useRef(startDictation)
@@ -338,6 +417,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       setVoiceError('No te escuché. Toca "Grabar otra vez" o usa la frase de demostración.')
       return
     }
+    playCue('oido')
     void run(heard, true)
   }
 
@@ -397,22 +477,31 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       created.push(task.id)
     }
     const updates = analysis?.profileUpdates ?? []
-    if (updates.length > 0) applyProfileUpdates(updates)
+    // Si cambia un día ("hoy me levanto a las 10"), lo que quedó fuera se vuelve a acomodar solo.
+    const changesDay = updates.some((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')
+    const dayChange = changesDay ? applyDayChange(updates) : null
+    if (!changesDay && updates.length > 0) applyProfileUpdates(updates)
+    const moved = dayChange?.moved.length ?? 0
     const count = drafts.length
-    // Si se capturó hablando, AORA confirma en voz alta (docs/15-voz.md §5).
+    stopEditListening()
+    playCue('guardado')
+    // Si se capturó hablando, AORA confirma en voz alta (docs/15-voz.md §5), después del sonido.
     if ((mode === 'voz' || fromAssistant.current) && useAppStore.getState().voiceReplies) {
-      speakLine(confirmationLine(drafts.map((draft) => ({ title: draft.title, scheduledAt: draft.scheduledAt }))))
+      const line = confirmationLine(drafts.map((draft) => ({ title: draft.title, scheduledAt: draft.scheduledAt })))
+      window.setTimeout(() => speakLine(line), AFTER_CUE_MS + 150)
     }
     fromAssistant.current = false
     onClose()
     toast({
       message:
-        count === 0 ? 'Guardé lo que me dijiste' : count === 1 ? 'Guardé 1 tarea' : `Guardé ${count} tareas`,
+        (count === 0 ? 'Guardé lo que me dijiste' : count === 1 ? 'Guardé 1 tarea' : `Guardé ${count} tareas`) +
+        (moved ? ` y moví ${moved === 1 ? '1 tarea' : `${moved} tareas`} que quedaban fuera` : ''),
       actionLabel: 'Deshacer',
       durationMs: 8000,
       onAction: () => {
         const state = useAppStore.getState()
         for (const id of created) state.removeTask(id)
+        dayChange?.undo()
         if (updates.length > 0) useAppStore.setState(snapshot)
         toast({ message: 'Deshice lo que guardé' })
       },
@@ -423,6 +512,231 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const sendToPending = () => {
     setDrafts((current) => current.map((item) => ({ ...item, scheduledAt: null })))
   }
+
+  // ── Cambios por voz antes de guardar ─────────────────────────────────────────
+
+  const draftAsTask = (draft: Draft, patch: Partial<Task> = {}): Task => ({
+    id: draft.id,
+    title: draft.title,
+    category: draft.category,
+    priority: draft.priority,
+    status: 'programada',
+    durationMin: draft.durationMin,
+    scheduledAt: draft.scheduledAt,
+    deadline: draft.deadline,
+    locked: false,
+    source: 'voz',
+    placeId: draft.placeId,
+    attendance: draft.attendance,
+    setupMin: draft.setupMin,
+    teardownMin: draft.teardownMin,
+    resourceId: draft.resourceId,
+    ...patch,
+  })
+
+  /** Aplica un cambio a la propuesta. Devuelve qué se hizo, para mostrarlo. */
+  const applyDraftEdit = (edit: Exclude<DraftEdit, { kind: 'confirm' | 'cancel' | 'unknown' }>): string => {
+    const current = drafts
+    const picked = current.filter((draft) => 'ids' in edit && edit.ids.includes(draft.id))
+    const name = (list: Draft[]) => (list.length === 1 ? `«${list[0].title}»` : `${list.length} tareas`)
+    switch (edit.kind) {
+      case 'remove':
+        setDrafts(current.filter((draft) => !edit.ids.includes(draft.id)))
+        return `Quité ${name(picked)}.`
+      case 'pending':
+        setDrafts(
+          current.map((draft) =>
+            edit.ids.includes(draft.id) ? { ...draft, scheduledAt: null, explanation: 'La mandaste a Pendientes, sin hora.' } : draft,
+          ),
+        )
+        return `Mandé ${name(picked)} a Pendientes.`
+      case 'duration':
+        setDrafts(current.map((draft) => (edit.ids.includes(draft.id) ? { ...draft, durationMin: edit.minutes } : draft)))
+        return `Ahora ${picked.length === 1 ? 'dura' : 'duran'} ${edit.minutes >= 60 ? `${edit.minutes / 60} h` : `${edit.minutes} min`}.`
+      case 'rename': {
+        const before = current.find((draft) => draft.id === edit.id)
+        setDrafts(current.map((draft) => (draft.id === edit.id ? { ...draft, title: edit.title } : draft)))
+        return `«${before?.title ?? ''}» ahora se llama «${edit.title}».`
+      }
+      case 'move': {
+        const now = new Date()
+        // El día que dice manda sobre la fecha límite que se entendió antes ("mañana tengo que…").
+        const deadlineFor = (draft: Draft, day: Date | null): string | null => {
+          if (!day || !draft.deadline) return draft.deadline
+          const endOfDay = atMinutes(startOfDay(day), 23 * 60 + 59)
+          return toDate(draft.deadline) < endOfDay ? endOfDay.toISOString() : draft.deadline
+        }
+        // Con hora: justo ahí (el día que dijo, o el que ya tenía).
+        if (edit.timeMin !== null) {
+          const timeMin = edit.timeMin
+          setDrafts(
+            current.map((draft) => {
+              if (!edit.ids.includes(draft.id)) return draft
+              const day = edit.day ?? (draft.scheduledAt ? toDate(draft.scheduledAt) : now)
+              const at = atMinutes(startOfDay(day), timeMin).toISOString()
+              return {
+                ...draft,
+                scheduledAt: at,
+                deadline: deadlineFor(draft, day),
+                explanation: `La pusiste tú: ${formatTime(at)}.`,
+                conflict: undefined,
+              }
+            }),
+          )
+          return `Moví ${name(picked)}.`
+        }
+        // Solo el día: el planeador busca hueco ese día, sin encimarse con las demás.
+        const state = useAppStore.getState()
+        const others = current.filter((draft) => !edit.ids.includes(draft.id) && draft.scheduledAt).map((draft) => draftAsTask(draft))
+        const result = planCaptured(
+          picked.map((draft) => ({
+            task: draftAsTask(draft, { scheduledAt: null, deadline: deadlineFor(draft, edit.day) }),
+            preferredDay: edit.day ? edit.day.toISOString() : null,
+          })),
+          [...visibleTasks(tasks, integrations), ...others],
+          planContextFrom(state, now),
+        )
+        setDrafts(
+          current.map((draft) => {
+            if (!edit.ids.includes(draft.id)) return draft
+            const placement = result.placements.find((entry) => entry.taskId === draft.id)
+            return {
+              ...draft,
+              deadline: deadlineFor(draft, edit.day),
+              scheduledAt: placement?.scheduledAt ?? null,
+              explanation: placement?.explanation ?? 'Sin hueco ese día; queda en pendientes.',
+              conflict: result.conflicts.find((entry) => entry.taskId === draft.id)?.reason,
+            }
+          }),
+        )
+        return `Moví ${name(picked)}.`
+      }
+    }
+  }
+
+  const voiceOn = () => useAppStore.getState().voiceReplies
+
+  /** Lo que dijo como cambio: reglas sin IA; si no, Haiku con la frase original y el cambio. */
+  /**
+   * Se sale de la revisión sin guardar y le pasa a Aura lo que pidió en su lugar: Aura hace lo
+   * que quieras siempre, no solo cambiar estas tareas.
+   */
+  const leaveFor = (request: string) => {
+    stopEditListening()
+    fromAssistant.current = false
+    onClose()
+    if (request) useVoiceStore.getState().handOff(request)
+    else toast({ message: 'Va, no guardé nada' })
+  }
+
+  const handleEdit = async (heard: string) => {
+    setEditHeard(heard)
+    // "No era eso, …", "me entendiste mal", "olvídalo": fuera de la revisión y a lo nuevo.
+    const redirect = parseRedirect(heard)
+    if (redirect) {
+      leaveFor(redirect.rest)
+      return
+    }
+    const edit = parseDraftEdit(heard, drafts, new Date())
+    if (edit.kind === 'confirm') {
+      confirm()
+      return
+    }
+    if (edit.kind === 'cancel') {
+      onClose()
+      return
+    }
+    if (edit.kind === 'unknown') {
+      // No es un cambio a estas tareas pero sí algo que Aura sabe hacer ("muéstrame mi semana",
+      // "mueve todo lo del martes a hoy", "¿qué tengo mañana?"): sale de la revisión y lo hace.
+      const elsewhere = parseVoiceCommands(heard).some((intent) => !['capture', 'ai', 'unknown', 'empty', 'cancel', 'remove', 'clear', 'complete', 'undo'].includes(intent.kind))
+      if (elsewhere) {
+        leaveFor(heard)
+        return
+      }
+      if (!lastPhrase) {
+        setEditStatus('idle')
+        setEditNote('No entendí el cambio. Dímelo de otra forma o toca la tarea para editarla.')
+        playCue('duda')
+        if (voiceOn()) window.setTimeout(() => speakLine('captura-no-entendi', () => listenForEditRef.current()), AFTER_CUE_MS)
+        return
+      }
+      // Haiku vuelve a leer todo con el cambio; lo que se pidió antes va en la frase.
+      setEditStatus('pensando')
+      setEditNote(`Le pido a la IA: «${heard}»`)
+      playCue('oido')
+      const original = lastPhrase
+      await run(`${original} — ${heard}`, true, { question: '¿Qué quieres cambiar de estas tareas?', answer: heard, original })
+      setLastPhrase(`${original}. ${heard}`)
+      return
+    }
+    setEditNote(applyDraftEdit(edit))
+    setLastPhrase((phrase) => (phrase ? `${phrase}. ${heard}` : phrase))
+    setEditStatus('idle')
+    playCue('listo')
+    if (voiceOn()) window.setTimeout(() => speakLine('captura-cambiado', () => listenForEditRef.current()), AFTER_CUE_MS)
+    else window.setTimeout(() => listenForEditRef.current(), AFTER_CUE_MS)
+  }
+  const handleEditRef = useRef(handleEdit)
+  handleEditRef.current = handleEdit
+
+  /** Escucha un cambio: termina tras EDIT_PAUSE_MS sin hablar; si no dice nada, deja de escuchar. */
+  const listenForEdit = () => {
+    stopEditListening()
+    if (!speechSupported()) return
+    setEditHeard('')
+    let heard = ''
+    const later = (fn: () => void, ms: number) => editTimers.current.push(window.setTimeout(fn, ms))
+    let silence: number | undefined
+    const finish = () => {
+      const text = heard.trim()
+      stopEditListening()
+      if (text) void handleEditRef.current(text)
+      else setEditStatus('idle')
+    }
+    const session = startSpeech({
+      onText: (value) => {
+        heard = value
+        setEditHeard(value)
+        window.clearTimeout(silence)
+        silence = window.setTimeout(finish, EDIT_PAUSE_MS)
+        editTimers.current.push(silence)
+      },
+      onError: () => {
+        stopEditListening()
+        setEditStatus('idle')
+      },
+      onEnd: () => {
+        if (editSession.current !== session) return
+        editSession.current = null
+        finish()
+      },
+    })
+    if (!session) return
+    editSession.current = session
+    setEditStatus('escuchando')
+    playCue('escucha')
+    later(() => {
+      if (!heard && editSession.current === session) {
+        stopEditListening()
+        setEditStatus('idle')
+      }
+    }, EDIT_WAIT_MS)
+  }
+  const listenForEditRef = useRef(listenForEdit)
+  listenForEditRef.current = listenForEdit
+
+  // Al mostrar la propuesta de algo dictado, Aura la presenta y se queda escuchando cambios.
+  useEffect(() => {
+    if (!open || phase !== 'revision' || reviewTick === 0) return
+    if (outcome?.assistant || outcome?.blocked || outcome?.clarification || drafts.length === 0) return
+    if (mode !== 'voz' && !fromAssistant.current) return
+    if (voiceOn()) speakLine('captura-revisa', () => listenForEditRef.current())
+    else listenForEditRef.current()
+    return () => stopEditListening()
+    // Solo una vez por propuesta nueva.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reviewTick])
 
   const quotaOut = outcome?.failure?.error === 'quota_exceeded'
 
@@ -675,6 +989,18 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
             ) : (
               <p className="text-aux text-muted">No hay tareas nuevas; lo guardo al confirmar.</p>
             )}
+            {drafts.length > 0 && speechSupported() && (
+              <VoiceEditBar
+                status={editStatus}
+                heard={editHeard}
+                note={editNote}
+                onListen={listenForEdit}
+                onStop={() => {
+                  stopEditListening()
+                  setEditStatus('idle')
+                }}
+              />
+            )}
             {drafts.map((draft) => (
               <ParsedTaskCard
                 key={draft.id}
@@ -724,6 +1050,65 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         )}
       </div>
     </Sheet>
+  )
+}
+
+/**
+ * "¿Quieres cambiar algo? Dímelo": el micrófono para corregir la propuesta hablando antes de
+ * guardarla ("todas para el lunes", "quita la de TikTok"). Aura la abre sola si se dictó.
+ */
+function VoiceEditBar({
+  status,
+  heard,
+  note,
+  onListen,
+  onStop,
+}: {
+  status: EditStatus
+  heard: string
+  note: string | null
+  onListen: () => void
+  onStop: () => void
+}) {
+  const listening = status === 'escuchando'
+  const thinking = status === 'pensando'
+  return (
+    <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={listening ? onStop : onListen}
+          disabled={thinking}
+          aria-label={listening ? 'Dejar de escuchar' : 'Dime qué cambiar'}
+          aria-pressed={listening}
+          className={cn(
+            'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ease-out disabled:opacity-60',
+            listening ? 'bg-accent text-ink' : 'border border-lineStrong text-text hover:border-accent hover:text-accent',
+          )}
+        >
+          {listening && (
+            <span
+              aria-hidden="true"
+              className="absolute -inset-1.5 animate-breathe rounded-full border-2 border-accent/60 motion-reduce:animate-none"
+            />
+          )}
+          <Mic size={18} aria-hidden="true" />
+        </button>
+        <div className="flex min-w-0 flex-col" aria-live="polite">
+          <p className="text-body text-text">
+            {thinking ? 'Lo reviso con IA…' : listening ? heard || 'Te escucho…' : '¿Quieres cambiar algo? Dímelo'}
+          </p>
+          {!listening && !thinking && (
+            <p className="text-micro text-muted">«Todas para el lunes», «quita la de TikTok», «la primera a las 5», «listo»</p>
+          )}
+        </div>
+      </div>
+      {note && (
+        <p role="status" className="text-aux text-muted">
+          {note}
+        </p>
+      )}
+    </div>
   )
 }
 

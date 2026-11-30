@@ -63,8 +63,18 @@ const toMin = (value: Hhmm | null): number | null => {
 /** ¿Parece una petición para reorganizar la semana? */
 export function isReplanRequest(text: string): boolean {
   const norm = normalizeText(text)
-  return /\b(pon(?:me)?|mueve(?:me)?|deja(?:me)?|pasa(?:me)?|junta|agrupa|libera|vacia|desocupa|aligera|alivia|baja la carga|reorganiza|reacomoda|acomoda(?:me)? (?:la|mi) semana|organiza(?:me)?|ordena|mas descansos|descanso cada|bloques de|nada (?:antes|despues) de)\b/.test(norm)
+  return (
+    /\b(pon(?:me)?|mueve(?:me)?|deja(?:me)?|pasa(?:me)?|junta|agrupa|libera|vacia|desocupa|aligera|alivia|baja la carga|reorganiza|reacomoda|acomoda(?:me)? (?:la|mi) semana|organiza(?:me)?|ordena|mas descansos|descanso cada|bloques de|nada (?:antes|despues) de)\b/.test(norm) ||
+    REARRANGE_EXISTING.test(norm)
+  )
 }
+
+/**
+ * Habla de tareas que ya tiene ("regrésalas a hoy", "ponlas en un horario en que esté
+ * disponible", "no las cambies para el martes"): es reorganizar, no anotar algo nuevo.
+ */
+export const REARRANGE_EXISTING =
+  /\b(?:(?:pon|mueve|pasa|regresa|devuelve|cambia|acomoda|reacomoda|recorre|organiza|manda|lleva)(?:me)?(?:las|los)|no (?:me )?(?:las|los) (?:cambies|muevas|pases|pongas|mandes)|en (?:un|el) horario (?:en )?(?:que|donde) (?:yo )?(?:este|pueda|tenga)|cuando (?:yo )?(?:este|tenga tiempo) (?:disponible|libre)|donde (?:yo )?(?:pueda|tenga tiempo)|(?:mis|las) tareas de (?:hoy|manana|ayer|el lunes|el martes|el miercoles|el jueves|el viernes|el sabado|el domingo|lunes|martes|miercoles|jueves|viernes|sabado|domingo))\b/
 
 function rule(kind: ReplanRuleKind, patch: Partial<ReplanRule> = {}): ReplanRule {
   return { kind, category: null, days: [], start: null, end: null, value_min: null, ...patch }

@@ -177,3 +177,30 @@ describe('dictado largo de la bienvenida', () => {
     expect(parsePhrase('tengo que llevar el cuestionario para entregar el lunes', NOW)).toHaveLength(1)
   })
 })
+
+describe('dictado con pausas y repeticiones', () => {
+  it('"ir temprano" sin a dónde no es otra tarea: es cuándo hacer la siguiente', () => {
+    for (const frase of [
+      'mañana tengo que ir temprano, mañana tengo que hacer mis paquetes para TikTok',
+      'mañana tengo que ir temprano mañana tengo que hacer mis paquetes para TikTok',
+    ]) {
+      const tasks = parsePhrase(frase, NOW)
+      expect(tasks.map((task) => task.title), frase).toEqual(['Hacer mis paquetes para TikTok'])
+      const at = new Date(tasks[0].scheduledAt ?? '')
+      expect(at.getDate()).toBe(21)
+      expect(at.getHours()).toBeLessThan(12)
+    }
+  })
+
+  it('el día al final se queda con su tarea si no hay otro', () => {
+    const tasks = parsePhrase('entregar el reporte el viernes tengo que estudiar', NOW)
+    expect(tasks.map((task) => task.title)).toEqual(['Entregar el reporte', 'Estudiar'])
+  })
+
+  it('"ir temprano al doctor" sí es una tarea', () => {
+    expect(parsePhrase('tengo que ir temprano al doctor y comprar pan', NOW).map((task) => task.title)).toEqual([
+      'Ir temprano al doctor',
+      'Comprar pan',
+    ])
+  })
+})

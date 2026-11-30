@@ -599,6 +599,9 @@ const BINDS_NEXT = new Set([
   'ademas', 'tambien', 'pues', 'ya', 'no',
 ])
 
+/** Días dichos justo antes de una tarea nueva ("…mañana tengo que…"). */
+const DAY_BEFORE = new Set(['hoy', 'manana', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo'])
+
 /** Palabras con las que empieza un "cuándo" que va antes de la tarea ("durante esa semana…"). */
 const LEAD_IN = new Set(['durante', 'desde', 'hasta', 'en', 'antes', 'despues', 'esta', 'este', 'esa', 'ese', 'cada', 'todos', 'todas'])
 
@@ -619,8 +622,13 @@ function splitRunOn(piece: string): string[] {
     if (!ACTION_VERBS.has(norms[index]) && !NEW_TASK_PHRASE.test(next)) continue
     // "Durante esa semana tengo que exponer": lo de antes solo dice cuándo; no es otra tarea.
     if (index - start <= 4 && LEAD_IN.has(norms[start])) continue
-    result.push(words.slice(start, index).join(' '))
-    start = index
+    // "Mañana tengo que ir temprano mañana tengo que hacer…": si lo de antes ya trae su día, el
+    // que queda al final es de la tarea que empieza. Si no ("el reporte el viernes tengo que…"),
+    // es de la anterior.
+    const ownDay = norms.slice(start, index - 1).some((word) => DAY_BEFORE.has(word))
+    const cut = ownDay && DAY_BEFORE.has(norms[index - 1]) && index - 1 - start >= 2 ? index - 1 : index
+    result.push(words.slice(start, cut).join(' '))
+    start = cut
   }
   result.push(words.slice(start).join(' '))
   return result
@@ -660,6 +668,29 @@ function isOnlyWhen(raw: string, now: Date): boolean {
   const day = extractDay(fragment, now)
   if (time === null && day === null) return false
   return cleanTitle(fragment.rest()) === 'Tarea nueva'
+}
+
+/**
+ * "Mañana tengo que ir temprano, mañana tengo que hacer mis paquetes": "ir temprano" sin a dónde
+ * ni qué no es otra tarea, es cuándo hacer la siguiente. Se le pega como "por la mañana".
+ */
+const ONLY_EARLY = /^(?:(?:hoy|manana|pasado manana)\s+)?(?:(?:tengo|necesito|debo|quiero)\s+(?:que\s+)?)?(?:ir|irme|salir|llegar|levantarme|despertarme)\s+(?:muy\s+|bien\s+)?(?:temprano|pronto)$/
+
+function attachEarlyHints(pieces: string[]): string[] {
+  const result: string[] = []
+  for (let index = 0; index < pieces.length; index++) {
+    const norm = normalize(pieces[index].normalize('NFC')).replace(/[.,;]+$/, '').trim()
+    if (ONLY_EARLY.test(norm) && index + 1 < pieces.length) {
+      // El día que dijo ("mañana") ya viene en la siguiente o se le pasa con ella.
+      const day = /^(hoy|pasado manana|manana)\b/.exec(norm)?.[1]
+      const next = pieces[index + 1]
+      const nextHasDay = /^(?:hoy|ma[nñ]ana|pasado)/i.test(next.trim())
+      pieces[index + 1] = `${day && !nextHasDay ? `${day} ` : ''}${next} por la mañana`
+      continue
+    }
+    result.push(pieces[index])
+  }
+  return result
 }
 
 /** Pega los fragmentos que solo dicen cuándo a la tarea siguiente (o a la anterior si es el último). */
@@ -894,7 +925,10 @@ const SLEEP_TARGET = [
   new RegExp(`\\b(?:quiero|necesito|debo|me gustaria|tengo que)\\s+dormir\\s+(?:unas\\s+)?${SLEEP_HOURS}`),
   new RegExp(`\\bduermo\\s+(?:unas\\s+|como\\s+)?${SLEEP_HOURS}`),
 ]
-const WAKE = new RegExp(`\\bme\\s+(?:levanto|despierto)\\s+(?:como\\s+)?a\\s+las?\\s+${HOUR}${CLOCK_TAIL}`)
+/** "Me levanto a las 7"; "me voy a levantar a las 10" (grupo 1: dicho en futuro, es de un día). */
+const WAKE = new RegExp(
+  `\\b(?:me\\s+(?:levanto|despierto)|(me\\s+voy\\s+a\\s+(?:levantar|despertar)|voy\\s+a\\s+(?:levantarme|despertarme)|me\\s+(?:levantare|despertare)))\\s+(?:como\\s+|hasta\\s+)?a\\s+las?\\s+${HOUR}${CLOCK_TAIL}`,
+)
 const AGE = /\btengo\s+(\d{1,3})\s+anos\b/
 
 const LIMIT_VERB = '(?:acaba|termina|vence|agota)'
@@ -980,8 +1014,17 @@ function detectProfileUpdates(raw: string, norm: string, now: Date): ProfileUpda
 
   const wake = norm.match(WAKE)
   if (wake) {
-    const minutes = clockFromGroups(wake.slice(1, 6), true)
-    if (minutes !== null) updates.push({ kind: 'despertar', wakeMin: minutes })
+    const minutes = clockFromGroups(wake.slice(2, 7), true)
+    // "Hoy me levanto a las 10", "mañana me voy a despertar a las 9": solo ese día (empieza a esa
+    // hora y lo de antes se vuelve a acomodar). "Me levanto a las 7", sin día: su hora de siempre.
+    const forOneDay =
+      Boolean(wake[1]) ||
+      /\b(?:hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.test(norm.replace(/\b(?:de|en|por) la manana\b/g, ' '))
+    if (minutes !== null) {
+      // "A las 10 de la mañana" no es "mañana" (el día siguiente).
+      const date = dayKey(dayOf(raw.replace(/\b(?:de|en|por)\s+la\s+ma[nñ]ana\b/gi, ' '), now))
+      updates.push(forOneDay ? { kind: 'disponibilidad-dia', date, startMin: minutes } : { kind: 'despertar', wakeMin: minutes })
+    }
   }
 
   const age = norm.match(AGE)
@@ -1173,7 +1216,7 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
   // Duración desconocida por tarea: una aclaración como "son 8 horas" la resuelve después.
   const unknownDurationByTask: boolean[] = []
 
-  for (const raw of attachWhenFragments(splitFragments(clean), now)) {
+  for (const raw of attachWhenFragments(attachEarlyHints(splitFragments(clean)), now)) {
     const norm = normalize(raw.normalize('NFC'))
     const updates = detectProfileUpdates(raw, norm, now)
     if (updates.length > 0) {

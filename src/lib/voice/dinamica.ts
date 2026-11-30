@@ -5,8 +5,10 @@ import { findLine, type Frase } from './frases'
 /**
  * Frases que cambian ("Borré «el dentista»", "Listo, agendé…", docs/15-voz.md §4):
  *  - Si se parecen a una frase grabada, esa (sin el título: ya se ve en la pantalla). Sin costo.
- *  - Si no, la voz generada por la función `voz` (Pro), guardada en el dispositivo (Cache
- *    Storage), nunca en el servidor. Mientras llega suena un arranque grabado ("¡Listo!").
+ *  - Si no, la voz generada por la función `voz` (Pro y Estudiante), pedida por oraciones
+ *    (`splitSpeech`). Cada oración se guarda en el dispositivo (Cache Storage) y en la caché
+ *    compartida del servidor (decisión del dueño): lo que ya se dijo una vez no se vuelve a
+ *    generar. Mientras llega suena un arranque grabado ("¡Listo!").
  */
 
 export type VozTono = 'alegre' | 'calido' | 'neutral' | 'calmado' | 'sorpresa'
@@ -68,6 +70,39 @@ export function planSpeech(text: string): SpeechPlan {
     }
   }
   return { line: null, opener: null, speech: sentence(clean.replace(/[«»]/g, '')), tono: 'neutral' }
+}
+
+/** Una parte muy corta se pega a la siguiente: no vale la pena pedirla sola. */
+const MIN_PIECE = 24
+const MAX_PIECES = 4
+
+/**
+ * Parte lo que se va a decir en oraciones ("Hoy en la tarde tienes 2 tareas:" | "Entregar el
+ * reporte a las 12:00…"). Cada parte se pide y se guarda aparte, así lo que se repite (el
+ * principio de las respuestas) ya no se vuelve a generar aunque cambie el resto.
+ */
+export function splitSpeech(speech: string): string[] {
+  const raw = speech
+    .split(/(?<=[.!?…:;])\s+(?=\S)/)
+    .map((piece) => piece.trim())
+    .filter(Boolean)
+  const pieces: string[] = []
+  for (const piece of raw) {
+    const last = pieces[pieces.length - 1]
+    if (last !== undefined && last.length < MIN_PIECE) pieces[pieces.length - 1] = `${last} ${piece}`
+    else pieces.push(piece)
+  }
+  // La última, si quedó muy corta, con la anterior.
+  if (pieces.length > 1 && pieces[pieces.length - 1].length < MIN_PIECE) {
+    const tail = pieces.pop() as string
+    pieces[pieces.length - 1] = `${pieces[pieces.length - 1]} ${tail}`
+  }
+  // No más de MAX_PIECES pedidos por respuesta: lo que sobra va en la última.
+  while (pieces.length > MAX_PIECES) {
+    const tail = pieces.pop() as string
+    pieces[pieces.length - 1] = `${pieces[pieces.length - 1]} ${tail}`
+  }
+  return pieces.length ? pieces : [speech.trim()]
 }
 
 // ── Pedirla al servidor ─────────────────────────────────────────────────────

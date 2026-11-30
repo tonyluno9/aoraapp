@@ -4,6 +4,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { useVoiceStore } from '@/store/useVoiceStore'
 import { speechSupported } from '@/lib/speech'
 import { canSpeak } from '@/lib/voice/speak'
+import { playCue } from '@/lib/sounds'
 import { VOICE_COPY, isLive } from './Assistant'
 
 /** "Escuchar siempre" (docs/09 §4.4 y docs/08): qué hace, dónde va el audio y cómo apagarlo. */
@@ -12,6 +13,8 @@ export function VoiceSettingsCard() {
   const setEnabled = useAppStore((state) => state.setVoiceAlways)
   const replies = useAppStore((state) => state.voiceReplies)
   const setReplies = useAppStore((state) => state.setVoiceReplies)
+  const sounds = useAppStore((state) => state.voiceSounds)
+  const setSounds = useAppStore((state) => state.setVoiceSounds)
   const status = useVoiceStore((state) => state.status)
   const local = useVoiceStore((state) => state.local)
   const supported = speechSupported()
@@ -40,6 +43,20 @@ export function VoiceSettingsCard() {
           <span className="text-micro text-muted">«Aquí está tu semana», con la voz de AORA</span>
         </span>
         <Toggle checked={replies} onChange={setReplies} label="Aura contesta en voz alta" disabled={!canSpeak()} />
+      </div>
+      <div className="flex items-center justify-between gap-4 border-t border-line pt-3">
+        <span className="flex flex-col">
+          <span className="text-aux text-text">Sonidos</span>
+          <span className="text-micro text-muted">Al empezar a escucharte, al entenderte y al guardar</span>
+        </span>
+        <Toggle
+          checked={sounds}
+          onChange={(on) => {
+            setSounds(on)
+            if (on) playCue('listo')
+          }}
+          label="Sonidos de Aura"
+        />
       </div>
       <p className="border-t border-line pt-3 text-aux text-muted">
         {!supported

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { planSpeech } from './dinamica'
+import { planSpeech, splitSpeech } from './dinamica'
 import { confirmationLine } from './confirmar'
 import { FRASES } from './frases'
 
@@ -40,5 +40,22 @@ describe('frases que cambian', () => {
 
   it('sin regla: sin arranque y en tono neutral', () => {
     expect(planSpeech('Tienes tres cosas hoy')).toMatchObject({ line: null, opener: null, speech: 'Tienes tres cosas hoy.', tono: 'neutral' })
+  })
+})
+
+describe('la voz generada se pide por oraciones', () => {
+  it('parte en oraciones y pega las muy cortas', () => {
+    expect(splitSpeech('Hoy en la tarde tienes 2 tareas: Entregar el reporte a las 12:00 y Preparar la exposición a las 12:45.')).toEqual([
+      'Hoy en la tarde tienes 2 tareas:',
+      'Entregar el reporte a las 12:00 y Preparar la exposición a las 12:45.',
+    ])
+    expect(splitSpeech('Va. Moví la del dentista al lunes a las 5.')).toEqual(['Va. Moví la del dentista al lunes a las 5.'])
+    expect(splitSpeech('Hoy no tienes nada agendado.')).toEqual(['Hoy no tienes nada agendado.'])
+  })
+
+  it('no pide más de 4 partes', () => {
+    const long = Array.from({ length: 7 }, (_, i) => `Esta es la oración número ${i + 1} de la respuesta.`).join(' ')
+    expect(splitSpeech(long)).toHaveLength(4)
+    expect(splitSpeech(long).join(' ')).toBe(long)
   })
 })

@@ -74,7 +74,10 @@ Lo que cambia ("Agendé **el dentista** el **martes a las cinco**") se genera en
   - Limpia el texto: solo los gestos permitidos y pausas de hasta 1 s.
   - Llama a MiniMax 2.8 HD (la misma voz y calidad de las grabadas) y devuelve el mp3.
   - Se puede cambiar con los secretos `VOZ_MODELO` y `VOZ_ID`.
-- **Privacidad:** el servidor **no guarda** ni el audio ni el texto, porque las frases traen títulos de tareas. La caché vive en el dispositivo (Cache Storage `aora-voz-v1`), así que la misma frase no se paga dos veces en ese teléfono.
+- **Por oraciones:** la app parte lo que va a decir en oraciones (`splitSpeech`, máximo 4) y las pide todas a la vez; suenan en orden. Así lo que se repite ("Hoy en la tarde tienes 2 tareas:") se reutiliza aunque cambie el resto.
+- **Caché en dos niveles** (decisión del dueño, 30-nov-2026: se guarda cualquier frase, aunque traiga el título de una tarea; son frases comunes y el audio no dice de quién es):
+  - **Dispositivo:** Cache Storage `aora-voz-v1`; la misma oración no se vuelve a pedir en ese teléfono.
+  - **Servidor, compartida:** bucket privado `voz-cache` y tabla `voz_cache` (migración `1000_voz_cache.sql`), con clave sha256 de voz, modelo, tono y texto. Si cualquiera ya pidió esa oración, sale de ahí sin generar y **sin contar en la cuota** (sí se revisa el plan y el límite por minuto). Ni el archivo ni la fila guardan quién la pidió. `voz_cache.hits` cuenta los usos: las más usadas pasan al catálogo grabado (§8). Respuesta con `X-Voz-Cache: hit|miss`.
 - **Latencia:** generar tarda 3–4 s. La app toca al instante un arranque grabado ("¡Listo!", "Mmm…", "Va.") y luego la parte generada. Si en 8 s no llega, no dice nada.
 - **Arranques y tonos:** `src/lib/voice/dinamica.ts` reescribe lo que muestra la pastilla a cómo lo diría una persona ("Listo, «gimnasio» hecha" → "¡Listo!" + "Marqué gimnasio como hecha.").
 - **Sin cuota o sin llave:** la app deja de pedir voz hasta que se renueva la bolsa y usa la del teléfono.
@@ -83,7 +86,7 @@ Lo que cambia ("Agendé **el dentista** el **martes a las cinco**") se genera en
 
 ### Capa 3. Respaldo
 
-Si no hay catálogo para esa frase, no hay internet, se acabó la bolsa o falla el servidor, no suena nada: la voz del sistema (speechSynthesis) se quitó porque no es la de AORA (pedido del dueño). Mejor callar que sonar a robot; el texto sigue en la pastilla.
+Si no hay catálogo para esa frase, no hay internet, se acabó la bolsa o falla el servidor, no se usa la voz del sistema (speechSynthesis): se quitó porque no es la de AORA (pedido del dueño). En las respuestas a preguntas (las de Aura y las de Haiku) suena la frase grabada `respuesta-en-pantalla` ("Te lo dejo aquí en la pantalla"), para que sepa que la respuesta está escrita; en lo demás, silencio. La voz generada es de Pro y Estudiante (150 frases al día); Gratis solo tiene las grabadas. Cada frase generada se guarda en el dispositivo (Cache Storage) y no se vuelve a pedir.
 
 ## 5. Dónde habla AORA
 

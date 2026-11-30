@@ -35,6 +35,9 @@ export const DEFAULT_PROFILE: Profile = {
   autoCompleteOnArrival: 'preguntar',
 }
 
+/** Ningún sueño protegido pasa de esto. */
+const MAX_SLEEP_MIN = 14 * 60
+
 /**
  * Tramo de sueño protegido: termina a la hora de despertar y dura lo que sea mayor entre
  * (despertar − hora de dormir) y la meta de sueño. "Quiero dormir 8 horas" con "me levanto
@@ -46,7 +49,10 @@ export function sleepWindow(profile: Profile): { startMin: number; endMin: numbe
   const wake = ((profile.wakeMin % day) + day) % day
   const bed = ((profile.bedtimeMin % day) + day) % day
   const fromBed = (wake - bed + day) % day
-  const durationMin = Math.min(day - 60, Math.max(profile.sleepTargetMin, fromBed))
+  // Más de 14 h entre dormir y despertar es un dato mal entendido ("me levanto a las 10" leído
+  // como las 22:00 con la hora de dormir a las 23:00 daba 23 h de sueño y bloqueaba el día): se
+  // usa la meta de sueño.
+  const durationMin = Math.min(day - 60, Math.max(profile.sleepTargetMin, fromBed > MAX_SLEEP_MIN ? 0 : fromBed))
   return { startMin: (wake - durationMin + day) % day, endMin: wake, durationMin }
 }
 
@@ -137,7 +143,9 @@ export function applyProfileUpdatesToState(
         profile = { ...profile, sleepTargetMin: update.sleepTargetMin }
         break
       case 'despertar':
-        profile = { ...profile, wakeMin: update.wakeMin }
+        // "Me levanto a las 10" leído como las 22:00 (por la IA o el dictado): despertar de noche
+        // casi nunca es lo que se quiso decir; se toma de mañana.
+        profile = { ...profile, wakeMin: update.wakeMin >= 18 * 60 ? update.wakeMin - 12 * 60 : update.wakeMin }
         break
       case 'dormir':
         profile = { ...profile, bedtimeMin: update.bedtimeMin }
@@ -319,10 +327,13 @@ export function describeProfileUpdate(update: ProfileUpdate, now: Date = new Dat
         : `${subject} no está disponible por ahora`
     }
     case 'disponibilidad-dia': {
-      const parts: string[] = []
-      if (update.startMin !== undefined) parts.push(`antes de las ${minutesToClock(update.startMin)}`)
-      if (update.endMin !== undefined) parts.push(`después de las ${minutesToClock(update.endMin)}`)
-      return `${relative(update.date)} no puedes ${parts.join(' ni ')}`
+      // "Hoy empiezas a las 10:00", "hoy terminas a las 18:00", "hoy solo puedes de 10:00 a 18:00".
+      const day = relative(update.date)
+      if (update.startMin !== undefined && update.endMin !== undefined) {
+        return `${day} solo puedes de ${minutesToClock(update.startMin)} a ${minutesToClock(update.endMin)}`
+      }
+      if (update.startMin !== undefined) return `${day} empiezas a las ${minutesToClock(update.startMin)}`
+      return `${day} terminas a las ${minutesToClock(update.endMin ?? 0)}`
     }
     case 'bloqueo-dia':
       return `${relative(update.date)} no planeo nada`

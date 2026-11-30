@@ -132,3 +132,21 @@ describe('parseVoiceCommand', () => {
     expect(parseVoiceCommand('   ', NOW)).toEqual({ kind: 'empty' })
   })
 })
+
+describe('preguntas por una parte del día', () => {
+  it('"mi mañana" es la mañana de hoy; "mañana en la tarde", la tarde de mañana', () => {
+    expect(parseVoiceCommand('¿cómo está mi mañana?', NOW)).toMatchObject({ kind: 'answer', topic: 'dia', dateISO: '2026-11-29', part: 'manana' })
+    expect(parseVoiceCommand('¿cómo está mi tarde?', NOW)).toMatchObject({ kind: 'answer', topic: 'dia', dateISO: '2026-11-29', part: 'tarde' })
+    expect(parseVoiceCommand('qué tal la noche', NOW)).toMatchObject({ kind: 'answer', topic: 'dia', part: 'noche' })
+    expect(parseVoiceCommand('¿qué tengo mañana en la tarde?', NOW)).toMatchObject({ kind: 'answer', topic: 'dia', dateISO: '2026-11-30', part: 'tarde' })
+    expect(parseVoiceCommand('¿cómo está mi día?', NOW)).not.toHaveProperty('part')
+  })
+})
+
+describe('extractWake con horas', () => {
+  it('"a las 10:00" no descuadra lo que sigue después de «Aura»', () => {
+    const { rest } = extractWake('Aura, mueve todo lo del martes a hoy porque me levanto a las 10:00 de la mañana')
+    expect(rest).toBe('mueve todo lo del martes a hoy porque me levanto a las 10:00 de la mañana')
+    expect(extractWake('Oye Aura, modo día').rest).toBe('modo día')
+  })
+})

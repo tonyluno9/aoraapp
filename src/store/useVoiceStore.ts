@@ -21,6 +21,10 @@ interface VoiceState {
   feedback: string | null
   /** Lo último fue borrar: la pastilla ofrece Deshacer. */
   feedbackUndo: boolean
+  /** Le preguntó a Haiku y espera la respuesta: el aro del logo se va llenando. */
+  thinking: boolean
+  /** Un pedido que le pasa otra parte de la app (la revisión de la captura: "no era eso, …"). */
+  handoff: { text: string; at: number } | null
   /** El navegador reconoce sin internet. */
   local: boolean
   /** Contador: cada vez que sube, el asistente se pone atento sin esperar «Aura». */
@@ -35,6 +39,9 @@ interface VoiceState {
   setTranscript: (transcript: string) => void
   setFeedback: (feedback: string | null, undo?: boolean) => void
   setLocal: (local: boolean) => void
+  setThinking: (thinking: boolean) => void
+  /** Pásale a Aura un pedido, como si se lo dijeran. */
+  handOff: (text: string) => void
   /** Tocar el aro: atento al instante. */
   wake: () => void
 }
@@ -44,12 +51,16 @@ export const useVoiceStore = create<VoiceState>((set) => ({
   transcript: '',
   feedback: null,
   feedbackUndo: false,
+  thinking: false,
+  handoff: null,
   local: false,
   wakeAt: 0,
   setStatus: (status) => set({ status }),
   setTranscript: (transcript) => set({ transcript }),
   setFeedback: (feedback, undo = false) => set({ feedback, feedbackUndo: Boolean(feedback) && undo }),
   setLocal: (local) => set({ local }),
+  setThinking: (thinking) => set({ thinking }),
+  handOff: (text) => set({ handoff: { text, at: Date.now() } }),
   wake: () => set({ wakeAt: Date.now() }),
   choices: null,
   chosen: null,

@@ -14,18 +14,30 @@ interface ListeningRingProps {
   source?: 'mic' | 'voz'
   /** Tutorial: se mueve con una voz inventada, como si escuchara (src/lib/tourDemo.ts). */
   demo?: boolean
+  /** Pensando (le preguntó a Haiku): el aro se llena y se vacía en bucle, como cargando. */
+  thinking?: boolean
   className?: string
 }
 
 /** Las mismas medidas del logo (AppIcon): anillo de radio 176 y 72 de grueso en 512. */
 const RADIUS = 176
 const STROKE = 72
+/** Una vuelta de "pensando": se llena en el 60 % y se vacía en el resto. */
+const THINK_MS = 1600
 
 /**
  * El logo de AORA hecho micrófono (docs/09 §4.4): el círculo se llena con la voz. En silencio
  * queda un punto; mientras más fuerte se oye, más se llena. Quieto, es el logo: la mitad llena.
  */
-export function ListeningRing({ size = 32, live = false, awake = false, source = 'mic', demo = false, className }: ListeningRingProps) {
+export function ListeningRing({
+  size = 32,
+  live = false,
+  awake = false,
+  source = 'mic',
+  demo = false,
+  thinking = false,
+  className,
+}: ListeningRingProps) {
   const gradientId = `aro-voz-${useId().replace(/:/g, '')}`
   const arcRef = useRef<SVGCircleElement | null>(null)
 
@@ -44,7 +56,31 @@ export function ListeningRing({ size = 32, live = false, awake = false, source =
         arc.style.strokeDasharray = '50 100'
       }
     }
-    if (!live) {
+    // Pensando: el aro se llena (0 → 100) y luego se vacía hacia adelante, en bucle. Con menos
+    // movimiento se queda como el logo.
+    if (thinking && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      let frame = 0
+      const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2)
+      const tick = (now: number) => {
+        const t = (now % THINK_MS) / THINK_MS
+        if (t < 0.6) {
+          arc.style.strokeDasharray = `${(ease(t / 0.6) * 100).toFixed(1)} 100`
+          arc.style.strokeDashoffset = '0'
+        } else {
+          arc.style.strokeDasharray = '100 100'
+          arc.style.strokeDashoffset = `${(-ease((t - 0.6) / 0.4) * 100).toFixed(1)}`
+        }
+        frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+      return () => {
+        cancelAnimationFrame(frame)
+        arc.style.strokeDasharray = '50 100'
+        arc.style.strokeDashoffset = '0'
+      }
+    }
+    // Quieto: el logo (la mitad llena).
+    if (!live || thinking) {
       arc.style.strokeDasharray = '50 100'
       return
     }
@@ -54,7 +90,7 @@ export function ListeningRing({ size = 32, live = false, awake = false, source =
       const fill = Math.round(Math.min(100, level * 100) * 10) / 10
       arc.style.strokeDasharray = `${fill} 100`
     })
-  }, [live, source, demo])
+  }, [live, source, demo, thinking])
 
   return (
     <svg

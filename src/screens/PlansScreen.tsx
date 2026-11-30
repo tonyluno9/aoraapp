@@ -43,6 +43,8 @@ const AI_ROWS: Row[] = [
     pro: `${PLAN_LIMITS.pro.maps.limit} al mes`,
   },
   { label: 'Resumen del día y repaso explicados por la IA', gratis: false, pro: true },
+  // La voz generada (función `voz`): Gratis 0 al día, Pro y Estudiante 150 (migración 0800).
+  { label: 'Aura te contesta todo con su voz', gratis: 'Solo frases grabadas', pro: 'Todas sus respuestas' },
 ]
 
 export function PlansScreen() {

@@ -1,7 +1,8 @@
 import { addDays, dayKey, startOfDay } from '../dates'
-import { dayFromText, timeFromText } from '../parser'
+import { analyzePhrase, dayFromText, timeFromText } from '../parser'
+import type { ProfileUpdate } from '../types'
 import { isQuestion } from '../ai/askRules'
-import { isReplanRequest } from '../ai/replanRules'
+import { REARRANGE_EXISTING, isReplanRequest } from '../ai/replanRules'
 import type { PaletteId } from '../palettes'
 import type { ThemePreference } from '../theme'
 
@@ -36,9 +37,18 @@ export type VoiceIntent =
   /** "Cambia el nombre del examen a Examen final". */
   | { kind: 'rename'; query: string; title: string }
   /** Una pregunta que se contesta sin IA con los datos de la app (src/lib/voice/answers.ts). */
-  | { kind: 'answer'; topic: AnswerTopic; dateISO?: string; text: string }
+  | { kind: 'answer'; topic: AnswerTopic; dateISO?: string; part?: DayPart; text: string }
   /** Algo que no es de su trabajo ("dame una receta"): lo dice y recuerda qué sí hace. */
   | { kind: 'offtopic' }
+  /** "Hoy me levanto a las 10", "hoy no puedo después de las 6": cambia el día y re-acomoda. */
+  | { kind: 'day-change'; updates: ProfileUpdate[] }
+  /**
+   * Reorganizar lo que ya tiene con IA ("regrésalas a hoy y ponlas cuando esté disponible").
+   * `updates`: lo del día que se aplica antes ("me levanto a las 10").
+   */
+  | { kind: 'replan'; text: string; updates: ProfileUpdate[]; fromISO?: string; toISO?: string; fromCandidates?: string[] }
+  /** "Mueve todas las tareas del martes a hoy": todo un día a otro, a la misma hora. */
+  | { kind: 'move-day'; fromISO: string; toISO: string }
   /** No está claro qué quiere: pregunta con dos o tres opciones. */
   | { kind: 'clarify'; question: string; options: Array<{ label: string; intent: VoiceIntent }> }
   /**
@@ -78,10 +88,11 @@ export function extractWake(text: string): { woke: boolean; rest: string } {
   const folded = foldSpeech(text)
   const match = WAKE_RE.exec(folded)
   if (!match) return { woke: false, rest: '' }
-  // Lo que sigue, con sus acentos: se toma del original la misma cantidad de palabras finales.
-  const restWords = match[1] ? match[1].split(' ').length : 0
+  // Lo que sigue, con sus acentos: lo que viene después de su nombre en el original. Se busca
+  // palabra por palabra (contar palabras del texto doblado falla con "10:00", que se parte en dos).
   const original = text.replace(/\s+/g, ' ').trim().split(' ')
-  const rest = restWords === 0 ? '' : original.slice(original.length - restWords).join(' ')
+  const at = original.findIndex((word, index) => index <= 3 && /^(?:aura|aora|ahura|laura)$/.test(foldSpeech(word)))
+  const rest = at === -1 || !match[1] ? '' : original.slice(at + 1).join(' ')
   return { woke: true, rest: rest.replace(/^[,.\s]+/, '').trim() }
 }
 
@@ -142,9 +153,24 @@ const DAY_WORD = /\b(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|vier
 const ONLY_DAY =
   /^(?:(?:pendientes|tareas|dia)\s+(?:de|del|para)\s+)?(?:el\s+|de\s+)?(?:hoy|dia|dia de hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)$/
 
+/**
+ * Lo que el dictado suele escribir mal en los pedidos ("muévelas" → "muelas", "acomódalas" →
+ * "acomo a las", "pásalas para hoy" → "pasa las para hoy"). Solo toca formas que no son otra cosa.
+ */
+export function fixDictation(folded: string): string {
+  return folded
+    .replace(/\bmuelas\b/g, 'muevelas')
+    .replace(/\bacomo(?:da)? a las\b/g, 'acomodalas')
+    .replace(/\bacomoda las\b(?! tareas)/g, 'acomodalas')
+    .replace(
+      /\b(mueve|pasa|regresa|devuelve|cambia|pon|deja|manda|lleva)\s+(las|los)\b(?=\s+(?:para|a|al|hacia|en|todas|todos|hoy|manana|pasado|lunes|martes|miercoles|jueves|viernes|sabado|domingo|despues)\b)/g,
+      '$1$2',
+    )
+}
+
 export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceIntent {
   const text = raw.replace(/\s+/g, ' ').trim()
-  const folded = foldSpeech(text)
+  const folded = fixDictation(foldSpeech(text))
   if (!folded) return { kind: 'empty' }
   if (STOP_RE.test(folded)) return { kind: 'stop' }
   if (CANCEL_RE.test(folded)) return { kind: 'cancel' }
@@ -156,12 +182,50 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   const look = lookIntent(folded)
   if (look) return look
 
+  const moveDay = moveDayIntent(folded, now)
+  if (moveDay) return moveDay
+
   const edit = renameIntent(text) ?? reminderIntent(folded) ?? postponeIntent(folded) ?? moveIntent(folded, now)
   if (edit) return edit
 
   const complete = /^(?:marca(?:me|la|lo)?|pon(?:me|la|lo)?|tacha(?:me|la|lo)?)\s+(?:como\s+)?(?:hecha|hecho|terminada|terminado|lista|listo)\s*(?:la tarea\s+|la\s+|el\s+|lo de\s+)?(.*)$/.exec(folded) ??
     /^(?:ya\s+)?(?:termine|acabe|hice)\s+(?:la tarea\s+|la\s+|el\s+|lo de\s+)?(.+)$/.exec(folded)
   if (complete) return { kind: 'complete', query: complete[1].trim() }
+
+  // "Las tareas de hoy regrésalas a hoy y ponlas en un horario en que esté disponible": habla de
+  // tareas que ya tiene, así que no es anotar algo nuevo. Lo del día ("me levanto a las 10") se
+  // aplica aquí; lo demás lo reorganiza el asistente de la semana con IA.
+  if (REARRANGE_EXISTING.test(folded) && !looksLikeQuestion(text, folded)) {
+    // A dónde y de dónde ("no las cambies para el martes, regrésalas a hoy"), sin IA.
+    const days = rearrangeDays(folded, now)
+    // "Hoy me levanto a las 10": el día va junto a "me levanto"; si no lo dice, es el día a donde
+    // las lleva (la frase se parte en comas y el "hoy" puede quedar lejos).
+    const wake = /\b(?:(hoy|pasado manana|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\s+)?me\s+(?:levanto|despierto|voy\s+a\s+(?:levantar|despertar))\s+(?:como\s+)?a\s+las?\s+[^,.;]+/.exec(
+      folded.replace(/\b(?:de|en|por)\s+la\s+manana\b/g, 'DLM'),
+    )
+    let updates: ProfileUpdate[] = []
+    if (wake) {
+      const clause = wake[0].replace(/^\S+\s+(?=me\s)/, '').replace(/DLM/g, 'de la manana')
+      const dayWord = wake[1] ?? (days?.toISO ? null : 'hoy')
+      const parsed = analyzePhrase(dayWord ? `${dayWord} ${clause}` : clause, now).profileUpdates
+      updates = parsed
+        .map((update): ProfileUpdate =>
+          update.kind === 'disponibilidad-dia' && !wake[1] && days?.toISO ? { ...update, date: days.toISO } : update,
+        )
+        .filter((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')
+      // Sin día y en presente ("me levanto a las 10") pero llevándolas a un día: es de ese día.
+      if (!updates.length && days?.toISO) {
+        const wakeMin = parsed.find((update): update is Extract<ProfileUpdate, { kind: 'despertar' }> => update.kind === 'despertar')
+        if (wakeMin) updates = [{ kind: 'disponibilidad-dia', date: days.toISO, startMin: wakeMin.wakeMin }]
+      }
+    }
+    return { kind: 'replan', text, updates, ...(days ?? {}) }
+  }
+
+  // "Hoy me levanto a las 10", "hoy no puedo después de las 6", "el sábado no puedo": cambia el
+  // día y lo que quedó fuera se vuelve a acomodar, sin abrir la hoja (src/lib/dayChange.ts).
+  const dayChange = dayChangeIntent(text, now)
+  if (dayChange) return dayChange
 
   // "Recuérdame que…", "tengo que…", "hay que…", "apunta…": es algo que anotar, sin preguntar.
   if (CAPTURE_INTENT.test(folded) || CAPTURE_ANYWHERE.test(folded)) return { kind: 'capture', text: captureText(text) }
@@ -257,6 +321,9 @@ const SPLIT_RE = /\s*,?\s+(?:y luego|y después|y despues|luego|después|despues
 export function parseVoiceCommands(raw: string, now: Date = new Date()): VoiceIntent[] {
   const text = raw.replace(/\s+/g, ' ').trim()
   const whole = parseVoiceCommand(text, now)
+  // Una reorganización ("regrésalas a hoy y ponlas cuando esté disponible") es un solo pedido:
+  // partida, cada trozo pierde lo que dice el otro.
+  if (whole.kind === 'replan' || whole.kind === 'move-day') return [whole]
   const pieces = text.split(SPLIT_RE).filter(Boolean)
   if (pieces.length < 2) return [whole]
 
@@ -324,6 +391,34 @@ function taskQuery(words: string): string {
  * "Mueve el dentista al viernes a las 5": el nombre va antes de un "al", "a", "para" o "hasta",
  * y lo que sigue debe ser un día o una hora. Se prueba de izquierda a derecha.
  */
+const ALL_OF_DAY = '(?:todas (?:mis |las )?tareas|todos (?:mis |los )?pendientes|todo lo|todo|todas|lo)'
+const MOVE_DAY_VERB = '(?:mueve|muevelas|muevelo|pasa|pasalas|pasalo|cambia|cambialas|cambialo|recorre|recorrelas|manda|mandalas|pon|ponlas|ponme|lleva|llevalas)'
+const MOVE_DAY = [
+  // "Mueve todas las tareas del martes para hoy lunes a la misma hora", "pasa todo lo del martes al lunes".
+  new RegExp(`^${MOVE_DAY_VERB}(?:me)?\\s+${ALL_OF_DAY}\\s+(?:que tengo\\s+)?(?:de|del|para)\\s+(?:el\\s+)?(.+?)\\s+(?:para|al|a|hacia)\\s+(?:el\\s+)?(.+)$`),
+  // "Todas las tareas del martes muévelas para hoy".
+  new RegExp(`^${ALL_OF_DAY}\\s+(?:de|del)\\s+(?:el\\s+)?(.+?)\\s+${MOVE_DAY_VERB}\\s+(?:para|al|a|hacia)\\s+(?:el\\s+)?(.+)$`),
+]
+
+function moveDayIntent(folded: string, now: Date): VoiceIntent | null {
+  for (const pattern of MOVE_DAY) {
+    const match = pattern.exec(folded)
+    if (!match) continue
+    // "Hoy lunes a la misma hora": el día es lo que dice primero; lo demás no cambia nada.
+    const from = dayFromText(match[1], now)
+    const to = dayFromText(match[2].replace(/\b(?:a la misma hora|misma hora|igual)\b/g, ' '), now)
+    if (!from || !to) continue
+    const fromISO = dayKey(from.date)
+    // "Al lunes" dicho un lunes es hoy (salvo "el próximo lunes"): mover a la semana que viene
+    // algo de esta semana casi nunca es lo que se quiere.
+    const sameWeekdayAsToday = dayKey(to.date) === dayKey(addDays(startOfDay(now), 7)) && !/\b(?:proximo|siguiente|que viene)\b/.test(match[2])
+    const toISO = sameWeekdayAsToday ? dayKey(now) : dayKey(to.date)
+    if (fromISO === toISO) continue
+    return { kind: 'move-day', fromISO, toISO }
+  }
+  return null
+}
+
 function moveIntent(folded: string, now: Date): VoiceIntent | null {
   const verb = MOVE_VERB.exec(folded)
   if (!verb) return null
@@ -387,6 +482,9 @@ function renameIntent(text: string): VoiceIntent | null {
 
 // ── Preguntas ───────────────────────────────────────────────────────────────
 
+/** "¿Cómo está mi tarde?": la parte del día de la que pregunta. */
+export type DayPart = 'manana' | 'tarde' | 'noche'
+
 export type AnswerTopic =
   | 'quien'
   | 'ayuda'
@@ -420,14 +518,63 @@ function looksLikeQuestion(text: string, folded: string): boolean {
   )
 }
 
+const REARRANGE_DAY = '(?:pasado manana|hoy|manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)(?:\\s+(?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))?'
+/** A dónde: "regrésalas a hoy lunes", "pásalas al jueves", "ponlas para mañana", "acomódalas hoy". */
+const REARRANGE_TO = new RegExp(
+  `\\b(?:regresa|devuelve|pasa|pon|mueve|lleva|manda|cambia|deja|acomoda|reacomoda)(?:me)?(?:las|los)\\s+(?:todas\\s+|todos\\s+)?(?:(?:a|al|para|hacia|en)\\s+)?(?:el\\s+)?(${REARRANGE_DAY})\\b`,
+)
+const ANY_DAY = new RegExp(`\\b(${REARRANGE_DAY})\\b`, 'g')
+/** De dónde (donde quedaron mal): "no las cambies para el martes", "las que pasaste al martes". */
+const REARRANGE_FROM = new RegExp(
+  `\\b(?:no (?:me )?(?:las|los) (?:cambies|muevas|pases|pongas|mandes|dejes) (?:para|a|al|en)|(?:las|los) que (?:pasaste|moviste|mandaste|cambiaste|pusiste) (?:para|a|al))\\s+(?:el\\s+)?(${REARRANGE_DAY})\\b`,
+)
+
+/**
+ * A dónde las lleva y de qué días podrían venir. El de origen exacto lo elige Aura con las
+ * tareas (el día mencionado que de verdad tiene tareas): al dictar se dice "las que eran para el
+ * lunes para martes, perdón, muévelas para hoy" y solo los datos dicen cuál es.
+ */
+function rearrangeDays(folded: string, now: Date): { toISO: string; fromISO?: string; fromCandidates: string[] } | null {
+  const clean = folded.replace(/\b(?:de|en|por)\s+la\s+manana\b/g, ' ')
+  const to = REARRANGE_TO.exec(clean)
+  if (!to) return null
+  const toDay = dayFromText(to[1], now)
+  if (!toDay) return null
+  const toISO = dayKey(toDay.date)
+  const from = REARRANGE_FROM.exec(clean)
+  const fromDay = from ? dayFromText(from[1], now) : null
+  const fromISO = fromDay ? dayKey(fromDay.date) : undefined
+  const fromCandidates = [...clean.matchAll(ANY_DAY)]
+    .map((match) => dayFromText(match[1], now))
+    .filter((day): day is NonNullable<typeof day> => day !== null)
+    .map((day) => dayKey(day.date))
+    .filter((iso, index, list) => iso !== toISO && list.indexOf(iso) === index)
+  return { toISO, ...(fromISO && fromISO !== toISO ? { fromISO } : {}), fromCandidates }
+}
+
+/** Solo cambios de un día, sin tareas nuevas (con tareas, va a la hoja de captura). */
+function dayChangeIntent(text: string, now: Date): VoiceIntent | null {
+  if (looksLikeQuestion(text, foldSpeech(text))) return null
+  const analysis = analyzePhrase(text, now)
+  const updates = analysis.profileUpdates
+  if (analysis.tasks.length || !updates.length) return null
+  if (!updates.every((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')) return null
+  return { kind: 'day-change', updates }
+}
+
 /** La pregunta, si se contesta con los datos de la app; si no, null (la IA o "no me toca"). */
 function answerIntent(text: string, folded: string, now: Date): VoiceIntent | null {
-  const day = dayFromText(folded, now)
+  // "Mi mañana", "la tarde", "esta noche": una parte del día. "Mi mañana" no es "mañana" (el día
+  // siguiente), así que se quita antes de buscar el día ("mañana en la tarde" sí es el día siguiente).
+  const partMatch = /\b(?:mi|la|esta|en la|por la)\s+(manana|tarde|noche)\b/.exec(folded)
+  const part = partMatch ? (partMatch[1] as DayPart) : undefined
+  const day = dayFromText(partMatch ? folded.replace(partMatch[0], ' ') : folded, now)
   const answer = (topic: AnswerTopic, withDay = false): VoiceIntent => ({
     kind: 'answer',
     topic,
     text,
     ...(withDay ? { dateISO: dayKey(day ? day.date : now) } : {}),
+    ...(withDay && part ? { part } : {}),
   })
   if (/\b(?:quien eres|como te llamas|que eres)\b/.test(folded)) return answer('quien')
   if (/\b(?:que puedes hacer|que sabes hacer|en que me (?:ayudas|puedes ayudar)|que haces|como funcionas|que te puedo (?:pedir|decir)|comandos)\b/.test(folded) || folded === 'ayuda') {
@@ -443,9 +590,13 @@ function answerIntent(text: string, folded: string, now: Date): VoiceIntent | nu
   }
   if (/\b(?:dormi|duermo|dormido|sueno|dormir|desvel\w*)\b/.test(folded)) return answer('sueno')
   if (/\b(?:pendientes|sin acomodar)\b/.test(folded) && !day) return answer('pendientes')
+  // "¿Qué pendientes tengo para hoy?", "¿qué tareas tengo el jueves?": las de ese día.
+  if (/\b(?:pendientes|tareas|cosas)\b/.test(folded) && day) return answer('dia', true)
   if (/\b(?:que tengo|que hay|que me toca|cuantas tareas|como esta mi dia|como viene|como va mi dia|mi agenda)\b/.test(folded)) {
     return answer('dia', true)
   }
+  // "¿Cómo está mi tarde?", "¿cómo viene mi mañana?", "¿qué tal la noche?".
+  if (part && /\b(?:como|que tal)\b/.test(folded)) return answer('dia', true)
   if (/\b(?:concentr\w*|enfoc\w*|distra\w*)\b/.test(folded)) return answer('consejo-enfoque')
   if (/\b(?:estres\w*|ansie\w*|abrumad\w*|agobiad\w*|presion\w*)\b/.test(folded)) return answer('consejo-estres')
   if (/\b(?:procrastin\w*|flojera|no tengo ganas|motivac\w*|desmotiv\w*)\b/.test(folded)) return answer('consejo-animo')

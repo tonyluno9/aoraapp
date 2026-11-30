@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '../types'
 import { DEFAULT_PROFILE } from '../profile'
-import { answerFor, type AnswerState } from './answers'
+import { answerFor, answerRoute, routeForQuestion, type AnswerState } from './answers'
 import { matchChoice } from './actions'
 import { parseVoiceCommand } from './commands'
 
@@ -74,5 +74,34 @@ describe('matchChoice', () => {
     expect(matchChoice('anótalo como tarea', labels)).toBe(1)
     expect(matchChoice('cambiar la app', labels)).toBe(0)
     expect(matchChoice('quién sabe', labels)).toBeNull()
+  })
+})
+
+describe('cada respuesta abre donde se ve', () => {
+  const ask = (topic: Parameters<typeof answerRoute>[0]['topic'], dateISO?: string) =>
+    answerRoute({ kind: 'answer', topic, text: '', ...(dateISO ? { dateISO } : {}) })
+  it('pendientes, día, calendario, inicio y sueño', () => {
+    expect(ask('pendientes')).toBe('/pendientes')
+    expect(ask('dia', '2026-12-01')).toBe('/dia/2026-12-01')
+    expect(ask('libre', '2026-12-02')).toBe('/dia/2026-12-02')
+    expect(ask('estado')).toBe('/semana')
+    expect(ask('siguiente')).toBe('/hoy')
+    expect(ask('sueno')).toBe('/ajustes/sueno')
+    expect(ask('consejo-estres')).toBeNull()
+  })
+})
+
+describe('lo que contesta Haiku también abre donde se ve', () => {
+  const NOW = new Date(2026, 10, 30, 10, 0)
+  it('por la pregunta', () => {
+    expect(routeForQuestion('¿qué pendientes tengo para hoy y cómo me organizo?', NOW)).toBe('/dia/2026-11-30')
+    expect(routeForQuestion('¿cómo me organizo la tarde?', NOW)).toBe('/dia/2026-11-30')
+    expect(routeForQuestion('¿cuáles de mis pendientes son más urgentes?', NOW)).toBe('/pendientes')
+    expect(routeForQuestion('¿mi semana está muy cargada?', NOW)).toBe('/semana')
+    expect(routeForQuestion('¿qué opinas de levantarme a las 5 para hacer ejercicio?', NOW)).toBeNull()
+  })
+
+  it('"¿qué pendientes tengo para hoy?" se contesta sin IA con las tareas del día', () => {
+    expect(parseVoiceCommand('¿qué pendientes tengo para hoy?', NOW)).toMatchObject({ kind: 'answer', topic: 'dia', dateISO: '2026-11-30' })
   })
 })
