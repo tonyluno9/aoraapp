@@ -685,7 +685,12 @@ const DAY_PHRASE =
 function splitFragments(text: string): string[] {
   // Un punto o signo entre palabras cierra una tarea ("trabajo.Desde las 3…", "reporte. tengo
   // junta…"). Los números no se tocan ("1.5 horas", "3.30").
-  text = text.replace(/([^\s\d])\s*[.!?…]+\s*(?=[¿¡"«]?\p{L})/gu, '$1; ').replace(/[¿¡]/g, '')
+  text = text
+    .replace(/([^\s\d])\s*[.!?…]+\s*(?=[¿¡"«]?\p{L})/gu, '$1; ')
+    // "…salgo a las 6. Mañana tengo cita": tras un número, el punto cierra la frase si sigue una
+    // mayúscula ("1.5 horas" y "3.30" no se tocan).
+    .replace(/(\d)\.\s+(?=[¿¡"«]?\p{Lu})/gu, '$1; ')
+    .replace(/[¿¡]/g, '')
   // El separador se conserva para saber si fue una coma o una "y". "Dos horas y media"
   // y "a las 3 y cuarto" no se parten.
   const parts = text.split(
@@ -805,26 +810,34 @@ interface Range {
 function extractRange(fragment: Fragment): Range | null {
   const match = fragment.find(
     new RegExp(
-      `\\b(?:de|desde)\\s+(?:las?\\s+)?${HOUR}(?::(\\d{2}))?\\s*(am|pm)?\\s+(?:a|hasta)\\s+(?:las?\\s+)?${HOUR}(?::(\\d{2}))?` +
+      `\\b(?:de|desde)\\s+(?:las?\\s+)?${HOUR}(?::(\\d{2}))?\\s*(am|pm)?(?:\\s+(?:de|por|en)\\s+la\\s+(manana|tarde|noche))?\\s+(?:a|hasta)\\s+(?:las?\\s+)?${HOUR}(?::(\\d{2}))?` +
         `(?:\\s*(?:(?:de|por|en)\\s+la\\s+(manana|tarde|noche)|(am|pm)))?(?!\\s*(?:h\\b|hrs?\\b|horas?\\b|min|:|\\d))`,
     ),
   )
   if (!match) return null
-  const [, startToken, startMinutes, startAmPm, endToken, endMinutes, endWord, endAmPm] = match
+  const [, startToken, startMinutes, startAmPm, startWord, endToken, endMinutes, endWord, endAmPm] = match
   const startHour = hourValue(startToken)
   const endHour = hourValue(endToken)
   if (startHour > 23 || endHour > 23 || Number(startMinutes ?? 0) > 59 || Number(endMinutes ?? 0) > 59) {
     return null
   }
   const endMeridiem = endWord ?? endAmPm
+  const startMeridiem = startAmPm ?? startWord
   let endMin = resolveHour(endHour, Number(endMinutes ?? 0), endMeridiem)
-  let startMin = resolveHour(startHour, Number(startMinutes ?? 0), startAmPm)
+  let startMin = resolveHour(startHour, Number(startMinutes ?? 0), startMeridiem)
   // "de 8 a 10 de la noche": la tarde/noche también aplica a la primera hora.
-  if (!startAmPm && endMeridiem && endMeridiem !== 'manana' && endMeridiem !== 'am') {
+  if (!startMeridiem && endMeridiem && endMeridiem !== 'manana' && endMeridiem !== 'am') {
     if (startMin < 12 * 60 && startMin + 12 * 60 < endMin) startMin += 12 * 60
   }
+  // "de 7 a 3 de la tarde": la primera, sin más, es de mañana (antes que la tarde dicha).
+  if (!startMeridiem && endMeridiem === 'tarde' && startMin > endMin && startMin - 12 * 60 >= 5 * 60) startMin -= 12 * 60
   // "de 11 a 1": la segunda hora es de la tarde.
   if (endMin <= startMin && endMin < 12 * 60 && endMin + 12 * 60 > startMin) endMin += 12 * 60
+  // "De 10 de la noche a 6": un turno que cruza la medianoche; el 6 sin más es de la mañana.
+  if (startMin >= 18 * 60 && endMin <= startMin) {
+    if (!endMeridiem && endHour <= 12) endMin = (endHour % 12) * 60 + Number(endMinutes ?? 0)
+    endMin += 24 * 60
+  }
   if (endMin <= startMin) return null
   fragment.consume(match)
   return { startMin, endMin }
@@ -1259,6 +1272,11 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
   const clean = text
     .normalize('NFC')
     .trim()
+    // "Entro a trabajar a las 10 de la noche y salgo a las 6": un turno con su rango.
+    .replace(
+      /\b(?:hoy |mañana |manana )?entro (?:a trabajar|al trabajo|a mi turno|a la chamba|a trabajar al \w+) a las? ([^,.;]+?) y salgo a las? (\d{1,2}(?::\d{2})?(?: de la (?:mañana|manana|tarde|noche))?)/gi,
+      (whole, start: string, end: string) => `${/^\s*(?:hoy|mañana|manana)/i.exec(whole)?.[0]?.trim() ?? ''} turno de trabajo de ${start.trim()} a ${end.trim()}`.trim(),
+    )
     .replace(/^(?:(?:oye|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,.\s]+)+/i, '')
     .trim()
   if (clean.length === 0) {

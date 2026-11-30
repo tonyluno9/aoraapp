@@ -204,3 +204,20 @@ describe('dictado con pausas y repeticiones', () => {
     ])
   })
 })
+
+describe('turnos y rangos que cruzan la medianoche', () => {
+  it('"entro a trabajar a las 10 de la noche y salgo a las 6" es un turno de 8 horas', () => {
+    const [shift, doctor] = parsePhrase('Hoy entro a trabajar a las 10 de la noche y salgo a las 6. Mañana a las 4 de la tarde tengo cita con el doctor', NOW)
+    expect(shift.title).toBe('Turno de trabajo')
+    expect(shift.durationMin).toBe(480)
+    expect(new Date(shift.scheduledAt as string).getHours()).toBe(22)
+    expect(doctor.title).toBe('Cita con el doctor')
+    expect(new Date(doctor.scheduledAt as string).getHours()).toBe(16)
+  })
+
+  it('"de 7 a 3 de la tarde" son 8 horas desde las 7', () => {
+    const [task] = parsePhrase('mañana entro a trabajar a las 7 y salgo a las 3 de la tarde', NOW)
+    expect(task.durationMin).toBe(480)
+    expect(new Date(task.scheduledAt as string).getHours()).toBe(7)
+  })
+})
