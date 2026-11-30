@@ -149,3 +149,31 @@ describe('parsePhrase: títulos limpios al dictar', () => {
     expect(title('cita con el doctor mañana')).toBe('Cita con el doctor')
   })
 })
+
+describe('dictado largo de la bienvenida', () => {
+  // Así lo escribe el dictado de Chrome: puntos sin espacio, "3:00 de la tarde", todo de corrido.
+  const DICTADO =
+    'La propuesta de trabajo.Desde las 3:00 de la tarde tengo que llevar el cuestionario al Consejo de Ciencia hacer vídeos para tiktok ah hacer los pedidos de tik tok entregar mi reporte. tengo junta en el Consejo de Ciencia'
+
+  it('parte por puntos y por verbos dichos de corrido', () => {
+    expect(parsePhrase(DICTADO, NOW).map((task) => task.title)).toEqual([
+      'La propuesta de trabajo',
+      'Llevar el cuestionario al Consejo de Ciencia',
+      'Hacer vídeos para tiktok',
+      'Hacer los pedidos de tik tok',
+      'Entregar mi reporte',
+      'Junta en el Consejo de Ciencia',
+    ])
+  })
+
+  it('"3:00 de la tarde" son las 15:00, no las 3 de la madrugada', () => {
+    const task = parsePhrase(DICTADO, NOW).find((item) => item.title.startsWith('Llevar'))
+    expect(new Date(task?.scheduledAt ?? '').getHours()).toBe(15)
+    expect(new Date(parsePhrase('junta a las 07:00', NOW)[0].scheduledAt ?? '').getHours()).toBe(7)
+  })
+
+  it('no parte cuando el verbo es parte de la misma tarea', () => {
+    expect(parsePhrase('voy a hacer la tarea de cálculo', NOW)).toHaveLength(1)
+    expect(parsePhrase('tengo que llevar el cuestionario para entregar el lunes', NOW)).toHaveLength(1)
+  })
+})

@@ -226,6 +226,12 @@ export function sleepMinutes(bedtimeMin: number, wakeMin: number): number {
 export function planPhrase(phrase: string, existing: Task[], ctx: PlanContext, now: Date): Array<Omit<Task, 'id'>> {
   if (!phrase.trim()) return []
   const analysis = analyzePhrase(phrase, now, { places: ctx.places, resources: ctx.resources })
+  return planParsed(analysis.tasks, existing, ctx, now)
+}
+
+/** Acomoda tareas ya interpretadas (por el intérprete local o por Haiku) con el planeador. */
+export function planParsed(items: ParsedTask[], existing: Task[], ctx: PlanContext, now: Date): Array<Omit<Task, 'id'>> {
+  const analysis = { tasks: items }
   const asTask = (item: ParsedTask): Task => ({
     id: item.id,
     title: item.title,

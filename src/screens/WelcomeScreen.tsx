@@ -244,6 +244,10 @@ export function WelcomeScreen() {
     const state = useAppStore.getState()
     const planned = planPhrase(draft.phrase, state.tasks, planContextFrom(state, now), now)
     for (const task of planned) created.current.push(addTask(task).id)
+    // Varias tareas: al crear la cuenta, Haiku vuelve a leer la frase (src/lib/onboardingReview.ts).
+    useAppStore
+      .getState()
+      .setPendingPhrase(created.current.length >= 2 ? { text: draft.phrase, taskIds: [...created.current] } : null)
 
     const after = useAppStore.getState()
     const options = {

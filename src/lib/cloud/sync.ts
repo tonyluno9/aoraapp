@@ -156,6 +156,12 @@ async function onSession(session: Session | null) {
   await pullFromServer()
   watchStore()
   scheduleFlush(0)
+  // La frase de la bienvenida con varias tareas: Haiku la revisa ya con sesión. Lo que cambie
+  // se sube solo porque el store ya se está vigilando.
+  if (useAppStore.getState().pendingPhrase) {
+    const { reviewOnboardingPhrase } = await import('../onboardingReview')
+    await reviewOnboardingPhrase(session.user.id).catch(() => undefined)
+  }
 }
 
 let started = false

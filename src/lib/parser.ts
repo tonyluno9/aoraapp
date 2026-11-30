@@ -306,7 +306,7 @@ function extractDay(fragment: Fragment, now: Date): DayResult | null {
 
 function extractTime(fragment: Fragment): number | null {
   const digits = fragment.find(
-    /\ba la(?:s)? (\d{1,2})(?::(\d{2}))?(?: y (media|cuarto))?\s*(?:(?:de|por|en) la (manana|tarde|noche)|(am|pm))?/,
+    /\b(?:a|desde) la(?:s)? (\d{1,2})(?::(\d{2}))?(?: y (media|cuarto))?\s*(?:(?:de|por|en) la (manana|tarde|noche)|(am|pm))?/,
   )
   if (digits) {
     const hour = Number(digits[1])
@@ -315,13 +315,22 @@ function extractTime(fragment: Fragment): number | null {
     if (hour > 23 || minutes > 59) return null
     fragment.consume(digits)
     const extra = digits[3] === 'media' ? 30 : digits[3] === 'cuarto' ? 15 : 0
-    return resolveHour(hour, minutes + extra, digits[4] ?? digits[5])
+    const meridiem = digits[4] ?? digits[5]
+    // "a las 07:00" con cero adelante es la hora tal cual (las 7 de la mañana).
+    if (!meridiem && digits[1].startsWith('0')) return hour * 60 + minutes + extra
+    return resolveHour(hour, minutes + extra, meridiem)
   }
 
-  const clock = fragment.find(/\b([01]?\d|2[0-3]):([0-5]\d)\b/)
+  // "3:00 de la tarde", "15:30", "7:00": el dictado escribe así las horas dichas. Sin "tarde"
+  // ni cero adelante, "3:00" se entiende como se diría (de 1 a 7, la tarde); "07:00" es tal cual.
+  const clock = fragment.find(/\b([01]?\d|2[0-3]):([0-5]\d)\b(?:\s*(?:(?:de|por|en) la (manana|tarde|noche)|(am|pm)))?/)
   if (clock) {
     fragment.consume(clock)
-    return Number(clock[1]) * 60 + Number(clock[2])
+    const hour = Number(clock[1])
+    const minutes = Number(clock[2])
+    const meridiem = clock[3] ?? clock[4]
+    if (meridiem || (!clock[1].startsWith('0') && hour <= 12)) return resolveHour(hour, minutes, meridiem)
+    return hour * 60 + minutes
   }
 
   const words = fragment.find(
@@ -522,7 +531,8 @@ function cleanTitle(text: string): string {
 
   // Conectores que quedan colgando al final cuando se quitó la hora, el día o la duración
   // ("junta con mi jefe de [una hora]", "el reporte de Cálculo y el").
-  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o)$/i
+  // También las muletillas del dictado al final: "Hacer videos para tiktok ah".
+  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o|ah+|eh+|mm+|este|o sea|pues)$/i
   // Un "de" que quedó en medio al quitar la duración ("impresión 3D de [8 horas] para Juan").
   title = title.replace(/\s+(?:de|del|durante)\s+(?=(?:para|con|y)\b)/gi, ' ')
   let trimmed = title
@@ -572,7 +582,54 @@ function startsNewTask(piece: string): boolean {
   return STARTS_WITH_WHEN.test(norm)
 }
 
+/** Verbos con los que arranca una tarea cuando se dicta todo de corrido ("…exponer hacer videos…"). */
+const ACTION_VERBS = new Set([
+  'hacer', 'entregar', 'llevar', 'comprar', 'llamar', 'estudiar', 'preparar', 'terminar', 'mandar', 'enviar',
+  'pagar', 'revisar', 'limpiar', 'lavar', 'recoger', 'exponer', 'grabar', 'editar', 'escribir', 'leer',
+  'practicar', 'visitar', 'imprimir', 'cocinar', 'organizar', 'reservar', 'presentar', 'ensayar', 'contestar',
+  'responder', 'arreglar', 'investigar', 'repasar', 'ordenar', 'publicar', 'cobrar', 'surtir', 'empacar',
+])
+/** "tengo que…", "tengo junta…", "hay que…", "debo…": empiezan otra tarea a media frase. */
+const NEW_TASK_PHRASE = /^(?:tengo (?:que|junta|cita|examen|clase|reunion|entrega)|hay que|debo|necesito)\b/
+/** Antes del verbo, estas palabras lo hacen parte de la misma tarea ("voy a hacer", "para entregar"). */
+const BINDS_NEXT = new Set([
+  'que', 'a', 'al', 'de', 'del', 'para', 'por', 'sin', 'con', 'en', 'y', 'e', 'o', 'u', 'me', 'te', 'se', 'le', 'lo',
+  'la', 'el', 'los', 'las', 'un', 'una', 'mi', 'mis', 'tu', 'su', 'voy', 'vas', 'va', 'vamos', 'van', 'ir', 'tengo',
+  'tienes', 'tiene', 'debo', 'necesito', 'quiero', 'puedo', 'hay', 'antes', 'despues', 'luego', 'hasta', 'como',
+  'ademas', 'tambien', 'pues', 'ya', 'no',
+])
+
+/** Palabras con las que empieza un "cuándo" que va antes de la tarea ("durante esa semana…"). */
+const LEAD_IN = new Set(['durante', 'desde', 'hasta', 'en', 'antes', 'despues', 'esta', 'este', 'esa', 'ese', 'cada', 'todos', 'todas'])
+
+/**
+ * El dictado casi no pone comas: "…al consejo durante esa semana tengo que exponer hacer videos
+ * para tiktok". Se parte antes de un verbo de tarea o de "tengo que…" cuando lo de antes ya dice
+ * algo (2 palabras o más) y la palabra anterior no lo amarra ("voy a hacer", "para entregar").
+ */
+function splitRunOn(piece: string): string[] {
+  const words = piece.split(/\s+/).filter(Boolean)
+  if (words.length < 4) return [piece]
+  const norms = words.map((word) => normalize(word.normalize('NFC')).replace(/[^a-z0-9]/g, ''))
+  const result: string[] = []
+  let start = 0
+  for (let index = 2; index < words.length; index++) {
+    if (index - start < 2 || BINDS_NEXT.has(norms[index - 1])) continue
+    const next = norms.slice(index, index + 2).join(' ')
+    if (!ACTION_VERBS.has(norms[index]) && !NEW_TASK_PHRASE.test(next)) continue
+    // "Durante esa semana tengo que exponer": lo de antes solo dice cuándo; no es otra tarea.
+    if (index - start <= 4 && LEAD_IN.has(norms[start])) continue
+    result.push(words.slice(start, index).join(' '))
+    start = index
+  }
+  result.push(words.slice(start).join(' '))
+  return result
+}
+
 function splitFragments(text: string): string[] {
+  // Un punto o signo entre palabras cierra una tarea ("trabajo.Desde las 3…", "reporte. tengo
+  // junta…"). Los números no se tocan ("1.5 horas", "3.30").
+  text = text.replace(/([^\s\d])\s*[.!?…]+\s*(?=[¿¡"«]?\p{L})/gu, '$1; ').replace(/[¿¡]/g, '')
   // El separador se conserva para saber si fue una coma o una "y". "Dos horas y media"
   // y "a las 3 y cuarto" no se parten.
   const parts = text.split(
@@ -592,7 +649,7 @@ function splitFragments(text: string): string[] {
     }
     merged.push(piece)
   }
-  return merged
+  return merged.flatMap(splitRunOn)
 }
 
 /** Un fragmento que solo dice cuándo ("mañana", "a las 5") no es una tarea por sí mismo. */

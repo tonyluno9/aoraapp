@@ -115,6 +115,12 @@ export interface AppState {
   tourDone: boolean
   setTourDone: (done: boolean) => void
   setOnboardingToUpload: (pending: boolean) => void
+  /**
+   * La frase de la bienvenida con varias tareas: al crear la cuenta, Haiku la vuelve a leer y
+   * cambia esas tareas por las corregidas (src/lib/onboardingReview.ts). null: nada pendiente.
+   */
+  pendingPhrase: { text: string; taskIds: string[] } | null
+  setPendingPhrase: (pending: { text: string; taskIds: string[] } | null) => void
   /** Lugares donde la persona pidió "No preguntar otra vez aquí" al llegar. */
   arrivalMutedPlaceIds: string[]
   authed: boolean
@@ -249,6 +255,8 @@ export const useAppStore = create<AppState>()(
       tourDone: false,
       setTourDone: (done) => set({ tourDone: done }),
       setOnboardingToUpload: (pending) => set({ onboardingToUpload: pending }),
+      pendingPhrase: null as { text: string; taskIds: string[] } | null,
+      setPendingPhrase: (pending) => set({ pendingPhrase: pending }),
       arrivalMutedPlaceIds: [] as string[],
       authed: false,
       onboarded: false,
@@ -648,6 +656,7 @@ export const useAppStore = create<AppState>()(
         voiceReplies: state.voiceReplies,
         planOverride: state.planOverride,
         onboardingToUpload: state.onboardingToUpload,
+        pendingPhrase: state.pendingPhrase,
         tourDone: state.tourDone,
         arrivalMutedPlaceIds: state.arrivalMutedPlaceIds,
         authed: state.authed,

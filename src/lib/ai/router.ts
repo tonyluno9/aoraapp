@@ -99,6 +99,10 @@ export function decideRoute(text: string, options: DecideOptions = {}): RouteDec
   if (profileHint && outcome.tasks.length <= 2 && outcome.analysis.profileUpdates.length === 0) {
     return { kind: 'capture', profile, outcome, ai: 'profile_update' }
   }
+  // Varias tareas en una frase: Haiku las revisa siempre (pedido del dueño). El dictado junta,
+  // parte mal o cambia palabras ("entrar mi reporte", "junta" → "justa"), y una tarea sola el
+  // intérprete la saca bien, pero varias no. Cuesta poco; sin IA queda el resultado local.
+  if (outcome.tasks.length >= 2) return { kind: 'capture', profile, outcome, ai: 'interpret' }
   if (resolvesLocally(outcome)) return { kind: 'capture', profile, outcome, ai: null }
   return { kind: 'capture', profile, outcome, ai: onlyDurationDoubt(outcome) ? 'estimate' : 'interpret' }
 }

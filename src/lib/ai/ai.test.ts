@@ -172,6 +172,13 @@ describe('enrutador: sin IA, con IA o bloqueado', () => {
     for (const [text, action] of expected) expect(needsAI(route(text)), text).toBe(action)
   })
 
+  it('varias tareas en una frase siempre pasan por Haiku', () => {
+    expect(needsAI(route('Comprar leche mañana a las 5 y llamar a mi mamá el sábado a las 10'))).toBe('interpret')
+    expect(needsAI(route('Hacer videos para tiktok. Hacer los pedidos de tik tok. Entrar mi reporte'))).toBe('interpret')
+    // Una sola tarea clara sigue sin IA.
+    expect(needsAI(route('Tengo que escribir un ensayo sobre la Revolución Mexicana para el viernes'))).toBeNull()
+  })
+
   it('bloquea lo ajeno y lo demasiado largo sin llamar a nadie', () => {
     expect(route('Escríbeme un poema de amor')).toMatchObject({ kind: 'blocked', reason: 'off_topic' })
     expect(route('a'.repeat(601))).toMatchObject({ kind: 'blocked', reason: 'too_long' })
