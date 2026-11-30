@@ -166,3 +166,27 @@ describe('mover con parte del día o después de algo', () => {
     expect(parseVoiceCommand('pon una tarea para el viernes', NOW).kind).toBe('capture')
   })
 })
+
+describe('lo que la gente dice a diario (pruebas con personas)', () => {
+  it('cancelar, cambiar de hora o día, y borrar solo un día', () => {
+    expect(parseVoiceCommand('cancela la cita del doctor', NOW)).toEqual({ kind: 'remove', query: 'cita del doctor' })
+    expect(parseVoiceCommand('ya no voy a ir al gimnasio', NOW)).toEqual({ kind: 'remove', query: 'gimnasio' })
+    expect(parseVoiceCommand('el gimnasio ya no, mejor el viernes', NOW)).toMatchObject({ kind: 'move', query: 'gimnasio' })
+    expect(parseVoiceCommand('la junta ahora es a las 11', NOW)).toMatchObject({ kind: 'move', query: 'junta', timeMin: 660 })
+    // "Borra todo lo de hoy" ya no borra la semana y los pendientes.
+    expect(parseVoiceCommand('borra todo lo de hoy', NOW)).toEqual({ kind: 'clear', week: false, pending: false, dateISO: '2026-11-29' })
+    expect(parseVoiceCommand('recórreme todo una hora', NOW)).toEqual({ kind: 'shift', minutes: 60, dateISO: '2026-11-29' })
+  })
+
+  it('preguntas, días libres, voz, cortesía y el mes', () => {
+    expect(parseVoiceCommand('¿tengo algo el sábado?', NOW)).toMatchObject({ kind: 'answer', topic: 'dia' })
+    expect(parseVoiceCommand('¿cuándo es el examen de física?', NOW)).toMatchObject({ kind: 'answer', topic: 'cuando' })
+    expect(parseVoiceCommand('¿qué hago primero?', NOW)).toMatchObject({ kind: 'answer', topic: 'siguiente' })
+    expect(parseVoiceCommand('qué día es hoy', NOW)).toMatchObject({ kind: 'answer', topic: 'fecha' })
+    expect(parseVoiceCommand('no me pongas nada el domingo', NOW)).toMatchObject({ kind: 'day-change', updates: [{ kind: 'bloqueo-dia' }] })
+    expect(parseVoiceCommand('apaga la voz', NOW)).toEqual({ kind: 'voice-replies', on: false })
+    expect(parseVoiceCommand('gracias Aura', NOW).kind).toBe('say')
+    expect(parseVoiceCommand('muéstrame el mes', NOW)).toMatchObject({ kind: 'navigate', to: '/semana?vista=mes' })
+    expect(parseVoiceCommand('mejor no', NOW)).toEqual({ kind: 'cancel' })
+  })
+})

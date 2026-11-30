@@ -9,7 +9,16 @@ import { foldSpeech } from './commands'
  */
 
 /** Las de hoy y los próximos 6 días (lo que muestra Inicio), las pendientes sin acomodar, o las dos. */
-export function tasksToClear(tasks: Task[], now: Date, scope: { week: boolean; pending: boolean }): Task[] {
+function dayKeyOf(value: string): string {
+  const date = toDate(value)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function tasksToClear(tasks: Task[], now: Date, scope: { week: boolean; pending: boolean; dateISO?: string }): Task[] {
+  // "Borra todo lo de hoy": solo ese día, no la semana ni los pendientes.
+  if (scope.dateISO) {
+    return tasks.filter((task) => Boolean(task.scheduledAt) && !task.externalOrigin && dayKeyOf(task.scheduledAt as string) === scope.dateISO)
+  }
   const from = startOfDay(now).getTime()
   const to = addDays(startOfDay(now), 7).getTime()
   const pending = new Set(scope.pending ? unplacedTasks(tasks).map((task) => task.id) : [])

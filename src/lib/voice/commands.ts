@@ -18,7 +18,7 @@ export type VoiceIntent =
   | { kind: 'palette'; palette: PaletteId; say: string }
   | { kind: 'theme'; theme: ThemePreference; say: string }
   /** Borrar tareas: las de los próximos 7 días, las pendientes sin acomodar, o las dos. */
-  | { kind: 'clear'; week: boolean; pending: boolean; all?: boolean }
+  | { kind: 'clear'; week: boolean; pending: boolean; all?: boolean; dateISO?: string }
   | { kind: 'undo' }
   /** "Marca como hecha la práctica de programación": `query` es el título como lo dijo. */
   | { kind: 'complete'; query: string }
@@ -53,6 +53,10 @@ export type VoiceIntent =
   | { kind: 'offtopic' }
   /** Solo decir algo (el respaldo cuando Haiku no está: "No encontré «turno»…"). */
   | { kind: 'say'; text: string }
+  /** "Apaga la voz", "háblame": que conteste en voz alta o no. */
+  | { kind: 'voice-replies'; on: boolean }
+  /** "Recórreme todo una hora": lo que queda de ese día, N minutos más tarde. */
+  | { kind: 'shift'; minutes: number; dateISO: string }
   /** "Hoy me levanto a las 10", "hoy no puedo después de las 6": cambia el día y re-acomoda. */
   | { kind: 'day-change'; updates: ProfileUpdate[] }
   /**
@@ -140,7 +144,7 @@ const NAV_VERB =
   /^(?:muestrame|muestra|ensename|abre|abreme|abrir|quiero ver|ver|pon|ponme|mostrar|mira|dame|(?:ve|vete|vamos|llevame|regresa|vuelve|ir)(?: al| a)?)\b\s*/
 
 const STOP_RE = /^(?:deja de escuchar|ya no escuches|no me escuches|apagate|apaga la escucha|para de escuchar|silencio)$/
-const CANCEL_RE = /^(?:nada|cancela|cancelar|olvidalo|olvida eso|no|ya no|ninguno|nada mas)$/
+const CANCEL_RE = /^(?:nada|cancela|cancelar|olvidalo|olvida eso|no|ya no|ninguno|nada mas|mejor no|ya no quiero nada|no importa|dejalo asi|dejalo|olvidate|asi dejalo|no gracias)$/
 const UNDO_RE = /^(?:deshaz|deshacer|deshazlo|regresalo|regresa lo que borraste|devuelvelo|devuelve lo que borraste|recupera lo que borraste)\b/
 
 /** Colores que se dicen, al estilo que les toca (src/lib/palettes.ts). */
@@ -189,7 +193,7 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   if (CANCEL_RE.test(folded)) return { kind: 'cancel' }
   if (UNDO_RE.test(folded)) return { kind: 'undo' }
 
-  const clear = clearIntent(folded)
+  const clear = clearIntent(folded, now)
   if (clear) return clear
 
   const look = lookIntent(folded)
@@ -197,6 +201,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
 
   const moveDay = moveDayIntent(folded, now)
   if (moveDay) return moveDay
+
+  const everyday = everydayIntent(text, folded, now)
+  if (everyday) return everyday
 
   const edit = renameIntent(text) ?? reminderIntent(folded) ?? postponeIntent(folded) ?? moveIntent(folded, now, text)
   if (edit) return edit
@@ -528,6 +535,8 @@ export type AnswerTopic =
   | 'consejo-estres'
   | 'consejo-animo'
   | 'consejo-descanso'
+  | 'cuando'
+  | 'fecha'
 
 /** Palabras de su trabajo: tu día, tu semana, tus tareas, tu descanso. Lo demás no le toca. */
 const PRODUCTIVITY =
@@ -578,6 +587,80 @@ function rearrangeDays(folded: string, now: Date): { toISO: string; fromISO?: st
     .map((day) => dayKey(day.date))
     .filter((iso, index, list) => iso !== toISO && list.indexOf(iso) === index)
   return { toISO, ...(fromISO && fromISO !== toISO ? { fromISO } : {}), fromCandidates }
+}
+
+const DAY_NAME_RE = '(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)'
+
+/**
+ * Lo que la gente dice a diario y antes se iba a Haiku o se anotaba como tarea (pruebas con
+ * personas): cancelar algo, "mejor el viernes", "ahora es a las 11", "¿tengo algo el sábado?",
+ * "¿cuándo es el examen?", "¿qué hago primero?", "no me pongas nada el domingo", "apaga la voz",
+ * "gracias", "muéstrame el mes", "recórreme todo una hora". Sin IA.
+ */
+function everydayIntent(text: string, folded: string, now: Date): VoiceIntent | null {
+  // Cancelar: "cancela la cita del doctor", "ya no voy a ir al gimnasio", "se canceló la junta".
+  const cancel =
+    /^(?:cancela(?:me|la|lo)?|ya no (?:voy a ir|voy|tengo|hay|va a haber|habra)|se cancelo|ya se cancelo)\s+(?:a la\s+|al\s+|a\s+|la\s+|el\s+|lo de\s+|mi\s+)?(.+)$/.exec(folded)
+  if (cancel && cancel[1].split(' ').length <= 8) return { kind: 'remove', query: cancel[1].replace(/^(?:la|el|los|las)\s+/, '') }
+
+  // "El gimnasio ya no, mejor el viernes", "la junta ahora es a las 11", "el examen se cambió al lunes".
+  const switchTo =
+    /^(?:el |la |los |las |lo de |mi )?(.+?),?\s+(?:ya no,?\s+)?(?:mejor|ahora es|ahora va|ahora sera|se cambio|se movio|se paso|cambio)\s+(?:para\s+)?(.+)$/.exec(folded)
+  if (switchTo) {
+    const when = switchTo[2]
+    const day = dayFromText(when, now)
+    const time = timeFromText(when)
+    if ((day || time !== null) && switchTo[1].split(' ').length <= 6) {
+      return { kind: 'move', query: switchTo[1].trim(), dateISO: day ? dayKey(day.date) : null, timeMin: time }
+    }
+  }
+
+  // Preguntas cortas que se contestan con sus datos.
+  const anything = new RegExp(`^(?:tengo|hay)\\s+(?:algo|pendientes|tareas|que hacer)\\s+(?:el\\s+|para el\\s+|para\\s+)?${DAY_NAME_RE}\\b`).exec(folded)
+  if (anything) {
+    const day = dayFromText(anything[1], now)
+    if (day) return { kind: 'answer', topic: 'dia', dateISO: dayKey(day.date), text }
+  }
+  if (/^(?:que hago primero|por donde empiezo|que hago ahorita|que hago ahora|con que empiezo)\b/.test(folded)) {
+    return { kind: 'answer', topic: 'siguiente', text }
+  }
+  if (/^(?:cuando es|a que hora es|a que hora tengo|cuando tengo|a que hora me toca|cuando me toca)\b/.test(folded)) {
+    return { kind: 'answer', topic: 'cuando', text }
+  }
+  if (/^(?:que dia es hoy|que fecha es hoy|que fecha es|a cuanto estamos|que dia es)$/.test(folded)) {
+    return { kind: 'answer', topic: 'fecha', text }
+  }
+
+  // "No me pongas nada el domingo", "quiero descansar el domingo", "déjame libre el sábado".
+  const rest = new RegExp(
+    `^(?:no me pongas nada|no me agendes nada|quiero descansar|dejame libre|deja libre|quiero el dia libre|quiero libre)\\s+(?:todo\\s+)?(?:el\\s+)?${DAY_NAME_RE}\\b`,
+  ).exec(folded)
+  if (rest) {
+    const day = dayFromText(rest[1], now)
+    if (day) return { kind: 'day-change', updates: [{ kind: 'bloqueo-dia', date: dayKey(day.date) }] }
+  }
+
+  // Voz de Aura.
+  if (/^(?:apaga la voz|ya no hables|no me hables|no hables|silencio|callate|ya callate|sin voz)$/.test(folded)) return { kind: 'voice-replies', on: false }
+  if (/^(?:prende la voz|activa la voz|hablame|habla en voz alta|contestame en voz alta|con voz)$/.test(folded)) return { kind: 'voice-replies', on: true }
+
+  // Cortesía.
+  if (/^(?:gracias|muchas gracias|gracias aura|mil gracias|te lo agradezco|perfecto gracias|ok gracias)$/.test(folded)) {
+    return { kind: 'say', text: 'De nada. Aquí estoy cuando me necesites.' }
+  }
+
+  // "Muéstrame el mes", "el calendario del mes".
+  if (/^(?:muestrame|ensename|abre|ver|quiero ver)?\s*(?:el |mi )?(?:mes|calendario del mes|vista de mes|mes completo)$/.test(folded)) {
+    return { kind: 'navigate', to: '/semana?vista=mes', say: 'Aquí está tu mes' }
+  }
+
+  // "Recórreme todo una hora", "atrasa todo media hora".
+  const shift = /^(?:recorre|recorreme|atrasa|atrasame|pospon|posponme|retrasa|mueve)\s+(?:todo|todas las tareas|todo lo de hoy|lo de hoy|mi dia)\s+(.+)$/.exec(folded)
+  if (shift) {
+    const duration = parseDurationWords(shift[1])
+    if (duration) return { kind: 'shift', minutes: duration.minutes, dateISO: dayKey(now) }
+  }
+  return null
 }
 
 /** Solo cambios de un día, sin tareas nuevas (con tareas, va a la hoja de captura). */
@@ -644,8 +727,15 @@ function answerIntent(text: string, folded: string, now: Date): VoiceIntent | nu
 }
 
 /** "Límpiame mi semana", "borra todos los pendientes", "borra toda la semana y los pendientes". */
-function clearIntent(folded: string): VoiceIntent | null {
+function clearIntent(folded: string, now: Date = new Date()): VoiceIntent | null {
   if (!/^(?:limpia|limpiame|borra|borrame|elimina|eliminame|quita|quitame|vacia|vaciame)\b/.test(folded)) return null
+  // "Borra todo lo de hoy", "limpia mi día de mañana", "quita todas las tareas del viernes": solo
+  // ese día. (Antes "todo" borraba la semana y los pendientes.)
+  const dayScope = /\b(?:todo lo|todas las tareas|todas mis tareas|todo|mi dia)\s+(?:de|del|para)?\s*(?:el\s+)?(hoy|manana|pasado manana|lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b/.exec(folded)
+  if (dayScope) {
+    const day = dayFromText(dayScope[1], now)
+    if (day) return { kind: 'clear', week: false, pending: false, dateISO: dayKey(day.date) }
+  }
   const week = /\b(semana|calendario|agenda)\b/.test(folded)
   const pending = /\bpendientes\b/.test(folded)
   const everything = /\b(todo|todas las tareas|todas mis tareas)\b/.test(folded) && !week && !pending

@@ -7,6 +7,7 @@ import { addDays, DAY_NAME, dayKey, differenceInCalendarDays, formatDuration, fo
 import { dayFromText } from '../parser'
 import { answerAsk, parseAsk } from '../ai/askRules'
 import { foldSpeech, type DayPart, type VoiceIntent } from './commands'
+import { findTask } from './actions'
 
 /**
  * Lo que Aura contesta sin IA (docs/09 §4.4): cómo vas, qué sigue, qué tienes un día, cuánto
@@ -44,6 +45,10 @@ function spoken(line: string): string {
   const text = line.replace(/^1 tarea no cupo$/, 'Una tarea no cupo').replace(/^(\d+) tareas no cupieron$/, '$1 tareas no cupieron')
   const pending = /no cup/.test(text) ? ': están en Pendientes, dime si las acomodo' : ''
   return `${text}${pending}.`.replace(/: están en Pendientes, dime si las acomodo\.$/, text.startsWith('Una') ? ': está en Pendientes, dime si la acomodo.' : ': están en Pendientes, dime si las acomodo.')
+}
+
+function foldText(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[¿?¡!.,]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 const PART_LABEL: Record<DayPart, string> = { manana: 'mañana', tarde: 'tarde', noche: 'noche' }
@@ -176,6 +181,19 @@ export function answerFor(intent: Extract<VoiceIntent, { kind: 'answer' }>, stat
       if (!pending.length) return 'No tienes pendientes sin acomodar.'
       const shown = pending.slice(0, 3).map((task) => ({ title: task.title, at: null }))
       return `Tienes ${pending.length === 1 ? 'un pendiente' : `${pending.length} pendientes`} sin acomodar: ${listTasks(shown)}${pending.length > 3 ? ' y más' : ''}.`
+    }
+    case 'cuando': {
+      // "¿Cuándo es el examen de física?", "¿a qué hora es mi cita con el doctor?".
+      const query = foldText(intent.text).replace(/^(?:cuando es|a que hora es|a que hora tengo|cuando tengo|a que hora me toca|cuando me toca)\s+(?:mi |el |la |los |las )?/, '')
+      const found = findTask(state.tasks.filter((task) => task.status !== 'completada'), query)
+      if (!found) return `No encontré «${query}» en tu agenda.`
+      if (!found.scheduledAt) return `«${found.title}» está en Pendientes, sin hora todavía.`
+      const at = toDate(found.scheduledAt)
+      return `«${found.title}» es ${dayLabel(at, now).toLowerCase()} a las ${formatTime(at)}.`
+    }
+    case 'fecha': {
+      const label = now.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
+      return `Hoy es ${label}.`
     }
     case 'cabe': {
       const query = parseAsk(intent.text, now)

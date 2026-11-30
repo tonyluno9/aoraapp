@@ -140,8 +140,13 @@ export function useVoiceAssistant(): void {
         return { text: intent.say }
       case 'clear': {
         const doomed = tasksToClear(store.tasks, new Date(), intent)
-        const where =
-          intent.week && intent.pending ? 'de tu semana y tus pendientes' : intent.week ? 'de tu semana' : 'pendientes'
+        const where = intent.dateISO
+          ? `de ${formatRelativeDay(toDate(`${intent.dateISO}T12:00:00`)).toLowerCase()}`
+          : intent.week && intent.pending
+            ? 'de tu semana y tus pendientes'
+            : intent.week
+              ? 'de tu semana'
+              : 'pendientes'
         if (!doomed.length) return { text: `No hay tareas ${where} que borrar` }
         const removed = store.removeTasks(doomed.map((task) => task.id))
         rememberUndo(() => {
@@ -330,6 +335,32 @@ export function useVoiceAssistant(): void {
         return { text: OFF_TOPIC }
       case 'say':
         return { text: intent.text }
+      case 'voice-replies':
+        useAppStore.getState().setVoiceReplies(intent.on)
+        return { text: intent.on ? 'Listo, te contesto en voz alta' : 'Va, te contesto solo en la pantalla' }
+      case 'shift': {
+        // "Recórreme todo una hora": lo que falta de hoy (sin hacer, sin citas fijas) más tarde.
+        const now = new Date()
+        const moved = store.tasks.filter(
+          (task) =>
+            task.scheduledAt &&
+            dayKey(task.scheduledAt) === intent.dateISO &&
+            toDate(task.scheduledAt).getTime() >= now.getTime() - 15 * 60000 &&
+            task.status !== 'completada' &&
+            !task.locked &&
+            !task.externalOrigin,
+        )
+        if (!moved.length) return { text: 'No te queda nada por hacer hoy que recorrer' }
+        const before = new Map(moved.map((task) => [task.id, task.scheduledAt as string]))
+        for (const task of moved) store.moveTask(task.id, new Date(toDate(task.scheduledAt as string).getTime() + intent.minutes * 60000).toISOString())
+        rememberUndo(() => {
+          const current = useAppStore.getState()
+          for (const [id, at] of before) current.moveTask(id, at)
+          return 'Regresé todo a su hora'
+        })
+        const amount = intent.minutes >= 60 && intent.minutes % 60 === 0 ? `${intent.minutes / 60} ${intent.minutes === 60 ? 'hora' : 'horas'}` : `${intent.minutes} minutos`
+        return { text: `Recorrí ${moved.length === 1 ? 'una tarea' : `${moved.length} tareas`} ${amount} más tarde`, undo: true }
+      }
       case 'clarify':
         pendingChoice.current = { options: intent.options, at: Date.now() }
         voice().setChoices(intent.options.map((option) => option.label))
