@@ -1,0 +1,418 @@
+{
+  "_nota": "Catálogo de frases pregrabadas (docs/15-voz.md). \"muestra\" es el texto exacto que la app pasa a speak(); \"dice\" son las variantes habladas, con gestos y pausas de MiniMax. Para agregar: edita aquí y corre node scripts/generar-voz.mjs.",
+  "voz": "Spanish_Kind-heartedGirl",
+  "modelo": "minimax/speech-2.8-hd",
+  "frases": [
+    {
+      "id": "ir-semana",
+      "muestra": "Aquí está tu semana",
+      "dice": [
+        "Aquí está tu semana.",
+        "Va. <#0.15#> Esta es tu semana."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-pendientes",
+      "muestra": "Aquí están tus pendientes",
+      "dice": [
+        "Aquí están tus pendientes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-repaso",
+      "muestra": "Aquí está tu repaso",
+      "dice": [
+        "Aquí está tu repaso."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-conexiones",
+      "muestra": "Tus conexiones",
+      "dice": [
+        "Tus conexiones."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-planes",
+      "muestra": "Los planes",
+      "dice": [
+        "Aquí están los planes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-sobrecarga",
+      "muestra": "Tu sobrecarga",
+      "dice": [
+        "Va, <#0.15#> veamos tu carga."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-desarrollador",
+      "muestra": "Herramientas de desarrollador",
+      "dice": [
+        "Herramientas de desarrollador."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-apariencia",
+      "muestra": "Apariencia",
+      "dice": [
+        "Apariencia."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-sueno",
+      "muestra": "Tu sueño",
+      "dice": [
+        "Tu sueño."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-horario",
+      "muestra": "Tu horario",
+      "dice": [
+        "Tu horario."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-lugares",
+      "muestra": "Tus lugares",
+      "dice": [
+        "Tus lugares."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-notificaciones",
+      "muestra": "Notificaciones",
+      "dice": [
+        "Notificaciones."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-plan",
+      "muestra": "Tu plan",
+      "dice": [
+        "Tu plan."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-preferencias",
+      "muestra": "Preferencias",
+      "dice": [
+        "Preferencias."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-ajustes",
+      "muestra": "Tus ajustes",
+      "dice": [
+        "Tus ajustes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "ir-inicio",
+      "muestra": "Inicio",
+      "dice": [
+        "De vuelta al inicio."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-hoy",
+      "muestra": "Así va tu día",
+      "dice": [
+        "Así va tu día.",
+        "Va, <#0.15#> así va tu día."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-manana",
+      "muestra": "Así va mañana",
+      "dice": [
+        "Así va mañana."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-pasado-manana",
+      "muestra": "Así va pasado mañana",
+      "dice": [
+        "Así va pasado mañana."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-lunes",
+      "muestra": "Así va el lunes",
+      "dice": [
+        "Así va el lunes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-martes",
+      "muestra": "Así va el martes",
+      "dice": [
+        "Así va el martes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-miercoles",
+      "muestra": "Así va el miércoles",
+      "dice": [
+        "Así va el miércoles."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-jueves",
+      "muestra": "Así va el jueves",
+      "dice": [
+        "Así va el jueves."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-viernes",
+      "muestra": "Así va el viernes",
+      "dice": [
+        "Así va el viernes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-sabado",
+      "muestra": "Así va el sábado",
+      "dice": [
+        "Así va el sábado."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "dia-domingo",
+      "muestra": "Así va el domingo",
+      "dice": [
+        "Así va el domingo."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tema-dia",
+      "muestra": "Listo, modo día",
+      "dice": [
+        "¡Listo! <#0.15#> Modo día."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tema-noche",
+      "muestra": "Listo, modo noche",
+      "dice": [
+        "¡Listo! <#0.15#> Modo noche."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tema-sistema",
+      "muestra": "Listo, sigo el modo de tu sistema",
+      "dice": [
+        "Listo, <#0.15#> sigo el modo de tu sistema."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-atardecer",
+      "muestra": "Listo, en Atardecer",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en Atardecer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-oceano",
+      "muestra": "Listo, en Océano",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en Océano."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-aurora",
+      "muestra": "Listo, en Aurora",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en Aurora."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-azul",
+      "muestra": "Listo, en azul",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en azul."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-rosa",
+      "muestra": "Listo, en rosa",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en rosa."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-onix",
+      "muestra": "Listo, en blanco y negro",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en blanco y negro."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-lavanda",
+      "muestra": "Listo, en lavanda",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en lavanda."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "color-verde",
+      "muestra": "Listo, en verde",
+      "dice": [
+        "¡Listo! <#0.15#> Ahora en verde."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "deshacer-nada",
+      "muestra": "No hay nada que deshacer",
+      "dice": [
+        "Mmm, <#0.15#> no hay nada que deshacer."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "deshacer-una",
+      "muestra": "Regresé la tarea",
+      "dice": [
+        "Ya está, <#0.15#> regresé la tarea.",
+        "(chuckle) Listo, <#0.15#> la tarea está de vuelta."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "preguntar-semana",
+      "muestra": "Le pregunto a tu semana",
+      "dice": [
+        "Déjame ver tu semana...",
+        "A ver, <#0.2#> déjame revisar tu semana."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "dejar-escuchar",
+      "muestra": "Dejé de escuchar",
+      "dice": [
+        "Va, <#0.15#> dejo de escuchar.",
+        "Okey, <#0.15#> ya no escucho. Aquí estoy si me necesitas."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "cancelar",
+      "muestra": "Va, aquí sigo",
+      "dice": [
+        "Va, <#0.15#> aquí sigo.",
+        "(chuckle) Okey, aquí sigo."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "borrar-nada-ambos",
+      "muestra": "No hay tareas de tu semana y tus pendientes que borrar",
+      "dice": [
+        "Mmm, <#0.15#> no hay nada que borrar en tu semana ni en tus pendientes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "borrar-nada-semana",
+      "muestra": "No hay tareas de tu semana que borrar",
+      "dice": [
+        "Mmm, <#0.15#> tu semana ya está vacía."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "borrar-nada-pendientes",
+      "muestra": "No hay tareas pendientes que borrar",
+      "dice": [
+        "Mmm, <#0.15#> no tienes pendientes que borrar."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    }
+  ]
+}

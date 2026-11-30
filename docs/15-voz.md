@@ -1,0 +1,113 @@
+# 15. La voz de AORA
+
+Plan para que AORA hable con una voz que suene a persona, no a robot, en toda la app. Decidido el 29 de noviembre de 2026.
+
+## 1. La voz
+
+- **Modelo:** MiniMax Speech 2.8 HD, por Wavespeed (`api.wavespeed.ai/api/v3/minimax/speech-2.8-hd`).
+- **Voz:** `Spanish_Kind-heartedGirl` ("chica 2"), elegida a oído por el dueño entre seis voces de mujer.
+- **Ajustes base:** `language_boost: "Spanish"`, mp3 a 32 kHz y 128 kbps, mono.
+- **Muestras:** en `capturas/voces/` (ronda 1: seis voces; ronda 2: tonos; ronda 3: respiraciones, risas y suspiros).
+
+## 2. Personalidad
+
+AORA habla como una amiga organizada: cálida, breve y mexicana.
+
+- **Tutea** y dice frases cortas: "¡Listo!", "¿va?", "Oye…", "Ya quedó".
+- **No usa palabras con género** para la persona ("tranquila", "lista"): no sabe cómo se identifica. Dice "sin prisas", "vas bien".
+- **Una idea por frase.** El dato importante (día, hora) va al final, después de una pausa corta.
+- **Nunca regaña.** Ante la sobrecarga propone algo concreto ("¿paso el gimnasio al jueves?").
+
+## 3. Cómo suena natural
+
+La voz no se vuelve natural por el modelo solo; se dirige como a una actriz.
+
+### 3.1 Tono por momento
+
+| Momento | Emoción (`emotion`) | Velocidad | Ejemplo |
+|---|---|---|---|
+| Confirmar algo | `happy` | 1.05 | "¡Listo! Ya quedó." |
+| Saludar | `happy` | 1.0 | "¡Buenos días!" |
+| Ir a una pantalla | `neutral` | 1.05 | "Aquí está tu semana." |
+| Avisar sobrecarga o choque | `neutral` | 0.95 | "Oye… mañana ya tienes el día muy lleno." |
+| No entendió o no encontró | `neutral` | 1.0 | "Mmm, no lo encontré." |
+| Celebrar un logro grande | `surprised` | 1.05 | "¡Wow, terminaste todo!" |
+
+### 3.2 Gestos: risas, respiraciones y suspiros
+
+MiniMax 2.8 entiende gestos dentro del texto. Probados con la chica 2 (ronda 3): `(chuckle)`, `(laughs)`, `(inhale)`, `(exhale)`, `(breath)` y `(sighs)`.
+
+Las reglas, para que no canse:
+- **Risita** `(chuckle)`: solo al celebrar o saludar.
+- **Respiración** `(inhale)`/`(breath)`: antes de una noticia larga o difícil, como un día pesado o una lista.
+- **Suspiro** `(sighs)`: solo para empatía, como un choque de horarios. Nunca al confirmar.
+- **Medida:** como mucho una de cada cuatro frases lleva gesto, y nunca el mismo dos veces seguidas.
+- **Pausas** `<#0.2#>`–`<#0.4#>` antes del dato importante.
+
+### 3.3 Variantes
+
+Cada intención tiene 2 o 3 formas de decirse ("¡Listo!", "¡Ya quedó!", "Va, hecho."). La app escoge una distinta cada vez, para que no suene grabada.
+
+### 3.4 Números y horas
+
+Se escriben como se dicen: "a las cinco de la tarde", "quince minutos", "el martes". Nunca "17:00" ni "15 min".
+
+## 4. Arquitectura: tres capas
+
+### Capa 1. Frases pregrabadas (ya construida)
+
+Todo lo que AORA dice igual siempre se graba una vez y va dentro de la app.
+- **El catálogo** está en `src/lib/voice/frases.json`: cada frase con lo que muestra la pantalla, lo que dice (con gestos y pausas), su emoción, velocidad y variantes.
+- **El generador** es `node scripts/generar-voz.mjs`: crea solo los mp3 que faltan en `public/voz/`. Usa `WAVESPEED_API_KEY` de la compu y nunca la imprime.
+- **Costo:** se paga una vez, unos centavos de dólar por todo el catálogo. No hay latencia y funciona sin internet, porque el service worker los guarda.
+- **Al hablar,** `speak()` busca primero el texto en el catálogo. Si está, reproduce su mp3.
+
+### Capa 2. Frases dinámicas (siguiente fase)
+
+Lo que cambia ("Quedó **el dentista** el **martes a las cinco**") se genera en el servidor.
+- **Función `voz` (Edge Function):** recibe el texto ya armado con su tono, valida la sesión y cobra de la bolsa `voz`.
+  - Llama a MiniMax 2.8 Turbo (más rápido y barato) en modo síncrono.
+  - Guarda el mp3 en Storage con el nombre `sha256(voz + tono + texto)`, así la misma frase no se paga dos veces.
+- **Latencia:** generar tarda 3–4 s. Para que no se note, la app toca primero un arranque pregrabado ("¡Listo!") y luego la parte dinámica.
+- **Llave:** `WAVESPEED_API_KEY` como secreto de Supabase. La pone el dueño; nunca pasa por el chat.
+- **Costo estimado:** ~US$0.002–0.005 por frase. Con caché y frases cortas, unos US$0.30–0.60 al mes por persona activa.
+
+### Capa 3. Respaldo
+
+Si no hay catálogo para esa frase, no hay internet, se acabó la bolsa o falla el servidor, habla la voz del navegador, como hoy. Antes se le quitan los gestos y las pausas del texto.
+
+## 5. Dónde habla AORA
+
+| Lugar | Qué dice | Capa | Estado |
+|---|---|---|---|
+| Asistente "Aura" (palabra de activación) | Navegar, cambiar tema o color, deshacer, dejar de escuchar | 1 | **Hecho** |
+| Asistente: borrar o completar una tarea por nombre | "Borré el dentista", "Listo, gimnasio hecho" | 2 | Siguiente |
+| Captura por voz | Confirmación de lo agendado | 1 + 2 | Siguiente |
+| Bienvenida | AORA se presenta | 1 | Siguiente |
+| Saludo del día (una vez al día, opcional) | "¡Buenos días! Hoy tienes tres cosas." | 1 + 2 | Siguiente |
+| Completar una tarea | Celebración corta, a veces con risita | 1 | Siguiente |
+| Sobrecarga y choques | Aviso calmado con propuesta | 1 + 2 | Siguiente |
+| Reorganizar la semana | Resumen de lo que movió | 2 | Después |
+| Repaso semanal | Resumen hablado | 2 | Después (Pro) |
+
+Las notificaciones del sistema (con la app cerrada) no pueden reproducir audio propio en la web; ahí no hay voz.
+
+## 6. Ajustes
+
+En Ajustes → Voz, pocas opciones:
+- **Voz de AORA:** natural (por defecto), la del dispositivo, o sin voz.
+- **Gestos** (risas y respiraciones): encendidos por defecto.
+- **Velocidad:** normal o un poco más rápida.
+
+## 7. Plan Gratis y Pro
+
+- **Gratis:** todas las frases pregrabadas con la voz natural, más 10 frases dinámicas al día; después, la voz del dispositivo.
+- **Pro:** voz natural ilimitada y repaso semanal hablado.
+
+Así la voz es un diferenciador de Pro, sin quitarle nada a quien usa la app gratis.
+
+## 8. Agregar una frase nueva
+
+1. Agrégala a `src/lib/voice/frases.json`: `id`, `muestra` (el texto que se ve en pantalla), `dice` (lista de variantes), `emocion` y `velocidad`.
+2. Corre `node scripts/generar-voz.mjs`: solo genera los mp3 nuevos.
+3. Escúchala en Ajustes → Desarrollador o en `public/voz/<id>-<n>.mp3`.
