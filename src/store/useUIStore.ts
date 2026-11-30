@@ -6,6 +6,8 @@ export interface CaptureRequest {
   text?: string
   /** Interpretar el texto en cuanto abre la hoja (lo escribió en Inicio y dio Enter). */
   autorun?: boolean
+  /** Ya se decidió que es una tarea (Aura o Haiku): no se le vuelve a pasar a Aura. */
+  decided?: boolean
   at: number
 }
 

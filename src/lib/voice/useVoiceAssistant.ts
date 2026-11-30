@@ -188,7 +188,7 @@ export function useVoiceAssistant(): void {
           // "Pon la lavadora mañana": no había tarea con ese nombre, así que es algo nuevo.
           if (intent.kind === 'move' && intent.captureIfMissing) {
             playCue('oido')
-            startCapture({ mode: 'texto', text: intent.captureIfMissing, autorun: true })
+            startCapture({ mode: 'texto', text: intent.captureIfMissing, autorun: true, decided: true })
             return null
           }
           return notFound(intent.query)
@@ -408,7 +408,7 @@ export function useVoiceAssistant(): void {
         return { text: 'Le pregunto a tu semana' }
       case 'capture':
         playCue('oido')
-        startCapture({ mode: 'texto', text: intent.text, autorun: true })
+        startCapture({ mode: 'texto', text: intent.text, autorun: true, decided: true })
         return null
       case 'stop':
         setEnabled(false)
@@ -451,7 +451,7 @@ export function useVoiceAssistant(): void {
     if (kind === 'tarea' && text) {
       playCue('oido')
       say(reply, { fallbackLine: 'respuesta-en-pantalla' })
-      startCapture({ mode: 'texto', text, autorun: true })
+      startCapture({ mode: 'texto', text, autorun: true, decided: true })
       return
     }
     if (kind === 'comando' && text) {

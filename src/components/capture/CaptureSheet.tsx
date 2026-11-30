@@ -26,7 +26,7 @@ import { cn } from '@/lib/cn'
 import { speakLine } from '@/lib/voice/speak'
 import { confirmationLine } from '@/lib/voice/confirmar'
 import { parseDraftEdit, parseRedirect, type DraftEdit } from '@/lib/voice/draftEdits'
-import { parseVoiceCommands } from '@/lib/voice/commands'
+import { isAgendaOrder, parseVoiceCommands, type VoiceIntent } from '@/lib/voice/commands'
 import { useVoiceStore } from '@/store/useVoiceStore'
 import { playCue } from '@/lib/sounds'
 import { applyDayChange } from '@/lib/dayChange'
@@ -71,6 +71,11 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
 
+/** Pedidos que cambian lo que ya tiene: dichos en la hoja, los hace Aura (no son tareas nuevas). */
+const AGENDA_KINDS = new Set<VoiceIntent['kind']>([
+  'replan', 'move-day', 'day-change', 'tidy-day', 'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift', 'undo',
+])
+
 interface CaptureSheetProps {
   open: boolean
   onClose: () => void
@@ -108,6 +113,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const transcript = useRef('')
   /** La captura la pidió el asistente de voz: al guardar, se confirma hablando. */
   const fromAssistant = useRef(false)
+  /** Aura o Haiku ya decidieron que es una tarea: no se le regresa a Aura. */
+  const decided = useRef(false)
   const [voiceSource, setVoiceSource] = useState<'micro' | 'demo'>('micro')
   const [voiceError, setVoiceError] = useState<string | null>(null)
   // Cada interpretación lleva un número; si llega una más nueva o se cierra la hoja, la vieja se ignora.
@@ -166,6 +173,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     clearCaptureRequest()
     // Lo que llega del asistente ("Aura, …") se pidió hablando: la confirmación también se dice.
     fromAssistant.current = Boolean(request.autorun)
+    decided.current = Boolean(request.decided)
     if (request.mode === 'voz') {
       startDictationRef.current()
       return
@@ -216,11 +224,15 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   ) => {
     stopDictation()
     if (phrase.trim().length === 0) return
-    // Mover o reacomodar lo que ya tiene ("muévelas para hoy, me levanto a las 10"), cambiar un
-    // día o pasar todo un día a otro no es anotar tareas nuevas: lo hace Aura.
-    if (!clarification) {
+    // Mover, borrar o reacomodar lo que ya tiene ("acomoda mi día", "muévelas para hoy, me
+    // levanto a las 10", "borra el gimnasio") no es anotar tareas nuevas: lo hace Aura, y lo
+    // que las reglas no entiendan lo decide Haiku. Lo que ya decidieron Aura o Haiku se anota.
+    const wasDecided = decided.current
+    decided.current = false
+    if (!clarification && !wasDecided) {
       const intents = parseVoiceCommands(phrase)
-      if (intents.length === 1 && ['replan', 'move-day', 'day-change', 'tidy-day'].includes(intents[0].kind)) {
+      const agenda = intents.some((intent) => AGENDA_KINDS.has(intent.kind))
+      if (isAgendaOrder(phrase) || (agenda && intents.every((intent) => AGENDA_KINDS.has(intent.kind) || intent.kind === 'capture'))) {
         fromAssistant.current = false
         onClose()
         useVoiceStore.getState().handOff(phrase)

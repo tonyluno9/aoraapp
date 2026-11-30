@@ -150,6 +150,8 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     font-feature-settings: 'ss01';
+    /* Nada se sale a los lados en el teléfono (sin crear otra barra de desplazamiento). */
+    overflow-x: clip;
   }
 
   * {
@@ -182,6 +184,29 @@
 
   input[type='range']::-moz-range-thumb {
     @apply h-4 w-4 appearance-none rounded-full border-0 bg-text;
+  }
+
+  /* En el teléfono los campos de fecha y hora nativos traen un ancho propio que no cabe en dos
+     columnas (Android, iOS) y empujan todo fuera de la pantalla: que se ajusten a su espacio. */
+  input[type='date'],
+  input[type='time'] {
+    min-width: 0;
+    max-width: 100%;
+    min-height: 44px;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  input[type='date']::-webkit-date-and-time-value,
+  input[type='time']::-webkit-date-and-time-value {
+    text-align: left;
+  }
+
+  /* En pantallas angostas el reloj ocupa el espacio de "p. m."; al tocar el campo se abre igual. */
+  @media (max-width: 479px) {
+    input[type='time']::-webkit-calendar-picker-indicator {
+      display: none;
+    }
   }
 
   /* El selector de fecha y hora del navegador sigue el tema. */

@@ -859,8 +859,8 @@ function ChoiceChip({
       onClick={onClick}
       whileTap={reduceMotion ? undefined : { scale: 0.96 }}
       className={cn(
-        'flex min-h-[48px] items-center gap-2 rounded-button border text-left text-aux transition-colors duration-150 ease-out',
-        compact ? 'justify-center px-2' : 'px-3',
+        'flex min-h-[48px] min-w-0 items-center gap-2 rounded-button border text-left text-aux transition-colors duration-150 ease-out',
+        compact ? 'justify-center px-1' : 'px-3',
         selected ? 'border-accent bg-accentDim text-text' : 'border-line bg-surface text-muted hover:border-lineStrong hover:text-text',
       )}
     >
@@ -902,7 +902,7 @@ function DayPicker({ label, days, onChange }: { label: string; days: number[]; o
             aria-pressed={on}
             onClick={() => onChange(on ? days.filter((item) => item !== day) : [...days, day].sort((a, b) => a - b))}
             className={cn(
-              'flex h-10 items-center justify-center rounded-button border text-aux transition-colors duration-150 ease-out',
+              'flex h-10 min-w-0 items-center justify-center rounded-button border text-aux transition-colors duration-150 ease-out',
               on ? 'border-accent bg-accent text-ink' : 'border-line bg-elevated text-muted hover:text-text',
             )}
           >
@@ -916,7 +916,7 @@ function DayPicker({ label, days, onChange }: { label: string; days: number[]; o
 
 function TimeField({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
   return (
-    <label className="flex flex-col gap-1.5">
+    <label className="flex min-w-0 flex-col gap-1.5">
       <span className="text-micro text-muted">{label}</span>
       <Input
         type="time"
@@ -926,7 +926,8 @@ function TimeField({ label, value, onChange }: { label: string; value: number; o
           const next = fromClock(event.target.value)
           if (next !== null) onChange(next)
         }}
-        className="measured"
+        // Letra normal (no de ancho fijo): "11:00 p. m." cabe en media pantalla de teléfono.
+        className="!px-2.5 tabular-nums"
       />
     </label>
   )
@@ -1028,7 +1029,7 @@ function PlacesStep({
           }}
         >
           <Input value={custom} onChange={(event) => setCustom(event.target.value)} placeholder="Otro lugar (Gym, casa de mi abuela…)" maxLength={40} />
-          <Button type="submit" aria-label="Agregar lugar">
+          <Button type="submit" aria-label="Agregar lugar" className="shrink-0">
             <Plus size={16} aria-hidden="true" />
           </Button>
         </form>
@@ -1049,7 +1050,7 @@ function PlacesStep({
                   })
                 }
               >
-                <span className="flex items-center gap-2">
+                <span className="flex min-w-0 items-center gap-2">
                   <ModeIcon mode={mode} />
                   {MODE_LABEL[mode].charAt(0).toUpperCase() + MODE_LABEL[mode].slice(1)}
                 </span>

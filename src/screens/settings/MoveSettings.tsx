@@ -228,7 +228,7 @@ function ResourceCard({ resource }: { resource: Resource }) {
         <p className="text-aux text-muted">Cuándo se puede usar {windows.length === 0 && '(siempre)'}</p>
         {windows.map((window, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2 rounded-card border border-line p-2">
-            <div className="flex gap-1" role="group" aria-label="Días">
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Días">
               {WEEK_DAY_ORDER.map((day) => {
                 const on = window.days.includes(day)
                 return (
@@ -242,7 +242,7 @@ function ResourceCard({ resource }: { resource: Resource }) {
                       if (days.length > 0) setWindow(index, { days })
                     }}
                     className={cn(
-                      'h-9 w-9 rounded-full border text-micro transition-colors duration-150 ease-out',
+                      'h-8 w-8 rounded-full border text-micro sm:h-9 sm:w-9 transition-colors duration-150 ease-out',
                       on ? 'border-accent bg-accentDim text-text' : 'border-lineStrong text-muted',
                     )}
                   >

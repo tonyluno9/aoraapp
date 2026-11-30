@@ -69,7 +69,7 @@ export function WeekPulse({ days, summary, today, className }: WeekPulseProps) {
         </Link>
       </div>
 
-      <div className="flex flex-1 items-center gap-5 px-5 py-6 nav:gap-7">
+      <div className="flex flex-1 flex-wrap items-center gap-5 px-5 py-6 nav:gap-7">
         {/* Al pasarse de 100 en la demostración, el aro da un latido para que se note el cambio. */}
         <motion.div
           animate={demoOver && !reduceMotion ? { scale: [1, 1.05, 1] } : { scale: 1 }}
@@ -87,7 +87,7 @@ export function WeekPulse({ days, summary, today, className }: WeekPulseProps) {
             </span>
           </CapacityRing>
         </motion.div>
-        <div className="flex min-w-0 flex-1 flex-col gap-2" aria-live="polite">
+        <div className="flex min-w-[9rem] flex-1 flex-col gap-2" aria-live="polite">
           <InsightText line={mainLine} primary />
           {restLines.slice(0, 2).map((line) => (
             <InsightText key={line.kind} line={line} />

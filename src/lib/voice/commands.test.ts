@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractWake, parseVoiceCommand } from './commands'
+import { extractWake, isAgendaOrder, parseVoiceCommand } from './commands'
 
 // Domingo 29 de noviembre de 2026, 18:00.
 const NOW = new Date(2026, 10, 29, 18, 0)
@@ -188,5 +188,35 @@ describe('lo que la gente dice a diario (pruebas con personas)', () => {
     expect(parseVoiceCommand('gracias Aura', NOW).kind).toBe('say')
     expect(parseVoiceCommand('muéstrame el mes', NOW)).toMatchObject({ kind: 'navigate', to: '/semana?vista=mes' })
     expect(parseVoiceCommand('mejor no', NOW)).toEqual({ kind: 'cancel' })
+  })
+})
+
+describe('una orden nunca se anota como tarea', () => {
+  it('lo que las reglas no entienden de una orden lo decide Haiku; sin IA, "no entendí"', () => {
+    for (const phrase of [
+      'acomoda todo mi día que ya se me hizo tarde',
+      'organízame la tarde para que me dé tiempo de todo',
+      'mueve lo que tengo que hacer hoy para la noche',
+      'arréglame el día que ya es tarde',
+      'reacomódame todo porque llegué tarde',
+    ]) {
+      expect(parseVoiceCommand(phrase, NOW), phrase).toMatchObject({ kind: 'ai', fallback: { kind: 'unknown' } })
+    }
+  })
+
+  it('las tareas de siempre se siguen anotando sin IA', () => {
+    for (const phrase of ['dentista el viernes a las 5', 'organizar el cuarto el sábado', 'tengo que pagar la luz', 'recuérdame llamar a mamá']) {
+      expect(parseVoiceCommand(phrase, NOW).kind, phrase).toBe('capture')
+    }
+  })
+
+  it('la hoja de captura reconoce las órdenes (imperativo sí, infinitivo no)', () => {
+    expect(isAgendaOrder('Acomoda todo mi día, ya se me hizo tarde')).toBe(true)
+    expect(isAgendaOrder('Oye, muévemelo para mañana')).toBe(true)
+    expect(isAgendaOrder('pasa todas las del lunes al martes')).toBe(true)
+    expect(isAgendaOrder('organizar el cuarto el sábado')).toBe(false)
+    expect(isAgendaOrder('pasar por las tortillas')).toBe(false)
+    expect(isAgendaOrder('pasa por las tortillas')).toBe(false)
+    expect(isAgendaOrder('examen de cálculo el jueves')).toBe(false)
   })
 })

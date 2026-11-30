@@ -1,4 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { X } from "lucide-react";
 import { ListeningRing } from "@/components/brand/ListeningRing";
@@ -110,7 +111,13 @@ export function AssistantOverlay() {
   // Mientras pregunta algo, se ve la pregunta con sus opciones, no lo que va oyendo.
   const listening = status === "atento" && !onHome && !choices && !thinking;
   const message = listening ? transcript || "Dime…" : feedback;
-  const visible = Boolean(message);
+  // Con la hoja de captura abierta, la hoja ya muestra (y dice) cómo quedan las tareas: el
+  // mensaje no se pone encima. Si Aura pregunta o escucha, sí se ve.
+  const captureOpen = useUIStore((state) => state.captureOpen);
+  const visible = Boolean(message) && (!captureOpen || listening || Boolean(choices));
+  // Largo y ya no habla: se ve corto (tres líneas) y se abre al tocarlo.
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => setExpanded(false), [feedback]);
   const canUndo = !listening && feedbackUndo && !choices;
   // Mientras habla, el aro sigue su voz; mientras escucha, la tuya; pensando, se llena en bucle.
   const speaking = useSpeaking();
@@ -151,7 +158,14 @@ export function AssistantOverlay() {
                 : { opacity: 0, y: -10, scale: 0.99 }
             }
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-            className="pointer-events-auto relative w-full max-w-lg"
+            // Se quita deslizándolo hacia arriba, para ver lo que tapa.
+            drag={listening ? false : "y"}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.6, bottom: 0.05 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y < -24 || info.velocity.y < -300) setFeedback(null);
+            }}
+            className="pointer-events-auto relative w-full max-w-lg touch-pan-x"
           >
             {/* El brillo: mientras escucha, piensa o habla, late del color de la app (está viva). */}
             <motion.span
@@ -189,10 +203,10 @@ export function AssistantOverlay() {
                   transition={loop}
                 />
               </span>
-              <div className="relative flex flex-col gap-3 rounded-[18px] bg-elevated px-4 py-3">
+              <div className="relative flex flex-col gap-2 rounded-[18px] bg-elevated px-3 py-2.5 nav:gap-3 nav:px-4 nav:py-3">
                 <div className="flex items-start gap-3">
                   <ListeningRing
-                    size={36}
+                    size={30}
                     live={listening || speaking}
                     source={speaking && !listening ? "voz" : "mic"}
                     awake={listening}
@@ -203,11 +217,13 @@ export function AssistantOverlay() {
                     <span className="text-micro font-medium text-accent">
                       {label}
                     </span>
-                    {/* Las respuestas pueden ser de dos o tres líneas: se leen completas. */}
+                    {/* Mientras habla se lee completo; después, tres líneas (se abre al tocarlo). */}
                     <p
+                      onClick={() => setExpanded((value) => !value)}
                       className={cn(
-                        "text-body",
+                        "text-aux nav:text-body",
                         listening && !transcript ? "text-muted" : "text-text",
+                        !listening && !speaking && !expanded && "line-clamp-3",
                       )}
                     >
                       {message}
@@ -236,7 +252,7 @@ export function AssistantOverlay() {
                   </div>
                 )}
                 {choices && (
-                  <span className="flex flex-wrap gap-2 pl-12">
+                  <span className="flex flex-wrap gap-2 pl-[42px]">
                     {choices.map((choiceLabel, index) => (
                       <button
                         key={choiceLabel}

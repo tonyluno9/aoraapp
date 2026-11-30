@@ -59,11 +59,12 @@ export type VoiceIntent =
   | { kind: 'shift'; minutes: number; dateISO: string }
   /** "Hoy me levanto a las 10", "hoy no puedo después de las 6": cambia el día y re-acomoda. */
   | { kind: 'day-change'; updates: ProfileUpdate[] }
+  /** "Acomódame hoy": lo de ese día que ya pasó o se encima va a sus horas libres. */
+  | { kind: 'tidy-day'; dateISO: string }
   /**
    * Reorganizar lo que ya tiene con IA ("regrésalas a hoy y ponlas cuando esté disponible").
    * `updates`: lo del día que se aplica antes ("me levanto a las 10").
    */
-  | { kind: 'tidy-day'; dateISO: string }
   | { kind: 'replan'; text: string; updates: ProfileUpdate[]; fromISO?: string; toISO?: string; fromCandidates?: string[] }
   /** "Mueve todas las tareas del martes a hoy": todo un día a otro, a la misma hora. */
   | { kind: 'move-day'; fromISO: string; toISO: string }
@@ -259,7 +260,14 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   if (dayChange) return dayChange
 
   // "Recuérdame que…", "tengo que…", "hay que…", "apunta…": es algo que anotar, sin preguntar.
-  if (CAPTURE_INTENT.test(folded) || CAPTURE_ANYWHERE.test(folded)) return { kind: 'capture', text: captureText(text) }
+  // Si empieza con una orden ("mueve lo que tengo que hacer…"), no.
+  const order = ORDER_START.test(folded)
+  if (CAPTURE_INTENT.test(folded) || (!order && CAPTURE_ANYWHERE.test(folded))) return { kind: 'capture', text: captureText(text) }
+
+  // Una orden sobre la agenda que las reglas no entendieron ("acomoda todo mi día que ya se me
+  // hizo tarde"): la decide Haiku con la agenda a la vista. Sin IA, Aura dice que no entendió;
+  // nunca la anota como una tarea que se llame así.
+  if (order && !looksLikeQuestion(text, folded)) return { kind: 'ai', text, fallback: { kind: 'unknown' } }
 
   // Preguntas: primero las que se contestan con los datos de la app, sin IA; las demás, a Haiku.
   if (looksLikeQuestion(text, folded)) {
@@ -306,6 +314,19 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   // cansado", "inventario de Nova"), que decida Haiku; sin IA, se anota igual.
   if (TASK_SHAPE.test(folded) || DAY_WORD.test(folded) || timeFromText(folded) !== null) return { kind: 'capture', text }
   return { kind: 'ai', text, fallback: { kind: 'capture', text } }
+}
+
+/**
+ * Órdenes sobre lo que ya tiene: con estos verbos al principio (en imperativo, no en infinitivo:
+ * "organiza mi día" es una orden, "organizar el cuarto" una tarea) no se anota una tarea nueva
+ * sin que Haiku lo decida.
+ */
+const ORDER_START =
+  /^(?:(?:oye|aura|porfa|por favor|bueno|a ver|ahora)\s+)*(?:(?:acomoda|reacomoda|organiza|reorganiza|ordena|arregla|mueve|borra|elimina|cancela|reprograma|reagenda|pospon|aplaza|recorre|despeja|libera|vacia|regresa|devuelve|adelanta|atrasa)(?:me|te|la|las|lo|los|le|les|mel[ao]s?)?|pasa(?:me|las|los)?\s+(?:todo|todas|todos|las|los|mis)|cambia(?:me|las|los)?\s+(?:todo|todas|todos|mis))\b/
+
+/** ¿Es una orden sobre la agenda y no algo que anotar? (la hoja de captura se la pasa a Aura). */
+export function isAgendaOrder(text: string): boolean {
+  return ORDER_START.test(fixDictation(foldSpeech(text)))
 }
 
 /** Pedidos de anotar algo: "recuérdame que…", "tengo que…", "apunta…", "no se me olvide…". */
