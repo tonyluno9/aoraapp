@@ -18,8 +18,10 @@
     --line-strong: 107 107 104; /* #6B6B68 */
     --text: 245 245 243; /* #F5F5F3 */
     --muted: 138 138 135; /* #8A8A87 */
-    --accent: 139 130 240; /* #8B82F0 */
-    --accent-dim: 38 35 58; /* #26233A */
+    /* El acento sale del estilo de color elegido (abajo, `[data-palette]`). */
+    --accent: var(--pd-accent);
+    --accent-2: var(--pd-accent-2);
+    --accent-dim: var(--pd-accent-dim);
     --warn: 240 169 59; /* #F0A93B */
     --warn-dim: 58 46 24; /* #3A2E18 */
     --danger: 200 107 107; /* #C86B6B */
@@ -38,8 +40,9 @@
     --line-strong: 135 133 126; /* #87857E */
     --text: 23 23 27; /* #17171B */
     --muted: 95 94 89; /* #5F5E59 */
-    --accent: 91 80 214; /* #5B50D6 */
-    --accent-dim: 232 229 252; /* #E8E5FC */
+    --accent: var(--pl-accent);
+    --accent-2: var(--pl-accent-2);
+    --accent-dim: var(--pl-accent-dim);
     --warn: 154 88 0; /* #9A5800 */
     --warn-dim: 251 235 211; /* #FBEBD3 */
     --danger: 176 56 59; /* #B0383B */
@@ -47,6 +50,85 @@
     --scrim-alpha: 0.4;
     --shadow-modal: 0 24px 64px rgba(23, 23, 27, 0.18);
     --shadow-card: 0 1px 2px rgba(23, 23, 27, 0.06);
+  }
+
+  /*
+   * Estilos de color (src/lib/palettes.ts). Cada uno da el acento para el tema oscuro
+   * (--pd-*) y el claro (--pl-*). `accent-2` es el final del degradado de los aros: igual al
+   * acento en los estilos de un color. En oscuro el acento es claro (lleva texto `ink`
+   * oscuro encima) y en claro es oscuro (texto claro): los dos pasan AA.
+   */
+  :root,
+  [data-palette='classic'] {
+    --pd-accent: 94 142 247; /* #5E8EF7 */
+    --pd-accent-2: 94 142 247;
+    --pd-accent-dim: 23 35 63; /* #17233F */
+    --pl-accent: 37 99 235; /* #2563EB */
+    --pl-accent-2: 37 99 235;
+    --pl-accent-dim: 227 235 253; /* #E3EBFD */
+  }
+
+  [data-palette='sakura'] {
+    --pd-accent: 242 138 179; /* #F28AB3 */
+    --pd-accent-2: 242 138 179;
+    --pd-accent-dim: 58 30 42; /* #3A1E2A */
+    --pl-accent: 194 48 111; /* #C2306F */
+    --pl-accent-2: 194 48 111;
+    --pl-accent-dim: 251 228 238; /* #FBE4EE */
+  }
+
+  [data-palette='onix'] {
+    --pd-accent: 245 245 243; /* #F5F5F3 */
+    --pd-accent-2: 245 245 243;
+    --pd-accent-dim: 44 44 44; /* #2C2C2C */
+    --pl-accent: 23 23 27; /* #17171B */
+    --pl-accent-2: 23 23 27;
+    --pl-accent-dim: 228 227 222; /* #E4E3DE */
+  }
+
+  [data-palette='lavanda'] {
+    --pd-accent: 139 130 240; /* #8B82F0 */
+    --pd-accent-2: 139 130 240;
+    --pd-accent-dim: 38 35 58; /* #26233A */
+    --pl-accent: 91 80 214; /* #5B50D6 */
+    --pl-accent-2: 91 80 214;
+    --pl-accent-dim: 232 229 252; /* #E8E5FC */
+  }
+
+  [data-palette='jade'] {
+    --pd-accent: 79 199 154; /* #4FC79A */
+    --pd-accent-2: 79 199 154;
+    --pd-accent-dim: 21 48 42; /* #15302A */
+    --pl-accent: 15 122 85; /* #0F7A55 */
+    --pl-accent-2: 15 122 85;
+    --pl-accent-dim: 221 243 234; /* #DDF3EA */
+  }
+
+  [data-palette='aurora'] {
+    --pd-accent: 139 130 240; /* #8B82F0 */
+    --pd-accent-2: 79 209 197; /* #4FD1C5 */
+    --pd-accent-dim: 38 35 58;
+    --pl-accent: 91 80 214; /* #5B50D6 */
+    --pl-accent-2: 14 124 117; /* #0E7C75 */
+    --pl-accent-dim: 232 229 252;
+  }
+
+  [data-palette='oceano'] {
+    --pd-accent: 94 142 247; /* #5E8EF7 */
+    --pd-accent-2: 79 209 197; /* #4FD1C5 */
+    --pd-accent-dim: 23 35 63;
+    --pl-accent: 37 99 235; /* #2563EB */
+    --pl-accent-2: 14 124 117; /* #0E7C75 */
+    --pl-accent-dim: 227 235 253;
+  }
+
+  [data-palette='atardecer'] {
+    --pd-accent: 242 138 179; /* #F28AB3 */
+    --pd-accent-2: 167 139 250; /* #A78BFA */
+    --pd-accent-dim: 58 30 42;
+    --pl-accent: 194 48 111; /* #C2306F */
+    --pl-accent-2: 109 63 209; /* #6D3FD1 */
+    --pl-accent-dim: 251 228 238;
   }
 
   html,
@@ -154,6 +236,11 @@
       rgb(var(--muted) / 0.14) 0 1px,
       transparent 1px 9px
     );
+  }
+
+  /* Relleno con el degradado del estilo (sólido en los estilos de un color). */
+  .bg-accent-gradient {
+    background-image: linear-gradient(135deg, rgb(var(--accent)), rgb(var(--accent-2)));
   }
 
   .tabular {

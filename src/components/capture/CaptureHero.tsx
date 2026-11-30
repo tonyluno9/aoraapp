@@ -65,7 +65,7 @@ export function CaptureHero({ className }: { className?: string }) {
           className={cn(
             'group relative flex h-24 w-24 items-center justify-center rounded-full transition-transform duration-150 ease-out active:scale-95',
             canDictate
-              ? 'bg-accent text-ink hover:bg-accent/90'
+              ? 'bg-accent bg-accent-gradient text-ink hover:brightness-110'
               : 'border border-lineStrong bg-elevated text-text hover:bg-surface',
           )}
         >

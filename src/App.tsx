@@ -21,6 +21,7 @@ import { LocationSettings, RemindersSettings, ResourcesSettings, TransportSettin
 import { AccountSettings, AppearanceSettings, NotificationsSettings, PlanSettings } from '@/screens/settings/AppSettings'
 import { useAppStore } from '@/store/useAppStore'
 import { useThemeSync } from '@/lib/theme'
+import { usePaletteSync } from '@/lib/palettes'
 
 function Start() {
   const onboarded = useAppStore((state) => state.onboarded)
@@ -33,6 +34,8 @@ function Start() {
 export default function App() {
   const theme = useAppStore((state) => state.theme)
   useThemeSync(theme)
+  const palette = useAppStore((state) => state.palette)
+  usePaletteSync(palette)
   return (
     <MotionConfig reducedMotion="user">
       <BrowserRouter

@@ -5,13 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0B0B0B" />
     <script>
-      // Tema antes de pintar (docs/09 §14.3): la preferencia guardada o la del sistema.
+      // Tema y estilo de color antes de pintar (docs/09 §14.3): la preferencia guardada o la del sistema.
       ;(function () {
         var pref = 'sistema'
+        var palette = 'classic'
         try {
           var saved = JSON.parse(localStorage.getItem('aoraa-task') || 'null')
           if (saved && saved.state && saved.state.theme) pref = saved.state.theme
+          if (saved && saved.state && typeof saved.state.palette === 'string') palette = saved.state.palette
         } catch (error) {}
+        document.documentElement.setAttribute('data-palette', palette)
         var dark = pref === 'oscuro' || (pref !== 'claro' && (!window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches))
         document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
         var meta = document.querySelector('meta[name="theme-color"]')

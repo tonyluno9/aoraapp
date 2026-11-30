@@ -32,6 +32,7 @@ import {
 import { dayKey, toDate } from '@/lib/dates'
 import { uid } from '@/lib/id'
 import { isThemePreference, type ThemePreference } from '@/lib/theme'
+import { DEFAULT_PALETTE, isPaletteId, type PaletteId } from '@/lib/palettes'
 
 /**
  * Versión de los datos guardados. Si cambias su forma, súbela y agrega el paso en
@@ -96,6 +97,8 @@ interface AppState {
   locationReminders: LocationReminder[]
   /** Tema de la app: sistema (por defecto), claro u oscuro. */
   theme: ThemePreference
+  /** Estilo de color (Classic, Sakura, Ónix…): aros, logo y acentos. */
+  palette: PaletteId
   /** Lugares donde la persona pidió "No preguntar otra vez aquí" al llegar. */
   arrivalMutedPlaceIds: string[]
   authed: boolean
@@ -136,6 +139,7 @@ interface AppState {
   /** "No lo uso": quita el medio de la lista. */
   removeTransport: (mode: TransportModeId) => void
   setTheme: (theme: ThemePreference) => void
+  setPalette: (palette: PaletteId) => void
   muteArrivalPlace: (placeId: string) => void
   unmuteArrivalPlace: (placeId: string) => void
   addResource: (resource: Omit<Resource, 'id'>) => Resource
@@ -207,6 +211,7 @@ export const useAppStore = create<AppState>()(
     (set, get) => ({
       ...initialState(),
       theme: 'sistema' as ThemePreference,
+      palette: DEFAULT_PALETTE as PaletteId,
       arrivalMutedPlaceIds: [] as string[],
       authed: false,
       onboarded: false,
@@ -406,6 +411,8 @@ export const useAppStore = create<AppState>()(
 
       setTheme: (theme) => set({ theme }),
 
+      setPalette: (palette) => set({ palette }),
+
       muteArrivalPlace: (placeId) =>
         set((state) =>
           state.arrivalMutedPlaceIds.includes(placeId)
@@ -512,6 +519,8 @@ export const useAppStore = create<AppState>()(
           ...saved,
           availability: { ...current.availability, ...(saved.availability ?? {}) },
           profile: { ...current.profile, ...(saved.profile ?? {}) },
+          // Un estilo que ya no existe (o datos viejos sin él) vuelve a Classic.
+          palette: isPaletteId(saved.palette) ? saved.palette : current.palette,
         }
       },
       partialize: (state) => ({
@@ -527,6 +536,7 @@ export const useAppStore = create<AppState>()(
         dayConstraints: state.dayConstraints,
         locationReminders: state.locationReminders,
         theme: state.theme,
+        palette: state.palette,
         arrivalMutedPlaceIds: state.arrivalMutedPlaceIds,
         authed: state.authed,
         onboarded: state.onboarded,

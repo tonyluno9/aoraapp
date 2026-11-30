@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/cn'
 
@@ -38,6 +39,7 @@ export function CapacityRing({
   decorative = false,
 }: CapacityRingProps) {
   const reduceMotion = useReducedMotion()
+  const gradientId = `aro-${useId().replace(/:/g, '')}`
   const { box, stroke } = GEOMETRY[size]
   const radius = (box - stroke) / 2
   const circumference = 2 * Math.PI * radius
@@ -58,6 +60,13 @@ export function CapacityRing({
           })}
     >
       <svg width={box} height={box} viewBox={`0 0 ${box} ${box}`} aria-hidden="true">
+        {/* Degradado del estilo de color; en los estilos de un color, los dos extremos son iguales. */}
+        <defs>
+          <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" style={{ stopColor: 'rgb(var(--accent))' }} />
+            <stop offset="100%" style={{ stopColor: 'rgb(var(--accent-2))' }} />
+          </linearGradient>
+        </defs>
         <circle
           cx={box / 2}
           cy={box / 2}
@@ -74,7 +83,8 @@ export function CapacityRing({
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          className={overloaded ? 'stroke-warn' : 'stroke-accent'}
+          className={overloaded ? 'stroke-warn' : undefined}
+          stroke={overloaded ? undefined : `url(#${gradientId})`}
           transform={`rotate(-90 ${box / 2} ${box / 2})`}
           initial={{ strokeDashoffset: reduceMotion ? offset : circumference }}
           animate={{ strokeDashoffset: offset }}

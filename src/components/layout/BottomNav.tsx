@@ -32,7 +32,7 @@ export function BottomNav({ onCapture }: BottomNavProps) {
             type="button"
             onClick={onCapture}
             aria-label="Dictar una tarea"
-            className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full border-4 border-ink bg-accent text-ink shadow-modal transition-transform duration-150 ease-out active:scale-95"
+            className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full border-4 border-ink bg-accent bg-accent-gradient text-ink shadow-modal transition-transform duration-150 ease-out active:scale-95"
           >
             <Mic size={22} aria-hidden="true" />
           </button>

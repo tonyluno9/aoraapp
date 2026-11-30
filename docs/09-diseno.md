@@ -607,6 +607,27 @@ Calculado con la fórmula de luminancia relativa de WCAG 2.x.
 
 ---
 
+### 14.4 Estilos de color
+
+La persona no elige color por color: escoge un **estilo** en Ajustes → Apariencia y cambian juntos los aros, el logo dentro de la app, el botón del micrófono y los acentos. Son presets cerrados a propósito, para no frenar a nadie con demasiadas opciones.
+
+| Estilo | Oscuro | Claro | Tipo |
+|---|---|---|---|
+| **Classic** (por defecto) | #5E8EF7 | #2563EB | Un color |
+| **Sakura** | #F28AB3 | #C2306F | Un color |
+| **Ónix** | #F5F5F3 | #17171B | Blanco y negro |
+| **Lavanda** | #8B82F0 | #5B50D6 | Un color (el violeta original) |
+| **Jade** | #4FC79A | #0F7A55 | Un color |
+| **Aurora** | #8B82F0 → #4FD1C5 | #5B50D6 → #0E7C75 | Degradado |
+| **Océano** | #5E8EF7 → #4FD1C5 | #2563EB → #0E7C75 | Degradado |
+| **Atardecer** | #F28AB3 → #A78BFA | #C2306F → #6D3FD1 | Degradado |
+
+- Cada estilo define `--pd-*` (oscuro) y `--pl-*` (claro) en `src/index.css` bajo `[data-palette='…']`; los temas toman de ahí `--accent`, `--accent-2` (final del degradado) y `--accent-dim`.
+- En oscuro el acento es claro (texto `ink` oscuro encima) y en claro es oscuro (texto claro): los dos pasan AA.
+- El ámbar queda reservado para la sobrecarga (`warn`): ningún estilo usa naranja.
+- `index.html` pone `data-palette` antes de pintar; `src/lib/palettes.ts` tiene la lista y los nombres.
+- El logo de marca (favicon, íconos de la PWA, `marca/`) se queda azul en todos los estilos.
+
 ## 15. Cambios concretos, en orden de prioridad
 
 **P0 · Lo que pidió el dueño para la pantalla principal**

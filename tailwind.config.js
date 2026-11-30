@@ -22,6 +22,7 @@ export default {
         text: token('text'),
         muted: token('muted'),
         accent: token('accent'),
+        accent2: token('accent-2'),
         accentDim: token('accent-dim'),
         warn: token('warn'),
         warnDim: token('warn-dim'),

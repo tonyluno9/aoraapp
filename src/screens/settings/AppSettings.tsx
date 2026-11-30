@@ -4,7 +4,9 @@ import { Download, LogIn, LogOut, RotateCcw, Trash2 } from 'lucide-react'
 import { Button, Card, Chip, Field, Modal, Select, Toggle, buttonClasses, useToast } from '@/components/ui'
 import { QuotaMeter, useQuota } from '@/components/ui/QuotaMeter'
 import { useAppStore } from '@/store/useAppStore'
-import { THEME_LABEL, type ThemePreference } from '@/lib/theme'
+import { THEME_LABEL, resolveTheme, systemPrefersDark, type ThemePreference } from '@/lib/theme'
+import { PALETTES, type Palette } from '@/lib/palettes'
+import { AppIcon } from '@/components/brand/AppIcon'
 import { notificationPermission, requestNotificationPermission } from '@/lib/notifications/local'
 import { hasPushSubscription, pushAvailable, subscribeToPush, unsubscribeFromPush } from '@/lib/notifications/push'
 import { useCloudSession } from '@/lib/cloud/useCloudSession'
@@ -132,6 +134,7 @@ export function AppearanceSettings() {
 
   return (
     <SettingsPage title="Apariencia" description="Por defecto sigo el modo de tu sistema.">
+      <h2 className="text-aux font-medium text-muted">Modo</h2>
       <div role="radiogroup" aria-label="Tema" className="grid gap-3 sm:grid-cols-3">
         {options.map((option) => {
           const active = theme === option
@@ -156,7 +159,62 @@ export function AppearanceSettings() {
           )
         })}
       </div>
+      <PaletteSection />
     </SettingsPage>
+  )
+}
+
+/**
+ * Estilos de color: presets cerrados (docs/09). Cada tarjeta se pinta con su propio estilo
+ * (`data-palette` + `data-theme` del modo en uso), así la muestra es exactamente lo que verás.
+ */
+function PaletteSection() {
+  const theme = useAppStore((state) => state.theme)
+  const palette = useAppStore((state) => state.palette)
+  const setPalette = useAppStore((state) => state.setPalette)
+  const resolved = resolveTheme(theme, systemPrefersDark())
+  const single = PALETTES.filter((item) => item.swatch.from === item.swatch.to)
+  const blended = PALETTES.filter((item) => item.swatch.from !== item.swatch.to)
+
+  const card = (item: Palette) => {
+    const active = palette === item.id
+    return (
+      <button
+        key={item.id}
+        type="button"
+        role="radio"
+        aria-checked={active}
+        onClick={() => setPalette(item.id)}
+        data-theme={resolved}
+        data-palette={item.id}
+        className={cn(
+          'flex items-center gap-3 rounded-card border bg-surface p-3 text-left transition-colors duration-150 ease-out',
+          active ? 'border-accent ring-1 ring-accent' : 'border-line hover:border-lineStrong',
+        )}
+      >
+        <AppIcon size={36} />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex items-center gap-2">
+            <span className="text-body text-text">{item.name}</span>
+            {active && <Chip tone="accent">En uso</Chip>}
+          </span>
+          <span className="truncate text-aux text-muted">{item.description}</span>
+        </span>
+        <span aria-hidden="true" className="h-6 w-10 shrink-0 rounded-full bg-accent bg-accent-gradient" />
+      </button>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-3" role="radiogroup" aria-label="Estilo de color">
+      <div className="flex flex-col gap-1 pt-4">
+        <h2 className="text-aux font-medium text-muted">Estilo de color</h2>
+        <p className="text-aux text-muted">Cambia los aros, el logo y los botones de un solo toque.</p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">{single.map(card)}</div>
+      <h3 className="pt-2 text-micro font-medium uppercase tracking-[0.12em] text-muted">Degradados</h3>
+      <div className="grid gap-2 sm:grid-cols-2">{blended.map(card)}</div>
+    </div>
   )
 }
 
