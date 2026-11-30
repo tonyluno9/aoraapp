@@ -15,6 +15,8 @@ import { uid } from './id'
 export interface ParsedTask {
   id: string
   title: string
+  /** Nota para la tarea ("Le puse más tiempo: lo de 'ensayo' te toma 1.5 veces…"). */
+  notes?: string
   category: Category
   priority: Priority
   durationMin: number

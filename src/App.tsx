@@ -26,6 +26,7 @@ import { usePaletteSync } from '@/lib/palettes'
 import { DEV_TOOLS_ENABLED } from '@/lib/devTools'
 import { DevSettings } from '@/screens/settings/DevSettings'
 import { TutorialSettings } from '@/screens/settings/TutorialSettings'
+import { MemorySettings } from '@/screens/settings/MemorySettings'
 
 function Start() {
   const onboarded = useAppStore((state) => state.onboarded)
@@ -85,6 +86,7 @@ export default function App() {
                 <Route path="sueno" element={<SleepSettings />} />
                 <Route path="horario" element={<ScheduleSettings />} />
                 <Route path="preferencias" element={<PreferencesSettings />} />
+                <Route path="memoria" element={<MemorySettings />} />
                 <Route path="lugares" element={<PlacesSettings />} />
                 <Route path="transporte" element={<TransportSettings />} />
                 <Route path="recursos" element={<ResourcesSettings />} />

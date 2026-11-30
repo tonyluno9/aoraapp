@@ -264,6 +264,17 @@ export interface AuraResult {
   reply: string
   /** Tarea: la frase para el intérprete. Comando: la orden en español simple. Si no, null. */
   text: string | null
+  /** Lo que conviene recordar de la persona (docs/09 §4.4b); null si nada cambia. */
+  memory: AuraMemoryChanges | null
+}
+
+export type AuraMemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'otro'
+
+/** Notas nuevas, correcciones (por número: "n3") y las que ya no aplican. */
+export interface AuraMemoryChanges {
+  add: Array<{ text: string; kind: AuraMemoryKind }>
+  update: Array<{ id: string; text: string }>
+  remove: string[]
 }
 
 export interface AIResultByAction {

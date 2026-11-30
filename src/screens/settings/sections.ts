@@ -1,6 +1,7 @@
 import {
   Bell,
   BellRing,
+  Brain,
   CalendarClock,
   Car,
   Link2,
@@ -37,6 +38,7 @@ export const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = 
       { to: '/ajustes/sueno', label: 'Sueño', icon: Moon },
       { to: '/ajustes/horario', label: 'Horario', icon: CalendarClock },
       { to: '/ajustes/preferencias', label: 'Preferencias', icon: SlidersHorizontal },
+      { to: '/ajustes/memoria', label: 'Lo que Aura sabe de ti', icon: Brain },
     ],
   },
   {
@@ -89,6 +91,7 @@ export function useSettingsSummaries(): Record<string, string> {
   return {
     '/ajustes/perfil': user.name.split(' ')[0],
     '/ajustes/sueno': formatDuration(profile.sleepTargetMin),
+    '/ajustes/memoria': profile.memoryEnabled === false ? 'Apagado' : profile.memories?.length ? String(profile.memories.length) : '',
     '/ajustes/lugares': String(places.length),
     '/ajustes/transporte': off ? `${capitalize(MODE_LABEL[off.mode])} no disponible` : `${transport.length} medios`,
     '/ajustes/recursos': resources.length > 0 ? String(resources.length) : '',

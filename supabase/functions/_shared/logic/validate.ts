@@ -364,9 +364,24 @@ export function checkAura(result: AuraResult, ctx: ValidationContext): CheckOutc
   const needsText = result.kind === 'tarea' || result.kind === 'comando'
   const text = needsText && result.text !== null ? c.text('text', result.text, 500, { required: true }) : null
   if (needsText && text === null) c.errors.push('text: requerido para tarea o comando')
+  // La memoria es un extra: lo que no cumple se descarta sin reintentar (nunca falla la respuesta).
+  const memory = result.memory
+    ? {
+        add: (result.memory.add ?? [])
+          .filter((item) => typeof item?.text === 'string' && item.text.trim().length >= 3 && !/https?:\/\//i.test(item.text))
+          .slice(0, 3)
+          .map((item) => ({ text: item.text.trim().slice(0, 140), kind: item.kind })),
+        update: (result.memory.update ?? [])
+          .filter((item) => /^n\d{1,2}$/.test(item?.id ?? '') && typeof item.text === 'string' && item.text.trim().length >= 3)
+          .slice(0, 3)
+          .map((item) => ({ id: item.id, text: item.text.trim().slice(0, 140) })),
+        remove: (result.memory.remove ?? []).filter((id) => /^n\d{1,2}$/.test(id)).slice(0, 5),
+      }
+    : null
+  const hasMemory = memory && (memory.add.length || memory.update.length || memory.remove.length)
   return {
     errors: c.errors,
-    value: { kind: result.kind, reply: c.text('reply', result.reply, 240, { required: true }), text },
+    value: { kind: result.kind, reply: c.text('reply', result.reply, 240, { required: true }), text, memory: hasMemory ? memory : null },
   }
 }
 

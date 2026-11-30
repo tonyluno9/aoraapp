@@ -23,6 +23,7 @@ import { DEFAULT_PROFILE, applyExtraUpdates, applyProfileUpdatesToState } from '
 import { getTravelLookup } from '@/lib/travel/cache'
 import { deriveStatus } from '@/lib/status'
 import { expandRecurring } from '@/lib/recurrence'
+import { observeCompletion } from '@/lib/learning'
 import {
   planAllPending,
   planMoveToDay,
@@ -361,15 +362,21 @@ export const useAppStore = create<AppState>()(
         }),
 
       toggleComplete: (id) =>
-        set((state) => ({
-          tasks: state.tasks.map((task) => {
-            if (task.id !== id) return task
-            if (task.status === 'completada') {
-              return { ...task, status: task.scheduledAt ? 'programada' : 'pendiente' }
-            }
-            return { ...task, status: 'completada' }
-          }),
-        })),
+        set((state) => {
+          const done = state.tasks.find((task) => task.id === id && task.status !== 'completada')
+          // Al marcarla como hecha, AORA aprende cuánto tardó de verdad (src/lib/learning.ts).
+          const learned = done ? observeCompletion(state.profile.learnedDurations, done, new Date()) : state.profile.learnedDurations
+          return {
+            tasks: state.tasks.map((task) => {
+              if (task.id !== id) return task
+              if (task.status === 'completada') {
+                return { ...task, status: task.scheduledAt ? 'programada' : 'pendiente' }
+              }
+              return { ...task, status: 'completada' }
+            }),
+            ...(learned !== state.profile.learnedDurations ? { profile: { ...state.profile, learnedDurations: learned } } : {}),
+          }
+        }),
 
       moveTask: (id, scheduledAtISO) =>
         set((state) => ({

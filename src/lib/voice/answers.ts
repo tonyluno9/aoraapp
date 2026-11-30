@@ -98,6 +98,8 @@ export function answerRoute(intent: Extract<VoiceIntent, { kind: 'answer' }>): s
  */
 export function routeForQuestion(text: string, now: Date = new Date()): string | null {
   const folded = foldSpeech(text)
+  // "¿Qué sabes de mí?", "¿qué recuerdas de mí?": donde se ven y se borran sus notas.
+  if (/\b(?:sabes|recuerdas|conoces|aprendiste)\s+(?:de|sobre)\s+mi\b|\btu memoria\b/.test(folded)) return '/ajustes/memoria'
   const part = /\b(?:mi|la|esta|en la|por la)\s+(?:manana|tarde|noche)\b/
   const day = dayFromText(folded.replace(part, ' '), now)
   const aboutTasks = /\b(?:tengo|tareas?|pendientes?|agenda|hay|toca|libre|ocupad\w*|cargad\w*|organiz\w*|acomod\w*)\b/

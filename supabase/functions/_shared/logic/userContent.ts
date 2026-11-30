@@ -90,6 +90,11 @@ export function buildUserContent(action: AIAction | 'weekly_review', input: User
     case 'aura': {
       if (agenda) parts.push(tag('agenda', agenda))
       parts.push(tag('estado', payloadLine(payload.state, 1500)))
+      // Lo que sabe de la persona y la plática reciente (docs/09 §4.4b), con tope fijo.
+      const memory = payloadLine(payload.memory, 5000)
+      if (memory) parts.push(tag('memoria', memory))
+      const history = payloadLine(payload.history, 2000)
+      if (history) parts.push(tag('conversacion', history))
       parts.push(entrada(input.text))
       break
     }

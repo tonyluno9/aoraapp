@@ -71,6 +71,19 @@ export const AuraOutput = assertShape<AuraResult>()(
     kind: z.enum(['respuesta', 'tarea', 'comando', 'fuera_de_tema']),
     reply: z.string().describe('Máximo 240 caracteres, para decirse en voz alta'),
     text: z.string().nullable().describe('Tarea: la frase para anotar. Comando: la orden simple. Si no, null'),
+    memory: z
+      .object({
+        add: z.array(
+          z.object({
+            text: z.string().describe('Dato duradero sobre la persona, en segunda persona, máximo 140 caracteres'),
+            kind: z.enum(['preferencia', 'persona', 'lugar', 'proyecto', 'rutina', 'otro']),
+          }),
+        ),
+        update: z.array(z.object({ id: z.string().describe('Número de la nota en <memoria>, como "n3"'), text: z.string() })),
+        remove: z.array(z.string().describe('Número de la nota en <memoria>, como "n3"')),
+      })
+      .nullable()
+      .describe('Solo si dijo algo duradero sobre sí mismo o corrigió una nota; si no, null'),
   }),
 )
 

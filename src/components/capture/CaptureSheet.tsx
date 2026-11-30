@@ -8,7 +8,8 @@ import { planContextFrom, useAppStore, visibleTasks } from '@/store/useAppStore'
 import { useUIStore } from '@/store/useUIStore'
 import { QuotaMeter } from '@/components/ui/QuotaMeter'
 import { usePlanContext } from '@/lib/usePlanContext'
-import { analyzePhrase } from '@/lib/parser'
+import { analyzePhrase, hasExplicitDuration } from '@/lib/parser'
+import { applyLearnedDurations } from '@/lib/learning'
 import { WeekImpact } from './WeekImpact'
 import { DEMO_DICTATION, STAGE_LABEL, type AIStage } from '@/lib/fakeAI'
 import type { ParsedTask, PhraseAnalysis } from '@/lib/parser'
@@ -51,7 +52,7 @@ type Mode = 'texto' | 'voz'
 /** Campos del intérprete que la tarjeta no muestra pero la tarea sí guarda. */
 type DraftExtras = Pick<
   Task,
-  'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId' | 'recurrenceRule'
+  'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId' | 'recurrenceRule' | 'notes'
 >
 
 function extrasOf(item: ParsedTask): DraftExtras {
@@ -62,6 +63,7 @@ function extrasOf(item: ParsedTask): DraftExtras {
   if (item.teardownMin !== undefined) extras.teardownMin = item.teardownMin
   if (item.resourceId) extras.resourceId = item.resourceId
   if (item.recurrenceRule) extras.recurrenceRule = item.recurrenceRule
+  if (item.notes) extras.notes = item.notes
   return extras
 }
 
@@ -262,7 +264,11 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     const analyzed = routed.analysis
     setAnalysis(analyzed)
     // Lo largo (estudiar 6 horas) va en sesiones repartidas antes de la fecha límite.
-    const parsed = splitLongTasks(analyzed.tasks, new Date(), useAppStore.getState().profile.focusBlockMin)
+    // Con lo que AORA aprendió de tus tiempos reales (src/lib/learning.ts): lo que siempre te toma
+    // más (o menos) de lo que calculas se agenda con el tiempo de verdad, si no dijiste cuánto dura.
+    const profileNow = useAppStore.getState().profile
+    const learned = applyLearnedDurations(analyzed.tasks, profileNow.learnedDurations, hasExplicitDuration).tasks
+    const parsed = splitLongTasks(learned, new Date(), profileNow.focusBlockMin)
     const state = useAppStore.getState()
 
     const asTask = (item: ParsedTask): Task => ({
@@ -323,9 +329,11 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
           durationMin: item.durationMin,
           scheduledAt: item.scheduledAt ?? placement?.scheduledAt ?? null,
           deadline: item.deadline,
-          explanation: item.scheduledAt
-            ? `Respetamos la hora que dijiste: ${formatTime(item.scheduledAt)}.`
-            : (placement?.explanation ?? 'Sin hueco disponible; queda en pendientes.'),
+          explanation: `${
+            item.scheduledAt
+              ? `Respetamos la hora que dijiste: ${formatTime(item.scheduledAt)}.`
+              : (placement?.explanation ?? 'Sin hueco disponible; queda en pendientes.')
+          }${item.notes ? ` ${item.notes}` : ''}`,
           conflict: conflict?.reason,
           review: routed.review[item.id],
           ...extrasOf(item),
@@ -506,6 +514,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         teardownMin: draft.teardownMin,
         resourceId: draft.resourceId,
         ...(draft.recurrenceRule ? { recurrenceRule: draft.recurrenceRule } : {}),
+        ...(draft.notes ? { notes: draft.notes } : {}),
       })
       created.push(task.id)
     }

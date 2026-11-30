@@ -36,6 +36,9 @@ export function preferencesToRow(profile: Profile, userId: string): PreferencesR
       enabled: Boolean(profile.notificationsEnabled),
       lead_min: profile.reminderLeadMin ?? 10,
     },
+    aura_memory: profile.memories ?? [],
+    memory_enabled: profile.memoryEnabled !== false,
+    learned_durations: profile.learnedDurations ?? {},
   }
 }
 
@@ -68,6 +71,11 @@ export function profileFromRows(
     profile.notificationsEnabled = Boolean(preferences.notification_settings?.enabled)
     if (preferences.notification_settings?.lead_min !== undefined) {
       profile.reminderLeadMin = preferences.notification_settings.lead_min
+    }
+    if (Array.isArray(preferences.aura_memory)) profile.memories = preferences.aura_memory
+    if (preferences.memory_enabled === false) profile.memoryEnabled = false
+    if (preferences.learned_durations && typeof preferences.learned_durations === 'object') {
+      profile.learnedDurations = preferences.learned_durations
     }
   }
   return {

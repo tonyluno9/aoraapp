@@ -5,6 +5,9 @@ import { checkQuota, useAIStatus } from '../ai/status'
 import { CLOUD_ENABLED } from '../cloud/mode'
 import { currentRouterDeps } from '../ai/deps'
 import { answerFor } from './answers'
+import { conversationLines } from './conversation'
+import { memoryLines } from '../memory'
+import { learnedSummary } from '../learning'
 
 /**
  * Lo que las reglas de Aura no entendieron se lo pregunta a Haiku (acción `aura` de la función
@@ -28,7 +31,13 @@ export async function askAura(text: string, signal?: AbortSignal): Promise<AuraO
     answerFor({ kind: 'answer', topic: 'siguiente', text: '' }, deps.state, now),
     answerFor({ kind: 'answer', topic: 'sueno', text: '' }, deps.state, now),
   ].join(' ')
-  const response = await callAI({ action: 'aura', text, context, payload: { state } }, { signal, timeoutMs: 9000 })
+  // Lo que sabe de la persona (si lo dejó aprender) y la plática reciente: con tope fijo, para que
+  // una conversación larga no sature el contexto (docs/09 §4.4b).
+  const profile = deps.state.profile
+  const memory = profile.memoryEnabled === false ? [] : [...memoryLines(profile.memories), ...learnedSummary(profile.learnedDurations)]
+  const history = conversationLines(now.getTime(), text)
+  const payload = { state, ...(memory.length ? { memory } : {}), ...(history.length ? { history } : {}) }
+  const response = await callAI({ action: 'aura', text, context, payload }, { signal, timeoutMs: 9000 })
   const status = useAIStatus.getState()
   if (response.ok) {
     status.recordQuota(response.quota)

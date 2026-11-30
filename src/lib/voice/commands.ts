@@ -259,6 +259,13 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   const dayChange = dayChangeIntent(text, now)
   if (dayChange) return dayChange
 
+  // "Recuerda que Nova es mi tienda", "ten en cuenta que estudio mejor de noche", "olvida lo de
+  // mi hermano": algo que Aura debe saber (o dejar de saber), no una tarea. Lo decide Haiku con
+  // lo que ya sabe (docs/09 §4.4b); sin IA no se anota como tarea.
+  if (MEMORY_START.test(folded)) {
+    return { kind: 'ai', text, fallback: { kind: 'say', text: 'Para recordarlo necesito conexión. Dímelo otra vez en un momento.' } }
+  }
+
   // "Recuérdame que…", "tengo que…", "hay que…", "apunta…": es algo que anotar, sin preguntar.
   // Si empieza con una orden ("mueve lo que tengo que hacer…"), no.
   const order = ORDER_START.test(folded)
@@ -324,9 +331,15 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
 const ORDER_START =
   /^(?:(?:oye|aura|porfa|por favor|bueno|a ver|ahora)\s+)*(?:(?:acomoda|reacomoda|organiza|reorganiza|ordena|arregla|mueve|borra|elimina|cancela|reprograma|reagenda|pospon|aplaza|recorre|despeja|libera|vacia|regresa|devuelve|adelanta|atrasa)(?:me|te|la|las|lo|los|le|les|mel[ao]s?)?|pasa(?:me|las|los)?\s+(?:todo|todas|todos|las|los|mis)|cambia(?:me|las|los)?\s+(?:todo|todas|todos|mis))\b/
 
+/** Datos para que Aura los recuerde u olvide (no "recuérdame…", que es una tarea). */
+const MEMORY_START =
+  /^(?:(?:oye|aura|porfa|por favor)\s+)*(?:(?:recuerda|acuerdate|ten en cuenta|toma en cuenta|que no se te olvide|no se te olvide|apuntate|guarda)\s+(?:que|de que)\b|(?:olvida|olvidate|ya no recuerdes)\b|(?:aprende|aprendete)\s+que\b)/
+
 /** ¿Es una orden sobre la agenda y no algo que anotar? (la hoja de captura se la pasa a Aura). */
 export function isAgendaOrder(text: string): boolean {
-  return ORDER_START.test(fixDictation(foldSpeech(text)))
+  const folded = fixDictation(foldSpeech(text))
+  // "Recuerda que Nova es mi tienda" tampoco es una tarea: es para la memoria de Aura.
+  return ORDER_START.test(folded) || MEMORY_START.test(folded)
 }
 
 /** Pedidos de anotar algo: "recuérdame que…", "tengo que…", "apunta…", "no se me olvide…". */

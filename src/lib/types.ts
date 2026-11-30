@@ -137,6 +137,32 @@ export interface Profile {
   occupation?: string
   /** Bloques de concentración preferidos, en minutos. */
   focusBlockMin?: number
+  /** Lo que Aura sabe de la persona (docs/09 §4.4b): notas cortas que se pueden ver y borrar. */
+  memories?: AuraMemory[]
+  /** "Que Aura aprenda de lo que le digo" (por defecto, sí). */
+  memoryEnabled?: boolean
+  /** Cuánto tarda de verdad en cada tipo de tarea, comparado con lo planeado (src/lib/learning.ts). */
+  learnedDurations?: Record<string, LearnedDuration>
+}
+
+export type MemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'otro'
+
+export interface AuraMemory {
+  id: string
+  /** Una frase corta en segunda persona: "Estudias mejor de noche". */
+  text: string
+  kind: MemoryKind
+  createdAt: string
+  updatedAt: string
+}
+
+export interface LearnedDuration {
+  /** Tiempo real ÷ tiempo planeado (1.5 = tarda 50 % más). */
+  ratio: number
+  samples: number
+  /** La palabra que agrupa ("ensayo", "gimnasio"), para mostrarla. */
+  label: string
+  updatedAt: string
 }
 
 export type LocationTrigger = 'cerca' | 'en' | 'en_ruta'

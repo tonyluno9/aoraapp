@@ -266,6 +266,17 @@ El micrófono es el logo: el aro lleno a la mitad. Con la escucha encendida, el 
 | Sin permiso | Logo quieto | "No tengo permiso del micrófono" |
 | Sin soporte (Firefox) | Logo quieto; tocar abre la captura escrita | "Este navegador no escucha" |
 
+### 4.4b Memoria de Aura y tiempos reales (hecha el 30 de noviembre de 2026)
+
+Aura recuerda lo que platicaron y lo que sabe de ti, y AORA aprende sola cuánto te toman las cosas. Todo con tope fijo, para que una conversación larga nunca sature el contexto.
+
+1. **La plática reciente** (`src/lib/voice/conversation.ts`): lo que dijiste y lo que contestó Aura en los últimos 30 minutos, máximo 8 turnos de 220 caracteres, guardados en el dispositivo (`aoraa-conversacion`). Va a Haiku en `<conversacion>`, sin repetir el pedido actual, para entender "no, mejor a las 6" o "y el del jueves también". Se borra al cerrar sesión y con "Borrar todo".
+2. **Lo que Aura sabe de ti** (`src/lib/memory.ts`, `profile.memories`): notas cortas en segunda persona ("Nova es tu tienda", "Estudias mejor de noche") de tipo preferencia, rutina, persona, lugar, proyecto u otro. Máximo 40 (se van las que llevan más tiempo sin tocarse). Van a Haiku en `<memoria>` con número ("n3 [rutina] …"), y Haiku propone en la misma llamada `memory: { add, update, remove }` (por número), sin llamada extra. Solo datos duraderos; nunca tareas con fecha; no salud, religión, política, vida sexual ni dinero salvo que la persona lo pida. "Recuerda que…", "ten en cuenta que…" y "olvida…" van siempre a Haiku (`MEMORY_START` en `commands.ts`; "olvídalo" sigue siendo cancelar). Se sincroniza con la cuenta (`preferences.aura_memory`, `memory_enabled`; migración `2000`).
+3. **Tus tiempos reales** (`src/lib/learning.ts`, `profile.learnedDurations` → `preferences.learned_durations`): al marcar una tarea como hecha se compara lo planeado con lo que pasó desde que empezaba (solo si se marcó entre 30 % y 3 veces su duración; las fijas, de calendario y desatendidas no cuentan). Se agrupa por lo que es ("hacer el ensayo de historia" → ensayo). Con 3 veces o más y 20 % de diferencia, las nuevas de ese tipo sin duración dicha se agendan con el tiempo real (redondeado a 15 min) y la revisión lo explica: "Le puse más tiempo: lo de "ensayo" te toma como 1.5 veces lo que calculas". Haiku también lo ve ("Tiempo real medido…") para aconsejar.
+4. **Ajustes → Tú → Lo que Aura sabe de ti** (`MemorySettings.tsx`): apagar el aprendizaje, ver las notas por tipo, corregirlas, borrarlas, ver los tiempos aprendidos, volver a empezar y "Borrar todo lo que sabe de mí" (confirma). "¿Qué sabes de mí?" abre esa pantalla.
+
+Costo: unas 1,000–1,500 fichas más por llamada a Aura (≈ US$0.0002); el tope de entrada de `aura` subió a 5,000 fichas y la salida a 600.
+
 ---
 
 ## 5. Flujo de captura

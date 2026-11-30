@@ -31,7 +31,7 @@ export const ACTION_BUDGETS: Record<BudgetedAction, ActionBudget> = {
   ask: { maxInputTokens: 2500, maxContextChars: 7000, maxTokens: 512, cacheTtlSeconds: 30 * 60, globalCache: false, escalation: 'no', timeoutMs: 8000 },
   profile_update: { maxInputTokens: 600, maxContextChars: 600, maxTokens: 256, cacheTtlSeconds: 24 * 3600, globalCache: false, escalation: 'no', timeoutMs: 8000 },
   // Aura contesta en una frase: poca salida y rápido; la caché corta (su agenda cambia).
-  aura: { maxInputTokens: 2500, maxContextChars: 6000, maxTokens: 400, cacheTtlSeconds: 10 * 60, globalCache: false, escalation: 'no', timeoutMs: 8000 },
+  aura: { maxInputTokens: 5000, maxContextChars: 6000, maxTokens: 600, cacheTtlSeconds: 10 * 60, globalCache: false, escalation: 'no', timeoutMs: 8000 },
   weekly_review: { maxInputTokens: 3000, maxContextChars: 9000, maxTokens: 800, cacheTtlSeconds: 0, globalCache: false, escalation: 'no', timeoutMs: 8000 },
 }
 
