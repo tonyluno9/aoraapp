@@ -51,6 +51,8 @@ export type VoiceIntent =
   | { kind: 'answer'; topic: AnswerTopic; dateISO?: string; part?: DayPart; text: string }
   /** Algo que no es de su trabajo ("dame una receta"): lo dice y recuerda qué sí hace. */
   | { kind: 'offtopic' }
+  /** Solo decir algo (el respaldo cuando Haiku no está: "No encontré «turno»…"). */
+  | { kind: 'say'; text: string }
   /** "Hoy me levanto a las 10", "hoy no puedo después de las 6": cambia el día y re-acomoda. */
   | { kind: 'day-change'; updates: ProfileUpdate[] }
   /**

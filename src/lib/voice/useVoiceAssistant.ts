@@ -116,7 +116,18 @@ export function useVoiceAssistant(): void {
   /** Hace un pedido y devuelve qué decir (o null si no hay nada que decir). */
   const run = (intent: VoiceIntent): { text: string; undo?: boolean; spoken?: string; fallbackLine?: string } | null => {
     const store = useAppStore.getState()
-    const notFound = (query: string) => ({ text: query ? `No encontré «${query}». Dime cómo se llama la tarea.` : 'No sé de qué tarea me hablas. Dime su nombre.' })
+    const notFound = (query: string): { text: string } | null => {
+      const message = query ? `No encontré «${query}». Dime cómo se llama la tarea.` : 'No sé de qué tarea me hablas. Dime su nombre.'
+      // "Cambia mi turno del miércoles": no hay tarea "turno", pero Haiku ve la agenda y sabe que
+      // es "Trabajo en la cafetería". Una sola vez por pedido; sin IA, el aviso de siempre.
+      const heard = heardRef.current
+      if (heard) {
+        heardRef.current = null
+        void askAI({ kind: 'ai', text: heard, fallback: { kind: 'say', text: message } })
+        return null
+      }
+      return { text: message }
+    }
     switch (intent.kind) {
       case 'navigate':
         navigate(intent.to)
@@ -317,6 +328,8 @@ export function useVoiceAssistant(): void {
       }
       case 'offtopic':
         return { text: OFF_TOPIC }
+      case 'say':
+        return { text: intent.text }
       case 'clarify':
         pendingChoice.current = { options: intent.options, at: Date.now() }
         voice().setChoices(intent.options.map((option) => option.label))
@@ -384,7 +397,14 @@ export function useVoiceAssistant(): void {
     if (kind === 'comando' && text) {
       // Haiku traduce el pedido a órdenes que la app sabe hacer, separadas por ";". Cada una se
       // lee con las mismas reglas; "reorganiza: …" va al asistente de la semana.
-      const orders = text.split(/\s*;\s*|\n+/).map((order) => order.trim()).filter(Boolean)
+      const DAY_ABBR: Record<string, string> = { lun: 'lunes', mar: 'martes', mie: 'miércoles', mié: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', sáb: 'sábado', dom: 'domingo' }
+      const orders = text
+        .split(/\s*;\s*|\n+/)
+        .map((order) =>
+          // "al vie a las 17:00" → "al viernes…": a veces Haiku abrevia el día.
+          order.replace(/\b(al|el|del|para el|hasta el)\s+(lun|mar|mie|mié|jue|vie|sab|sáb|dom)\.?(?=\s|$)/gi, (_, prep: string, abbr: string) => `${prep} ${DAY_ABBR[abbr.toLowerCase()]}`).trim(),
+        )
+        .filter(Boolean)
       const intents: VoiceIntent[] = []
       for (const order of orders) {
         const reorganize = /^reorganiza\s*:?\s*(.+)$/i.exec(order)
@@ -407,9 +427,12 @@ export function useVoiceAssistant(): void {
     say(reply, { fallbackLine: 'respuesta-en-pantalla' })
   }
 
+  // Lo que se oyó del pedido en curso (para pedirle ayuda a Haiku si no se encuentra la tarea).
+  const heardRef = useRef<string | null>(null)
   // La versión más nueva de la acción, para no reiniciar el micrófono cuando cambian sus dependencias.
   const actRef = useRef<(text: string) => void>(() => undefined)
   actRef.current = (text: string) => {
+    heardRef.current = text
     // ¿Contesta una pregunta de Aura? ("la primera", "tarea", "cambiar la app").
     const choice = pendingChoice.current
     if (choice && Date.now() - choice.at < CHOICE_MS) {
@@ -440,7 +463,8 @@ export function useVoiceAssistant(): void {
     }
     if (ai) void askAI(ai)
     if (!replies.length) {
-      if (!clarifying) say(null)
+      // Si le pasó el pedido a Haiku ("no encontré la tarea"), el "Déjame pensarlo…" se queda.
+      if (!clarifying && !voice().thinking) say(null)
       return
     }
     say(replies.map((reply) => reply.text).join('. '), {

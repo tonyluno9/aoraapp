@@ -406,6 +406,13 @@ function resolveHour(hour: number, minutes: number, meridiem?: string): number {
 }
 
 function extractDuration(fragment: Fragment): number | null {
+  // "Viajo a Monterrey todo el día": un día de trabajo entero, no media hora.
+  const allDay = fragment.find(/\btodo el dia\b/)
+  if (allDay) {
+    fragment.consume(allDay)
+    return 600
+  }
+
   const halfHour = fragment.find(/\bmedia hora\b/)
   if (halfHour) {
     fragment.consume(halfHour)
@@ -547,7 +554,9 @@ function cleanTitle(text: string): string {
     .replace(/^voy a\b/i, 'ir a')
     .replace(/^ire al\b/i, 'ir al')
     // "Entrego el ensayo" → "Entregar el ensayo": el título empieza con el verbo en infinitivo.
-    .replace(/^(entreg|llev|compr|pag|termin|present|mand|llam|lav|limpi|prepar|cocin)o\b/i, (_, stem: string) => `${stem}ar`)
+    .replace(/^(entreg|llev|compr|pag|termin|present|mand|llam|lav|limpi|prepar|cocin|viaj|visit)o\b/i, (_, stem: string) => `${stem}ar`)
+    // "Es el festival de mi hija" → "Festival de mi hija".
+    .replace(/^es (?:el|la|mi) /i, '')
     .replace(/^recojo\b/i, 'recoger')
     .replace(/^hago\b/i, 'hacer')
 
@@ -567,7 +576,7 @@ function cleanTitle(text: string): string {
   // ("junta con mi jefe de [una hora]", "el reporte de Cálculo y el").
   // También las muletillas del dictado al final: "Hacer videos para tiktok ah".
   // …y lo que queda de "unas 6 horas antes" cuando se quita la duración ("Estudiar unas antes").
-  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o|ah+|eh+|mm+|este|o sea|pues|unas?|unos?|como|antes|aprox|aproximadamente|mas o menos|esta semana|este mes|hoy mismo|cuanto antes)$/i
+  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o|ah+|eh+|mm+|este|o sea|pues|unas?|unos?|como|antes|aprox|aproximadamente|mas o menos|esta semana|este mes|hoy mismo|cuanto antes|temprano|tempranito|muy temprano)$/i
   // Un "de" que quedó en medio al quitar la duración ("impresión 3D de [8 horas] para Juan").
   title = title.replace(/\s+(?:de|del|durante)\s+(?=(?:para|con|y)\b)/gi, ' ')
   let trimmed = title
@@ -603,7 +612,7 @@ const TASK_STARTERS = new Set([
 ])
 
 /** Empieza diciendo cuándo: "y el lunes…", "y a las 5…". */
-const STARTS_WITH_WHEN = /^(lunes|martes|miercoles|jueves|viernes|sabado|domingo|a las?\b)/
+const STARTS_WITH_WHEN = /^(lunes|martes|miercoles|jueves|viernes|sabado|domingo|a las?\b|(?:en|por) la (?:manana|tarde|noche)\b)/
 
 /**
  * ¿El texto después de "y" empieza otra tarea? "y estudiar…", "y el viernes voy…" sí;

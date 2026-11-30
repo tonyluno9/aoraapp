@@ -15,7 +15,7 @@ const DEFAULT_SESSION = 90
 
 const SPLITTABLE =
   /\b(?:estudi\w*|repas\w*|prepar\w*|practic\w*|termin\w*|avanz\w*|escrib\w*|redact\w*|tarea|tareas|proyecto|ensayo|tesis|investig\w*|program\w*|edit\w*|disen\w*|lee\w*|leer|trabaj\w* en|resolver|ejercicios|guia|reporte|informe|presentacion|exposicion)\b/
-const STARTS_WITH_WORK = /^(?:estudi\w*|repas\w*|prepar\w*|practic\w*|termin\w*|avanz\w*|escrib\w*|redact\w*|hacer (?:la |el |mi |mis |los |las )?(?:tarea|tareas|proyecto|ensayo|reporte|informe|presentacion|ejercicios)|investig\w*|program\w*|edit\w*|disen\w*|leer)\b/
+const STARTS_WITH_WORK = /^(?:estudi\w*|repas\w*|prepar\w*|practic\w*|termin\w*|avanz\w*|escrib\w*|redact\w*|calific\w*|corregi\w*|revis\w*|captur\w*|hacer (?:la |el |mi |mis |los |las )?(?:tarea|tareas|proyecto|ensayo|reporte|informe|presentacion|ejercicios)|investig\w*|program\w*|edit\w*|disen\w*|leer)\b/
 const NOT_SPLITTABLE = /\b(?:turno|guardia|fiesta|viaje|vuelo|boda|partido|torneo|concierto|jornada|examen|junta|reunion|clase|cita|consulta|evento)\b/
 
 function fold(text: string): string {

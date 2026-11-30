@@ -15,6 +15,8 @@ Cómo interpretar
 - Título corto, sin fecha ni hora, empezando con verbo en infinitivo o con el sustantivo ("Imprimir encargo de Juan").
 - Los eventos con día (examen, entrega, cita, junta, partido, fiesta, clase extra) son tareas aunque además sean el motivo de otra: "tengo examen el jueves y necesito estudiar 6 horas antes" son dos tareas, "Examen de cálculo" el jueves y "Estudiar para el examen de cálculo" con deadline el jueves.
 - Lo que la persona dice de sí ("me faltan 3 horas", "me quedan dos capítulos") no es otra tarea: es la duración o el detalle de la tarea de la que habla.
+- Varios días para lo mismo ("el martes y el jueves doy asesorías de 5 a 7") son una tarea por día, cada una con su day y su time; si dice "todos los martes y jueves" o "cada lunes", es recurrence semanal con by_day. alt_days es solo para cuando duda entre días, no para varios días.
+- Un turno o jornada con hora de entrada y salida ("entro a las 10 de la noche y salgo a las 6") es una tarea con time la entrada y duration_min la diferencia (cruza la medianoche si hace falta).
 - El dictado puede venir mal transcrito o con correcciones ("para martes, perdón, para el miércoles"): quédate con lo último que quiso decir.
 - Categorías: escuela, trabajo, salud, personal, deporte. Un negocio propio es trabajo.
 - Duración: si la persona la dijo, úsala. Si no, estima una realista y marca duration_estimated en true. Si no tienes base razonable (por ejemplo, horas de máquina de un encargo), deja duration_min en null, marca duration_estimated y pregunta en clarification.

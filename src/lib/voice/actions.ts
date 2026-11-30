@@ -26,18 +26,25 @@ export function tasksToClear(tasks: Task[], now: Date, scope: { week: boolean; p
  * el título. Necesita la mitad de ellas como mínimo; si empatan, gana la que no está hecha y
  * luego la más próxima.
  */
+/** Palabras que no ayudan a encontrar la tarea ("las asesorías del jueves", "mi turno de mañana"). */
+const QUERY_STOP = /^(?:del|las|los|una|uno|unos|unas|que|para|por|con|mis|tus|sus|este|esta|ese|esa|tarea|tareas)$/
+const WEEKDAY_WORDS: Record<string, number> = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 }
+
 export function findTask(tasks: Task[], query: string, preferOpen = true): Task | null {
-  const words = foldSpeech(query)
-    .split(' ')
-    .filter((word) => word.length >= 3)
+  const all = foldSpeech(query).split(' ')
+  // "Las asesorías del jueves": el día no es parte del nombre, pero ayuda a elegir cuál.
+  const weekday = all.map((word) => WEEKDAY_WORDS[word]).find((day) => day !== undefined)
+  const words = all.filter((word) => word.length >= 3 && !QUERY_STOP.test(word) && WEEKDAY_WORDS[word] === undefined)
   if (!words.length) return null
   let best: { task: Task; score: number } | null = null
   for (const task of tasks) {
     const title = foldSpeech(task.title)
-    const hits = words.filter((word) => title.includes(word)).length
+    // "Asesorías" encuentra "Asesoría de matemáticas" (singular y plural).
+    const hits = words.filter((word) => title.includes(word) || title.includes(word.replace(/e?s$/, ''))).length
     if (hits * 2 < words.length || hits === 0) continue
     const open = task.status !== 'completada' ? 0.5 : 0
-    const score = hits + (preferOpen ? open : 0)
+    const onDay = weekday !== undefined && task.scheduledAt && new Date(task.scheduledAt).getDay() === weekday ? 1 : 0
+    const score = hits + (preferOpen ? open : 0) + onDay
     if (!best || score > best.score) best = { task, score }
   }
   return best?.task ?? null
