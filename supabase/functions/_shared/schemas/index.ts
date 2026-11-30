@@ -1,10 +1,10 @@
 /** Esquema zod por acción. Se compilan una vez por proceso (no por petición). */
 import type { AIAction } from '../contracts.ts'
 import { InterpretOutput, InterpretWire, normalizeInterpret } from './interpret.ts'
-import { AnalyzeDayOutput, AskOutput, EstimateOutput, ProfileUpdateOutput, ReplanOutput } from './others.ts'
+import { AnalyzeDayOutput, AskOutput, AuraOutput, EstimateOutput, ProfileUpdateOutput, ReplanOutput } from './others.ts'
 
 export { WeeklyReviewOutput, type WeeklyReviewContent } from './others.ts'
-export { InterpretOutput, AnalyzeDayOutput, AskOutput, EstimateOutput, ProfileUpdateOutput, ReplanOutput }
+export { InterpretOutput, AnalyzeDayOutput, AskOutput, AuraOutput, EstimateOutput, ProfileUpdateOutput, ReplanOutput }
 
 /**
  * Esquema que se manda a Claude por acción. `interpret` usa una variante con menos campos
@@ -17,6 +17,7 @@ export const OUTPUT_SCHEMAS = {
   replan: ReplanOutput,
   ask: AskOutput,
   profile_update: ProfileUpdateOutput,
+  aura: AuraOutput,
 } satisfies Record<AIAction, unknown>
 
 /** Lleva la salida ya validada del modelo a la forma del contrato (`AIResultByAction`). */

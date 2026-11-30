@@ -32,7 +32,7 @@ import { SYSTEM_PROMPTS } from '../_shared/prompts/index.ts'
 import { activeBlock, consumeQuota, recordAiCost, refundQuota, registerStrike } from '../_shared/quota.ts'
 import { supabaseAdmin } from '../_shared/supabaseAdmin.ts'
 
-const ACTIONS = ['interpret', 'estimate', 'analyze_day', 'replan', 'ask', 'profile_update'] as const
+const ACTIONS = ['interpret', 'estimate', 'analyze_day', 'replan', 'ask', 'profile_update', 'aura'] as const
 
 const RequestSchema = z.object({
   action: z.enum(ACTIONS),
@@ -54,8 +54,7 @@ const RequestSchema = z.object({
   options: z.object({ allowEscalation: z.boolean().optional(), wantSteps: z.boolean().optional() }).optional(),
 })
 
-const TEXT_REQUIRED: AIAction[] = ['interpret', 'replan', 'ask', 'profile_update']
-
+const TEXT_REQUIRED: AIAction[] = ['interpret', 'replan', 'ask', 'profile_update', 'aura']
 const OFF_TOPIC_MESSAGE = 'Solo puedo ayudarte con tu agenda: tareas, horarios, traslados y tu semana.'
 const UNAVAILABLE_MESSAGE = 'No pude pensarlo con IA; revisa lo que entendí.'
 
@@ -234,6 +233,10 @@ Deno.serve(
         placeNames: placeNamesFromAgenda(body.context.agenda),
       })
       if (!pre.ok && pre.code === 'off_topic') {
+        // A Aura se le habla de todo: lo que no le toca lo contesta la app sin castigar a nadie.
+        if (action === 'aura') {
+          return failure(req, 422, { ok: false, error: 'off_topic', message_es: OFF_TOPIC_MESSAGE })
+        }
         await consumeQuota(auth.id, 'frase')
         const blockedUntil = await registerStrike(auth.id, `prefiltro_${pre.kind}`)
         await logUsage({ userId: auth.id, action, model: null, status: 'off_topic', parserConfidence: body.parser?.confidence })
@@ -269,8 +272,8 @@ Deno.serve(
 
     // 6. Caché: no castiga (se devuelve la unidad).
     const payloadDigest =
-      action === 'analyze_day' || action === 'replan' || action === 'ask'
-        ? await sha256Hex(JSON.stringify([payload.numbers ?? null, payload.movable ?? null, payload.free_slots ?? null]))
+      action === 'analyze_day' || action === 'replan' || action === 'ask' || action === 'aura'
+        ? await sha256Hex(JSON.stringify([payload.numbers ?? null, payload.movable ?? null, payload.free_slots ?? null, payload.state ?? null]))
         : undefined
     const baseKey = await aiCacheKey({
       action,

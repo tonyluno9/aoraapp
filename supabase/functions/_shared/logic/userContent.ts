@@ -87,6 +87,12 @@ export function buildUserContent(action: AIAction | 'weekly_review', input: User
       parts.push(entrada(input.text))
       break
     }
+    case 'aura': {
+      if (agenda) parts.push(tag('agenda', agenda))
+      parts.push(tag('estado', payloadLine(payload.state, 1500)))
+      parts.push(entrada(input.text))
+      break
+    }
     case 'weekly_review': {
       parts.push(tag('estadisticas', payloadLine(payload.stats, 6000)))
       parts.push(tag('siguiente', payloadLine(payload.next_week, 2000)))

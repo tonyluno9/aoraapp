@@ -62,7 +62,7 @@ describe('parseVoiceCommand', () => {
       pending: true,
     })
     expect(parseVoiceCommand('borra todos los pendientes', NOW)).toEqual({ kind: 'clear', week: false, pending: true })
-    expect(parseVoiceCommand('borra todo', NOW)).toEqual({ kind: 'clear', week: true, pending: true })
+    expect(parseVoiceCommand('borra todo', NOW)).toEqual({ kind: 'clear', week: true, pending: true, all: true })
     expect(parseVoiceCommand('borra la tarea del dentista', NOW)).toEqual({ kind: 'remove', query: 'dentista' })
     expect(parseVoiceCommand('deshaz', NOW)).toEqual({ kind: 'undo' })
   })
@@ -75,9 +75,44 @@ describe('parseVoiceCommand', () => {
     expect(parseVoiceCommand('ya terminé el reporte de cálculo', NOW)).toEqual({ kind: 'complete', query: 'reporte de calculo' })
   })
 
-  it('manda las preguntas al asistente de la semana', () => {
-    expect(parseVoiceCommand('¿me cabe el cine el jueves?', NOW)).toMatchObject({ kind: 'ask' })
-    expect(parseVoiceCommand('qué tengo mañana', NOW)).toMatchObject({ kind: 'ask' })
+  it('contesta sin IA las preguntas que sabe', () => {
+    expect(parseVoiceCommand('¿me cabe el cine el jueves?', NOW)).toMatchObject({ kind: 'answer', topic: 'cabe' })
+    expect(parseVoiceCommand('qué tengo mañana', NOW)).toMatchObject({ kind: 'answer', topic: 'dia', dateISO: '2026-11-30' })
+    expect(parseVoiceCommand('¿estoy bien?', NOW)).toMatchObject({ kind: 'answer', topic: 'estado' })
+    expect(parseVoiceCommand('¿qué pasa si me saturo?', NOW)).toMatchObject({ kind: 'answer', topic: 'sobrecarga' })
+    expect(parseVoiceCommand('qué sigue', NOW)).toMatchObject({ kind: 'answer', topic: 'siguiente' })
+    expect(parseVoiceCommand('¿cuánto tiempo libre tengo hoy?', NOW)).toMatchObject({ kind: 'answer', topic: 'libre' })
+    expect(parseVoiceCommand('¿qué puedes hacer?', NOW)).toMatchObject({ kind: 'answer', topic: 'ayuda' })
+    expect(parseVoiceCommand('¿cómo me concentro mejor?', NOW)).toMatchObject({ kind: 'answer', topic: 'consejo-enfoque' })
+  })
+
+  it('lo que no es de su trabajo va a Haiku; sin IA, lo dice ella', () => {
+    expect(parseVoiceCommand('dame una receta para hacer huevos', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'offtopic' } })
+    expect(parseVoiceCommand('¿quién ganó el partido?', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'offtopic' } })
+    expect(parseVoiceCommand('cuéntame un chiste', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'offtopic' } })
+  })
+
+  it('las demás preguntas de productividad van a Haiku', () => {
+    expect(parseVoiceCommand('¿cómo organizo mejor mi semana de exámenes?', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'unknown' } })
+  })
+
+  it('lo que suena a pendiente se anota sin preguntar, sin la frase de mando', () => {
+    const cases: Array<[string, string]> = [
+      ['recuérdame que tengo que hacer el inventario de Nova', 'Hacer el inventario de Nova'],
+      ['tengo que hacer el inventario de Nova', 'Hacer el inventario de Nova'],
+      ['hay que limpiar el cuarto', 'Limpiar el cuarto'],
+      ['pon una tarea para el viernes', 'El viernes'],
+      ['apunta que el lunes pago la renta', 'El lunes pago la renta'],
+      ['no se me olvide pagar la luz', 'Pagar la luz'],
+      ['tengo cita con el doctor el jueves', 'Tengo cita con el doctor el jueves'],
+    ]
+    for (const [said, task] of cases) expect(parseVoiceCommand(said, NOW)).toEqual({ kind: 'capture', text: task })
+    expect(parseVoiceCommand('llamar a mamá', NOW)).toEqual({ kind: 'capture', text: 'llamar a mamá' })
+  })
+
+  it('lo que no se entiende ni parece tarea lo decide Haiku (sin IA, se anota)', () => {
+    expect(parseVoiceCommand('inventario de Nova', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'capture' } })
+    expect(parseVoiceCommand('estoy muy cansado', NOW)).toMatchObject({ kind: 'answer', topic: 'consejo-descanso' })
   })
 
   it('lo demás se captura como tareas', () => {

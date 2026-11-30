@@ -1,0 +1,39 @@
+import type { AuraResult } from '../../../supabase/functions/_shared/contracts.ts'
+import { callAI, failureMessage } from '../ai/client'
+import { buildContext } from '../ai/router'
+import { checkQuota, useAIStatus } from '../ai/status'
+import { CLOUD_ENABLED } from '../cloud/mode'
+import { currentRouterDeps } from '../ai/deps'
+import { answerFor } from './answers'
+
+/**
+ * Lo que las reglas de Aura no entendieron se lo pregunta a Haiku (acción `aura` de la función
+ * `ai`, docs/09 §4.4): decide si es tarea, orden de la app, pregunta de productividad o algo que
+ * no le toca, y contesta en una frase. Tiene su propia cuota diaria ('aura'). Nunca lanza.
+ */
+export type AuraOutcome = { ok: true; result: AuraResult } | { ok: false; message: string; local: boolean }
+
+export async function askAura(text: string, signal?: AbortSignal): Promise<AuraOutcome> {
+  if (!CLOUD_ENABLED) return { ok: false, message: '', local: true }
+  const now = new Date()
+  const quota = checkQuota('aura', useAIStatus.getState(), now)
+  if (!quota.ok) {
+    return { ok: false, local: false, message: failureMessage({ error: quota.reason, resets_at: quota.resetsAt }) }
+  }
+  const deps = currentRouterDeps(signal)
+  const { context } = buildContext(deps.state, now, 'aura', deps.travelLookup)
+  // Un resumen que la app ya sabe: cómo va la semana y qué sigue. Haiku contesta con esto.
+  const state = [
+    answerFor({ kind: 'answer', topic: 'estado', text: '' }, deps.state, now),
+    answerFor({ kind: 'answer', topic: 'siguiente', text: '' }, deps.state, now),
+    answerFor({ kind: 'answer', topic: 'sueno', text: '' }, deps.state, now),
+  ].join(' ')
+  const response = await callAI({ action: 'aura', text, context, payload: { state } }, { signal, timeoutMs: 9000 })
+  const status = useAIStatus.getState()
+  if (response.ok) {
+    status.recordQuota(response.quota)
+    return { ok: true, result: response.result as AuraResult }
+  }
+  if (response.error === 'quota_exceeded' || response.error === 'cost_cap') status.recordExhausted('aura', response.resets_at)
+  return { ok: false, local: response.error === 'local_mode', message: response.message_es }
+}

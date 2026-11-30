@@ -2,9 +2,8 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import { ListeningRing } from '@/components/brand/ListeningRing'
 import { useUIStore } from '@/store/useUIStore'
-import { useAppStore } from '@/store/useAppStore'
 import { useVoiceStore, type VoiceStatus } from '@/store/useVoiceStore'
-import { takeRemoved } from '@/lib/voice/actions'
+import { runUndo } from '@/lib/voice/actions'
 import { HOME_PATH } from '@/components/layout/navItems'
 import { cn } from '@/lib/cn'
 
@@ -66,19 +65,20 @@ export function AssistantOverlay() {
   const feedback = useVoiceStore((state) => state.feedback)
   const feedbackUndo = useVoiceStore((state) => state.feedbackUndo)
   const setFeedback = useVoiceStore((state) => state.setFeedback)
-  const restoreTasks = useAppStore((state) => state.restoreTasks)
+  const choices = useVoiceStore((state) => state.choices)
+  const choose = useVoiceStore((state) => state.choose)
   const location = useLocation()
   const reduceMotion = useReducedMotion()
   const onHome = location.pathname === HOME_PATH
-  const listening = status === 'atento' && !onHome
+  // Mientras pregunta algo, se ve la pregunta con sus opciones, no lo que va oyendo.
+  const listening = status === 'atento' && !onHome && !choices
   const message = listening ? transcript || 'Dime…' : feedback
   const visible = Boolean(message)
-  const canUndo = !listening && feedbackUndo
+  const canUndo = !listening && feedbackUndo && !choices
+  const interactive = canUndo || Boolean(choices)
 
   const undo = () => {
-    const back = takeRemoved()
-    if (back.length) restoreTasks(back)
-    setFeedback(back.length === 1 ? 'Regresé la tarea' : `Regresé ${back.length} tareas`)
+    setFeedback(runUndo() ?? 'No hay nada que deshacer')
     window.setTimeout(() => setFeedback(null), 2600)
   }
 
@@ -97,22 +97,39 @@ export function AssistantOverlay() {
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              'flex max-w-md items-center gap-3 rounded-full border border-line bg-elevated py-2 pl-2 shadow-modal',
-              canUndo ? 'pointer-events-auto pr-2' : 'pr-5',
+              'flex max-w-md flex-col gap-2 rounded-[22px] border border-line bg-elevated py-2 pl-2 shadow-modal',
+              interactive ? 'pointer-events-auto pr-2' : 'pr-5',
             )}
           >
-            <ListeningRing size={28} live={listening} awake={listening} />
-            <span className={cn('truncate text-aux', listening && !transcript ? 'text-muted' : 'text-text')}>
-              {message}
+            <span className="flex items-center gap-3">
+              <ListeningRing size={28} live={listening} awake={listening} />
+              {/* Las respuestas pueden ser de dos o tres líneas: se leen completas. */}
+              <span className={cn('min-w-0 flex-1 text-aux', listening && !transcript ? 'text-muted' : 'text-text', listening && 'truncate')}>
+                {message}
+              </span>
+              {canUndo && (
+                <button
+                  type="button"
+                  onClick={undo}
+                  className="min-h-[36px] shrink-0 rounded-full px-3 text-aux font-medium text-accent transition-colors duration-150 ease-out hover:bg-surface"
+                >
+                  Deshacer
+                </button>
+              )}
             </span>
-            {canUndo && (
-              <button
-                type="button"
-                onClick={undo}
-                className="min-h-[36px] shrink-0 rounded-full px-3 text-aux font-medium text-accent transition-colors duration-150 ease-out hover:bg-surface"
-              >
-                Deshacer
-              </button>
+            {choices && (
+              <span className="flex flex-wrap gap-2 pl-10">
+                {choices.map((label, index) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => choose(index)}
+                    className="min-h-[36px] rounded-full border border-lineStrong px-3 text-aux text-text transition-colors duration-150 ease-out hover:border-accent hover:text-accent"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
             )}
           </motion.div>
         )}

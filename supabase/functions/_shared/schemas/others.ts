@@ -2,7 +2,7 @@
  * Salidas de estimate, analyze_day, replan, ask, profile_update y weekly_review
  * (docs/04 §5.2–§5.7), con la misma forma que el contrato.
  */
-import type { AnalyzeDayResult, AskResult, EstimateResult, ProfileUpdateResult, ReplanResult } from '../contracts.ts'
+import type { AnalyzeDayResult, AskResult, AuraResult, EstimateResult, ProfileUpdateResult, ReplanResult } from '../contracts.ts'
 import { z } from '../deps.ts'
 import { Attendance, Hhmm, IsoDate, Step, assertShape } from './common.ts'
 
@@ -63,6 +63,14 @@ export const AskOutput = assertShape<AskResult>()(
       .nullable(),
     needs_more_info: z.string().nullable(),
     off_topic: z.boolean(),
+  }),
+)
+
+export const AuraOutput = assertShape<AuraResult>()(
+  z.object({
+    kind: z.enum(['respuesta', 'tarea', 'comando', 'fuera_de_tema']),
+    reply: z.string().describe('Máximo 240 caracteres, para decirse en voz alta'),
+    text: z.string().nullable().describe('Tarea: la frase para anotar. Comando: la orden simple. Si no, null'),
   }),
 )
 

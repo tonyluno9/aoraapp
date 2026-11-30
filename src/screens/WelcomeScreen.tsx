@@ -12,7 +12,6 @@ import { Segmented } from '@/components/ui/Segmented'
 import { useAppStore } from '@/store/useAppStore'
 import { THEME_LABEL, type ThemePreference } from '@/lib/theme'
 import {
-  OCCUPATIONS,
   describeDays,
   describeRange,
   exampleFor,
@@ -33,7 +32,8 @@ import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
 import { startMicLevel } from '@/lib/voice/level'
 import { preloadLines, speakLine, stopSpeaking } from '@/lib/voice/speak'
 import { useSpeaking } from '@/lib/voice/useSpeaking'
-import { matchOccupations, nearestGoal, parseNameAnswer, parseSleepHours } from '@/lib/onboardingVoice'
+import { nearestGoal, parseNameAnswer, parseSleepHours } from '@/lib/onboardingVoice'
+import { PROFESSIONS, kindsOf, matchProfessions, searchProfessions } from '@/lib/professions'
 import { HORARIO_ACCEPT, canImportSchedule, importSchedule, scheduleFromImport } from '@/lib/horarioImport'
 import type { PlaceKind, TransportModeId } from '@/lib/types'
 import { cn } from '@/lib/cn'
@@ -71,6 +71,8 @@ interface Draft {
   occupations: OccupationId[]
   /** Lo que escribió o dijo cuando no es ninguna de las opciones ("otro"). */
   occupationOther: string
+  /** Lo que eligió en el buscador o dijo, como se ve ("Enfermero", "Veterinaria"). Hasta tres. */
+  professions: string[]
   /** Sin la voz de AORA. */
   muted: boolean
   schedule: ScheduleDraft | null
@@ -88,6 +90,7 @@ const EMPTY: Draft = {
   name: '',
   occupations: [],
   occupationOther: '',
+  professions: [],
   muted: false,
   schedule: null,
   bedtimeMin: 23 * 60,
@@ -214,7 +217,9 @@ export function WelcomeScreen() {
     // Si vuelve de "Ajustar", lo que se creó antes no se duplica.
     if (created.current.length) removeTasks(created.current)
     created.current = []
-    const occupation = draft.occupations.length
+    const occupation = draft.professions.length
+      ? draft.professions.join(' y ')
+      : draft.occupations.length
       ? draft.occupations
           .map((id) => (id === 'otro' && draft.occupationOther.trim() ? draft.occupationOther.trim() : occupationById(id).label))
           .join(' y ')
@@ -447,48 +452,40 @@ export function WelcomeScreen() {
             )}
 
             {draft.step === 'ocupacion' && (
-              <Question title="¿A qué te dedicas?" why="Hasta dos. Así arranco con un horario que se parezca al tuyo.">
-                <div className="grid grid-cols-2 gap-2">
-                  {OCCUPATIONS.map((occupation) => {
-                    const selected = draft.occupations.includes(occupation.id)
-                    return (
-                      <ChoiceChip
-                        key={occupation.id}
-                        selected={selected}
-                        onClick={() => {
-                          const list = selected
-                            ? draft.occupations.filter((id) => id !== occupation.id)
-                            : [...draft.occupations, occupation.id].slice(-2)
-                          // Cambiar de ocupación vuelve a poner el horario y los lugares sugeridos.
-                          update({ occupations: list, schedule: null, places: null })
-                        }}
-                      >
-                        {occupation.id === 'otro' ? 'Otra cosa' : occupation.label}
-                      </ChoiceChip>
-                    )
-                  })}
-                </div>
-                {draft.occupations.includes('otro') && (
-                  <label className="flex flex-col gap-2">
-                    <span className="text-aux text-text">¿A qué te dedicas?</span>
-                    <Input
-                      value={draft.occupationOther}
-                      onChange={(event) => update({ occupationOther: event.target.value })}
-                      placeholder="Veterinaria, músico, chofer…"
-                      maxLength={40}
-                    />
-                  </label>
-                )}
+              <Question title="¿A qué te dedicas?" why="Hasta tres. Así arranco con un horario que se parezca al tuyo.">
+                <ProfessionPicker
+                  selected={draft.professions}
+                  onChange={(labels) => {
+                    const list = Array.from(new Set(labels)).slice(0, 3)
+                    // Cambiar de ocupación vuelve a poner el horario y los lugares sugeridos.
+                    update({
+                      professions: list,
+                      occupations: kindsOf(list),
+                      occupationOther: list.filter((label) => !PROFESSIONS.some((item) => item.label === label)).join(', '),
+                      schedule: null,
+                      places: null,
+                    })
+                  }}
+                />
                 <AnswerByVoice
                   label="Decir a qué me dedico"
                   onListening={setAnswering}
                   onAnswer={(text) => {
-                    const answer = matchOccupations(text)
-                    if (!answer.ids.length || (answer.ids[0] === 'otro' && !answer.other)) {
+                    // Las que conoce se eligen; la que no está se queda como la dijo.
+                    const answer = matchProfessions(text)
+                    const said = [...answer.found.map((item) => item.label), ...answer.custom]
+                    if (!said.length) {
                       say('bienvenida-no-entendi')
                       return
                     }
-                    update({ occupations: answer.ids, occupationOther: answer.other || draft.occupationOther, schedule: null, places: null })
+                    const list = Array.from(new Set([...draft.professions, ...said])).slice(-3)
+                    update({
+                      professions: list,
+                      occupations: kindsOf(list),
+                      occupationOther: list.filter((label) => !PROFESSIONS.some((item) => item.label === label)).join(', '),
+                      schedule: null,
+                      places: null,
+                    })
                   }}
                 />
                 <NextButton onClick={next} />
@@ -688,6 +685,137 @@ function NextButton({ onClick, label = 'Siguiente' }: { onClick: () => void; lab
     <Button variant="primary" size="lg" fullWidth onClick={onClick} className="mt-2">
       {label}
     </Button>
+  )
+}
+
+/** Las más comunes, para elegir con un toque sin buscar. */
+const QUICK_PROFESSIONS = [
+  'Estudiante universitario',
+  'Trabajo de oficina',
+  'Independiente',
+  'Maestro',
+  'Médico',
+  'Casa y familia',
+  'Programador',
+  'Comerciante',
+]
+
+/**
+ * ¿A qué te dedicas? Un buscador sobre el catálogo (src/lib/professions.ts), las más comunes a un
+ * toque y, si no está, "Agregar «lo que escribiste»". Hasta tres.
+ */
+function ProfessionPicker({ selected, onChange }: { selected: string[]; onChange: (labels: string[]) => void }) {
+  const [query, setQuery] = useState('')
+  const reduceMotion = useReducedMotion()
+  const results = searchProfessions(query, 6).filter((item) => !selected.includes(item.label))
+  const typed = query.trim()
+  const exact = PROFESSIONS.some((item) => item.label.toLowerCase() === typed.toLowerCase())
+  const full = selected.length >= 3
+
+  const pick = (label: string) => {
+    if (full) return
+    onChange([...selected, label])
+    setQuery('')
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {selected.length > 0 && (
+        <ul className="flex flex-wrap gap-2" aria-label="Lo que elegiste">
+          <AnimatePresence initial={false}>
+            {selected.map((label) => (
+              <motion.li
+                key={label}
+                layout={!reduceMotion}
+                initial={reduceMotion ? false : { opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.9 }}
+                transition={{ duration: 0.18 }}
+              >
+                <span className="flex min-h-[40px] items-center gap-1 rounded-full border border-accent bg-accentDim pl-3 pr-1 text-aux text-text">
+                  {label}
+                  <button
+                    type="button"
+                    aria-label={`Quitar ${label}`}
+                    onClick={() => onChange(selected.filter((item) => item !== label))}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors duration-150 ease-out hover:text-text"
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </span>
+              </motion.li>
+            ))}
+          </AnimatePresence>
+        </ul>
+      )}
+
+      <form
+        className="flex flex-col gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!typed) return
+          pick(results[0] && !exact ? results[0].label : typed.charAt(0).toLocaleUpperCase('es-MX') + typed.slice(1))
+        }}
+      >
+        <Input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder={full ? 'Ya elegiste tres' : 'Busca: enfermera, abogado, mesero…'}
+          aria-label="Buscar a qué te dedicas"
+          disabled={full}
+          autoComplete="off"
+          maxLength={40}
+        />
+        {typed && !full && (
+          <ul className="flex flex-col overflow-hidden rounded-card border border-line bg-surface" role="listbox" aria-label="Sugerencias">
+            {results.map((item) => (
+              <li key={item.label}>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => pick(item.label)}
+                  className="flex min-h-[44px] w-full items-center px-3 text-left text-aux text-text transition-colors duration-150 ease-out hover:bg-elevated"
+                >
+                  {item.label}
+                </button>
+              </li>
+            ))}
+            {!exact && (
+              <li>
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => pick(typed.charAt(0).toLocaleUpperCase('es-MX') + typed.slice(1))}
+                  className="flex min-h-[44px] w-full items-center gap-2 border-t border-line px-3 text-left text-aux text-muted transition-colors duration-150 ease-out hover:bg-elevated hover:text-text"
+                >
+                  <Plus size={14} aria-hidden="true" />
+                  Agregar <span className="text-text">{typed}</span>
+                </button>
+              </li>
+            )}
+          </ul>
+        )}
+      </form>
+
+      {!typed && (
+        <div className="flex flex-wrap gap-2" aria-label="Las más comunes">
+          {QUICK_PROFESSIONS.filter((label) => !selected.includes(label)).map((label) => (
+            <button
+              key={label}
+              type="button"
+              disabled={full}
+              onClick={() => pick(label)}
+              className="min-h-[40px] rounded-full border border-line bg-surface px-3 text-aux text-muted transition-colors duration-150 ease-out hover:border-lineStrong hover:text-text disabled:opacity-40"
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   )
 }
 

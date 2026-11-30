@@ -27,6 +27,7 @@ export const AGENDA_MAX_CHARS: Record<AIAction, number> = {
   replan: 12000,
   ask: 7000,
   profile_update: 0,
+  aura: 6000,
 }
 
 export interface AgendaInput {

@@ -9,6 +9,7 @@ import type {
   AIAction,
   AnalyzeDayResult,
   AskResult,
+  AuraResult,
   EstimateResult,
   InterpretResult,
   ProfileUpdateResult,
@@ -357,6 +358,18 @@ export function checkProfileUpdate(result: ProfileUpdateResult, ctx: ValidationC
   return { errors: c.errors, value: { facts: result.off_topic ? [] : facts, off_topic: result.off_topic } }
 }
 
+/** Aura: una frase para decir y, si es tarea u orden, el texto que la app usa. */
+export function checkAura(result: AuraResult, ctx: ValidationContext): CheckOutcome<AuraResult> {
+  const c = new Checker(ctx)
+  const needsText = result.kind === 'tarea' || result.kind === 'comando'
+  const text = needsText && result.text !== null ? c.text('text', result.text, 300, { required: true }) : null
+  if (needsText && text === null) c.errors.push('text: requerido para tarea o comando')
+  return {
+    errors: c.errors,
+    value: { kind: result.kind, reply: c.text('reply', result.reply, 240, { required: true }), text },
+  }
+}
+
 /** Valida según la acción. */
 export function checkResult(action: AIAction, result: unknown, ctx: ValidationContext): CheckOutcome<unknown> {
   switch (action) {
@@ -372,6 +385,8 @@ export function checkResult(action: AIAction, result: unknown, ctx: ValidationCo
       return checkAsk(result as AskResult, ctx)
     case 'profile_update':
       return checkProfileUpdate(result as ProfileUpdateResult, ctx)
+    case 'aura':
+      return checkAura(result as AuraResult, ctx)
   }
 }
 
@@ -396,6 +411,8 @@ export function isUseful(action: AIAction, result: unknown): boolean {
     }
     case 'profile_update':
       return (result as ProfileUpdateResult).facts.length > 0
+    case 'aura':
+      return (result as AuraResult).reply.length > 0
   }
 }
 

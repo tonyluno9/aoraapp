@@ -25,6 +25,12 @@ interface VoiceState {
   local: boolean
   /** Contador: cada vez que sube, el asistente se pone atento sin esperar «Aura». */
   wakeAt: number
+  /** Opciones de una pregunta de Aura ("¿Cambiar la app o anotarlo como tarea?"). */
+  choices: string[] | null
+  /** La opción que se tocó; el asistente la atiende. */
+  chosen: { index: number; at: number } | null
+  setChoices: (choices: string[] | null) => void
+  choose: (index: number) => void
   setStatus: (status: VoiceStatus) => void
   setTranscript: (transcript: string) => void
   setFeedback: (feedback: string | null, undo?: boolean) => void
@@ -45,4 +51,8 @@ export const useVoiceStore = create<VoiceState>((set) => ({
   setFeedback: (feedback, undo = false) => set({ feedback, feedbackUndo: Boolean(feedback) && undo }),
   setLocal: (local) => set({ local }),
   wake: () => set({ wakeAt: Date.now() }),
+  choices: null,
+  chosen: null,
+  setChoices: (choices) => set({ choices }),
+  choose: (index) => set({ chosen: { index, at: Date.now() }, choices: null }),
 }))

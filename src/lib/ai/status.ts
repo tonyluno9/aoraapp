@@ -14,6 +14,7 @@ export const BUCKET_OF: Record<AIAction, string> = {
   estimate: 'frase',
   ask: 'frase',
   profile_update: 'frase',
+  aura: 'aura',
   replan: 'replan',
   analyze_day: 'analyze_day',
 }

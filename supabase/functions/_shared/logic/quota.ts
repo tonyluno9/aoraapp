@@ -15,6 +15,7 @@ export type QuotaBucket =
   | 'travel_traffic'
   | 'voz'
   | 'horario'
+  | 'aura'
 
 export type QuotaPeriod = 'minuto' | 'dia' | 'semana' | 'mes'
 

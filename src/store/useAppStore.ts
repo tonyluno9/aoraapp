@@ -82,7 +82,7 @@ export function migratePersistedState(persisted: unknown, version: number): unkn
   return state
 }
 
-interface AppState {
+export interface AppState {
   user: User
   availability: Availability
   tasks: Task[]

@@ -97,6 +97,10 @@ C y D pueden avanzar en paralelo cuando B esté lista.
 | D7 | Google Tasks y Microsoft To Do | 05 §2.4, §3 | **Después** |
 | D8 | Pago de Pro (`billing-webhook`) — puede adelantarse según [07](07-modelo-de-negocio.md) | CU-37 | **Después** (llaves del proveedor de pago) |
 | D9 | Vista de administrador (`admin_ai_costs`) y ajuste de cuotas | CU-41 | **Noche** (vista SQL) |
+| D10 | Rewind semanal para presumir (historias y tarjeta para compartir) | 09 | **Hecho** (30 nov 2026) |
+| D11 | Planear en familia o en equipo (plan Familia de la investigación) | investigación §2.6 | **Después** (el dueño lo quiere a futuro) |
+| D12 | Widgets en el teléfono | — | **Después** (pide la app nativa, fase C) |
+| D13 | Modo sin conexión más completo | 08 | **Pendiente** (el dueño dijo que sí) |
 
 ## Qué hace el dueño y cuándo
 

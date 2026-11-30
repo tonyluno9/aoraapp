@@ -43,15 +43,51 @@ export function findTask(tasks: Task[], query: string, preferOpen = true): Task 
   return best?.task ?? null
 }
 
-/** Lo último que borró Aura, para "deshaz" o el botón Deshacer. */
-let lastRemoved: Task[] = []
+/**
+ * Lo último que hizo Aura con tus tareas (borrar, mover, posponer, renombrar…), para "deshaz" o
+ * el botón Deshacer. `run` lo regresa y devuelve qué decir.
+ */
+let lastUndo: (() => string) | null = null
 
-export function rememberRemoved(tasks: Task[]): void {
-  lastRemoved = tasks
+export function rememberUndo(run: () => string): void {
+  lastUndo = run
 }
 
-export function takeRemoved(): Task[] {
-  const tasks = lastRemoved
-  lastRemoved = []
-  return tasks
+/** Deshace lo último; null si no había nada. */
+export function runUndo(): string | null {
+  const run = lastUndo
+  lastUndo = null
+  return run ? run() : null
+}
+
+/**
+ * Qué opción eligió al contestar una pregunta de Aura: "la primera", "la segunda", o palabras de
+ * la opción ("tarea", "cambiar la app"). null si no se parece a ninguna.
+ */
+export function matchChoice(text: string, labels: string[]): number | null {
+  const said = foldSpeech(text)
+  const ordinals = [/\b(?:primera|primero|uno|1)\b/, /\b(?:segunda|segundo|dos|2)\b/, /\b(?:tercera|tercero|tres|3)\b/]
+  const byOrder = ordinals.findIndex((pattern, index) => index < labels.length && pattern.test(said))
+  if (byOrder >= 0) return byOrder
+  let best: { index: number; hits: number } | null = null
+  labels.forEach((label, index) => {
+    const hits = foldSpeech(label)
+      .split(' ')
+      .filter((word) => word.length >= 4 && said.includes(word)).length
+    if (hits && (!best || hits > best.hits)) best = { index, hits }
+  })
+  return best ? (best as { index: number }).index : null
+}
+
+/** La última tarea de la que se habló, para "muévela", "márcala como hecha". */
+let lastTaskId: string | null = null
+
+export function rememberTask(id: string): void {
+  lastTaskId = id
+}
+
+/** La tarea por su nombre dicho; sin nombre ("muévela"), la última de la que se habló o la más nueva. */
+export function resolveTask(tasks: Task[], query: string, preferOpen = true): Task | null {
+  if (query.trim()) return findTask(tasks, query, preferOpen)
+  return tasks.find((task) => task.id === lastTaskId) ?? tasks[tasks.length - 1] ?? null
 }

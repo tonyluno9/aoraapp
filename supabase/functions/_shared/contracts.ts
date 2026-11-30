@@ -16,6 +16,7 @@ export type AIAction =
   | 'replan'
   | 'ask'
   | 'profile_update'
+  | 'aura'
 
 export type AIModel = 'claude-haiku-5-5' | 'claude-sonnet-5-5'
 
@@ -250,6 +251,21 @@ export interface ProfileUpdateResult {
   off_topic: boolean
 }
 
+/**
+ * Aura, la asistente de voz (docs/09 §4.4): lo que las reglas de la app no entendieron. Decide si
+ * es una tarea que anotar, una orden de la app, una pregunta de productividad o algo que no le
+ * toca, y contesta en una frase para decirse en voz alta.
+ */
+export type AuraKind = 'respuesta' | 'tarea' | 'comando' | 'fuera_de_tema'
+
+export interface AuraResult {
+  kind: AuraKind
+  /** Lo que dice en voz alta (máx. 240). */
+  reply: string
+  /** Tarea: la frase para el intérprete. Comando: la orden en español simple. Si no, null. */
+  text: string | null
+}
+
 export interface AIResultByAction {
   interpret: InterpretResult
   estimate: EstimateResult
@@ -257,6 +273,7 @@ export interface AIResultByAction {
   replan: ReplanResult
   ask: AskResult
   profile_update: ProfileUpdateResult
+  aura: AuraResult
 }
 
 // ── Otras funciones (docs/03-arquitectura.md §8) ─────────────────────────────

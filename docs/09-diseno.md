@@ -194,7 +194,7 @@ Dos columnas iguales arriba (captura y semana), y abajo lo que sigue y la lista 
 
 ### 4.5 Bienvenida personalizada (hecha el 29 de noviembre de 2026)
 
-`/bienvenida` (`src/screens/WelcomeScreen.tsx`) sigue la propuesta de `investigacion-bienvenida-precios-diseno.md` §1.4: inicio (el logo se dibuja, tema en vivo, términos de ejemplo), **¿Quién eres?** (nombre y hasta dos ocupaciones), **tu horario** (ya lleno según la ocupación, con un reloj de 24 h que se mueve al cambiar las respuestas), **tu sueño**, **dónde y cómo te mueves**, **tu semana en una frase** (intérprete local, sin IA ni cuota) y **Armando tu semana**: líneas con lo que la app hace de verdad y la revelación de los siete aros. Luego `/entrar` para guardar (cuenta o sin cuenta). Todo se puede saltar ("Omitir", "Personalizar más tarde"), y si se cierra a medias regresa donde se quedó (`aoraa-onboarding`). Al terminar se quitan los datos de demostración y se marca el horario como configurado.
+`/bienvenida` (`src/screens/WelcomeScreen.tsx`) sigue la propuesta de `investigacion-bienvenida-precios-diseno.md` §1.4: inicio (el logo se dibuja, tema en vivo, términos de ejemplo), **¿Quién eres?** (nombre y hasta tres ocupaciones, con buscador sobre un catálogo de más de 70 basado en los grupos de ocupaciones de INEGI, SINCO 2019, en `src/lib/professions.ts`; lo que no está se agrega tal cual, y dicho por voz se eligen las conocidas y la desconocida queda escrita), **tu horario** (ya lleno según la ocupación, con un reloj de 24 h que se mueve al cambiar las respuestas), **tu sueño**, **dónde y cómo te mueves**, **tu semana en una frase** (intérprete local, sin IA ni cuota) y **Armando tu semana**: líneas con lo que la app hace de verdad y la revelación de los siete aros. Luego `/entrar` para guardar (cuenta o sin cuenta). Todo se puede saltar ("Omitir", "Personalizar más tarde"), y si se cierra a medias regresa donde se quedó (`aoraa-onboarding`). Al terminar se quitan los datos de demostración y se marca el horario como configurado.
 
 Pendiente de la propuesta: la pantalla de Google Calendar, la tarjeta previa al permiso de avisos, los enlaces a Términos y Aviso de privacidad reales y la tarjeta "Tu perfil: 3 de 5 listos" en Inicio.
 
@@ -202,13 +202,18 @@ Pendiente de la propuesta: la pantalla de Google Calendar, la tarjeta previa al 
 
 El micrófono es el logo: el aro lleno a la mitad. Con la escucha encendida, el arco sigue el volumen de la voz: en silencio queda un punto, y mientras más fuerte se oye, más se llena. Quieto (apagado), es el logo.
 
-- **Su nombre la despierta:** «Aura». Solo cuenta al **principio de una frase** ("Aura, muéstrame mi calendario"; también "oye, Aura…"). A media plática no hace nada. Tocar el aro equivale a decir «Aura». (Primero fue «ahora», pero es una palabra demasiado común en español.)
+- **Su nombre la despierta:** «Aura» (también "oye, Aura…"), en cualquier parte de lo que oye: es una palabra rara en la plática. Cada «Aura» abre un pedido nuevo, así que se puede llamar una vez tras otra sin esperar ("Aura, modo día, Aura, muéstrame mi semana"), y actúa tras un silencio corto, sin esperar a que el navegador cierre la frase (`src/lib/voice/wake.ts`). Si le hablas mientras contesta, se calla y escucha. Tocar el aro equivale a decir «Aura». (Primero fue «ahora», pero es una palabra demasiado común en español.)
+- **Varios pedidos en una frase:** "cambia a modo noche y muéstrame mi semana". Se parte en "y", "luego", "también" solo si cada pedido empieza con su verbo, así que "el viernes entrego el reporte y el martes voy al dentista" sigue siendo una captura.
 - **Qué hace con lo que sigue** (`src/lib/voice/commands.ts`, sin IA):
+  - Editar una tarea: mover ("mueve el dentista al viernes a las 5", "pásala para mañana", "reprograma el examen al lunes"), posponer ("pospón el examen una hora", "recórrela media hora"), el aviso ("recuérdame el dentista 30 minutos antes", "cambia el recordatorio del examen a 10 minutos") y el nombre ("cambia el nombre del examen a Examen final"). "Muévela", "márcala" hablan de la última tarea mencionada. Todo se deshace con "Aura, deshaz" o el botón.
+  - Contestar sin IA, en voz alta (`src/lib/voice/answers.ts`): cómo vas ("¿estoy bien?"), qué pasa si te saturas, qué sigue, qué tienes un día, cuánto tiempo libre te queda, tu sueño, tus pendientes, "¿me cabe el cine el jueves?", qué puede hacer y consejos cortos (concentrarte, estrés, ánimo, descanso). Otras preguntas de productividad van al asistente de la semana.
+  - Anotar sin preguntar: lo que suena a pendiente ("recuérdame que…", "tengo que…", "hay que…", "apunta…", "no se me olvide…", "pon una tarea…", "tengo cita…", o una frase que empieza con un verbo como "llamar a mamá") va directo a la hoja de captura, sin la frase de mando en el título ("Hacer el inventario de Nova").
+  - Lo que las reglas no entienden lo decide Haiku (acción `aura`, docs/04 §5.6b): si es tarea la anota, si es una orden la hace con las reglas de siempre, si es pregunta de productividad contesta en voz alta, y si no le toca ("dame una receta") lo dice con amabilidad y ofrece algo que sí puede. Mientras piensa, la pastilla dice "Déjame pensarlo…". Sin IA: anota la frase, o dice "Eso no me toca…" o "No entendí bien. Puedo…".
+  - Si habla de la app pero no se entiende ("cámbiale la pantalla"), pregunta "¿Quieres cambiar cómo se ve la app o anotarlo como tarea?" con dos botones; se contesta tocando o diciendo "la primera", "tarea", sin repetir su nombre.
   - Ir a una pantalla: "muéstrame mi calendario", "abre pendientes", "ve a ajustes", "abre apariencia", "mi día", "mañana", "muestra mis pendientes del lunes" (abre ese día).
-  - Cambiar cómo se ve: "cambia la aplicación a tono azul" (azul, rosa, blanco y negro, morado, verde, Aurora, Océano, Atardecer), "modo día", "modo noche", "modo automático".
+  - Cambiar cómo se ve: "cambia la aplicación a tono azul" (azul, rosa, blanco y negro, morado, verde, Aurora, Océano, Atardecer), "modo día", "cámbiale a modo noche", "pon la app en modo oscuro", "modo automático".
   - Borrar: "límpiame mi semana" (hoy y los próximos 6 días), "borra todos los pendientes" (los sin acomodar), "borra todo", "borra la tarea del dentista". Siempre se puede deshacer: "Aura, deshaz" o el botón Deshacer de la pastilla.
   - Marcar hecha: "marca como hecha la práctica de programación", "ya terminé el reporte".
-  - Preguntar: "¿me cabe el cine el jueves?", "qué tengo mañana" → asistente de la semana.
   - "Deja de escuchar" apaga la escucha; "nada" o "cancela" vuelve a esperar.
   - Todo lo demás se captura como tareas (abre la hoja con el texto ya interpretado).
 - **Contesta en voz alta** ("Aquí está tu semana", "Borré 5 tareas de tu semana") con la voz del navegador. Se apaga en Ajustes → Preferencias.
@@ -738,3 +743,27 @@ Resumen de la implementación en la rama `noche-aoraa`. Donde se apartó de lo d
 - La lista «¿Dónde es "Natación"?» al capturar tareas nuevas (docs/06 §2) y la sugerencia de lugares en Inicio.
 - «Mover la siguiente» y «Cambiar transporte» dentro del bloque de traslado que no alcanza.
 - Ajuste «preguntarme antes de usar IA» (§5.3) y horas de silencio configurables (§10).
+
+---
+
+## 18. Rewind de la semana (repaso con gráficas e historias para presumir)
+
+Para que la persona pueda presumir lo productiva que fue su semana, como se presume el tiempo en pantalla. Todo sale de sus datos: tareas con `status: 'completada'`, `sleepLogs` y `profile.sleepTargetMin`. **No se inventa nada:** si una cifra no tiene datos, la pantalla lo dice.
+
+**Lógica** (`src/lib/weekRewind.ts`, sin estado, con pruebas en `weekRewind.test.ts`). `weekRewind({ anchor, tasks, sleepLogs, sleepTargetMin })` devuelve, para la semana de lunes a domingo:
+
+- **Cumplidas por día** y totales: agendadas, cumplidas, minutos de concentración (lo que la persona le dedicó a lo que terminó; en las desatendidas, solo arrancar y retirar, igual que `personMinutes`).
+- **Horas por categoría**, planeadas y cumplidas.
+- **Favorito:** la actividad que se repitió (misma tarea, sin importar mayúsculas ni acentos: «Programar» ×3); si ninguna se repitió, la categoría con más tiempo cumplido.
+- **Mejor día:** el de más tareas cumplidas; en empate, el de más minutos.
+- **Sueño:** una noche cuenta como bien dormida si llega a la meta con 30 min de tolerancia. Veredicto: sin datos, bien, casi (hasta dos noches cortas) o corto. Si registró menos de siete noches, dice «todas las noches que registraste», no «toda la semana».
+- **Semana anterior:** solo si tuvo algo agendado; si no, no hay comparación.
+- **Frase de cierre:** escogida por las cifras, nunca al azar, para que sea la misma al volver.
+
+**Repaso** (`/repaso`). Arriba, la franja del Rewind con el aro y «Ver Rewind» (sin tareas cumplidas, explica cuándo aparece). Luego las tres cifras en una superficie partida por líneas finas y cuatro gráficas: cumplidas por día (barra cumplida en acento sobre la agendada en neutro), horas por categoría (las mismas dos capas), sueño contra la meta (la meta es una línea fina a su altura; las noches cortas van en `warn`) y una tabla contra la semana pasada (pasada, esta y cambio). Cada gráfica tiene su estado vacío. Las cifras van en la letra de lo medido (`measured`). Las barras se hacen con cajas, sin biblioteca.
+
+**Historias** (`src/components/rewind/WeekRewind.tsx`, se abre con `?rewind=1` en la dirección). Pantalla completa, una cifra por pantalla: así fue tu semana, actividades cumplidas, lo que más hiciste, tu mejor día, horas de concentración, tu sueño, la frase de cierre (la única con fondo de acento) y la tarjeta para compartir. El motivo es **el aro de la marca**: la cifra va dentro del aro, que se llena con lo cumplido contra lo planeado; en el sueño, siete aros chicos, uno por noche. Se avanza tocando: el tercio izquierdo regresa y el resto avanza; con teclado, flechas y Esc. No avanzan solas. Arriba, un tramo por pantalla.
+
+**Movimiento.** framer-motion: cada pantalla entra deslizándose 24 px y sus partes suben en cascada; el aro dibuja su arco y la cifra cuenta desde cero. Con `prefers-reduced-motion`, todo se funde sin desplazamiento, el aro aparece lleno y la cifra ya está escrita.
+
+**Tarjeta para compartir** (`src/components/rewind/shareCard.ts`). Una imagen PNG de 1080 × 1920 (tamaño de historia) dibujada en canvas con los tokens del tema activo (claro u oscuro, con el acento del estilo elegido) y las dos letras de la app: el logo, «Mi semana», el aro con las actividades cumplidas, cuatro cifras (concentración, mejor día, lo que más hice, noches bien dormidas) y la frase de cierre. «Compartir» usa Web Share con el archivo cuando el navegador puede (celulares); si no, la descarga. «Descargar» siempre la guarda.

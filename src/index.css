@@ -3,6 +3,7 @@
  * axes: dark/grotesk-sans/brand-accent · posture: restrained · contrast: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P2 H- E2 S2 R1 V2 · weakest: R, the ring is the brand, so the reading sits inside it in the measured face instead of a new device */
 /* Hallmark · waive 26b · the shared Button styles disabled at src/components/ui/Button.tsx:52 · the home screen's only control that can be disabled is that Button */
+/* Hallmark · answered · rewind (/repaso, ?rewind=1): app screen in the same Console faces, signature the week's figures inside the brand ring one per screen, closing on a story-size card drawn from these tokens · states: no week, nothing done, no sleep logged, no last week, full · motion: framer-motion, opacity only under reduced motion */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
