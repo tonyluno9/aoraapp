@@ -29,7 +29,18 @@ export type VoiceIntent =
    * de la que se habló. `dateISO` es el día (AAAA-MM-DD) y `timeMin` la hora; falta uno u otro
    * cuando no se dijo (se conserva el de la tarea).
    */
-  | { kind: 'move'; query: string; dateISO: string | null; timeMin: number | null }
+  | {
+      kind: 'move'
+      query: string
+      dateISO: string | null
+      timeMin: number | null
+      /** "En la tarde": se busca hueco en esa parte del día (no una hora fija). */
+      part?: DayPart
+      /** "Después del entrenamiento": empieza cuando termina eso. */
+      after?: string
+      /** "Pon la lavadora mañana": si no hay tarea con ese nombre, es algo nuevo que anotar. */
+      captureIfMissing?: string
+    }
   /** "Pospón el examen una hora", "recórrela 30 minutos". */
   | { kind: 'postpone'; query: string; minutes: number }
   /** "Recuérdame el dentista 30 minutos antes", "cambia el recordatorio del examen a 10 minutos". */
@@ -185,7 +196,7 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   const moveDay = moveDayIntent(folded, now)
   if (moveDay) return moveDay
 
-  const edit = renameIntent(text) ?? reminderIntent(folded) ?? postponeIntent(folded) ?? moveIntent(folded, now)
+  const edit = renameIntent(text) ?? reminderIntent(folded) ?? postponeIntent(folded) ?? moveIntent(folded, now, text)
   if (edit) return edit
 
   const complete = /^(?:marca(?:me|la|lo)?|pon(?:me|la|lo)?|tacha(?:me|la|lo)?)\s+(?:como\s+)?(?:hecha|hecho|terminada|terminado|lista|listo)\s*(?:la tarea\s+|la\s+|el\s+|lo de\s+)?(.*)$/.exec(folded) ??
@@ -309,7 +320,7 @@ const TASK_SHAPE = /^(?:\w+(?:ar|er|ir)(?:le|la|lo|les|me)?|ir|ver)\s/
 
 /** Verbos con los que empieza un pedido: así se sabe que "y muéstrame…" es otro pedido. */
 const COMMAND_START =
-  /^(?:muestra\w*|ensena\w*|abre\w*|ve|vete|vamos|llevame|regresa|vuelve|cambia\w*|pon\w*|pasa\w*|usa|activa|borra\w*|elimina\w*|quita\w*|limpia\w*|vacia\w*|mueve\w*|muevela|muevelo|recorre\w*|reprograma\w*|reagenda\w*|pospon\w*|aplaza\w*|adelanta\w*|atrasa\w*|marca\w*|tacha\w*|recuerda\w*|avisa\w*|renombra\w*|deshaz\w*|anota\w*|agrega\w*|agenda\w*|apunta\w*|modo|que|como|cuanto|cuantas|dime|deja)\b/
+  /^(?:muestra\w*|ensena\w*|abre\w*|ve|vete|vamos|llevame|regresa|vuelve|cambia\w*|pon\w*|pasa\w*|usa|activa|borra\w*|elimina\w*|quita\w*|limpia\w*|vacia\w*|mueve\w*|muevela|muevelo|recorre\w*|reprograma\w*|reagenda\w*|pospon\w*|aplaza\w*|adelanta\w*|atrasa\w*|marca\w*|tacha\w*|recuerda\w*|avisa\w*|renombra\w*|deshaz\w*|anota\w*|agrega\w*|agenda\w*|apunta\w*|modo|color|tema|tono|que|como|cuanto|cuantas|dime|deja)\b/
 
 const SPLIT_RE = /\s*,?\s+(?:y luego|y después|y despues|luego|después|despues|y también|y tambien|también|tambien|y)\s+/i
 
@@ -355,7 +366,7 @@ export function parseVoiceCommands(raw: string, now: Date = new Date()): VoiceIn
 
 /** Verbos de mover (con sus formas "muévela", "pásalo", "recórreme"…), ya sin acentos. */
 const MOVE_VERB =
-  /^(?:mueve|muevela|muevelo|mueveme|pasa|pasala|pasalo|pasame|recorre|recorrela|recorrelo|recorreme|reprograma|reprogramala|reprogramalo|reagenda|reagendala|reagendalo|cambia|cambiala|cambialo|cambiame|adelanta|adelantala|adelantalo|lleva|llevala|llevalo|manda|mandala|mandalo|agenda|agendala|agendalo|programa|programala|programalo|ponla|ponlo|deja|dejala|dejalo)\s+/
+  /^(?:mueve|muevela|muevelo|mueveme|pasa|pasala|pasalo|pasame|recorre|recorrela|recorrelo|recorreme|reprograma|reprogramala|reprogramalo|reagenda|reagendala|reagendalo|cambia|cambiala|cambialo|cambiame|adelanta|adelantala|adelantalo|lleva|llevala|llevalo|manda|mandala|mandalo|agenda|agendala|agendalo|programa|programala|programalo|ponla|ponlo|pon|ponme|deja|dejala|dejalo)\s+/
 const POSTPONE_VERB =
   /^(?:pospon|posponla|posponlo|posponme|posponer|aplaza|aplazala|aplazalo|retrasa|retrasala|retrasalo|atrasa|atrasala|atrasalo|recorre|recorrela|recorrelo|dame)\s+/
 /** "La", "lo", "me" al final del verbo: habla de la última tarea ("muévela al viernes"). */
@@ -419,7 +430,7 @@ function moveDayIntent(folded: string, now: Date): VoiceIntent | null {
   return null
 }
 
-function moveIntent(folded: string, now: Date): VoiceIntent | null {
+function moveIntent(folded: string, now: Date, text: string = folded): VoiceIntent | null {
   const verb = MOVE_VERB.exec(folded)
   if (!verb) return null
   const verbWord = verb[0].trim()
@@ -435,7 +446,22 @@ function moveIntent(folded: string, now: Date): VoiceIntent | null {
     const query = taskQuery(words.slice(0, index).join(' '))
     // "Cámbiala…" sin nombre habla de la última tarea; "cambia a las 5" sin nombre no es mover.
     if (!query && !PRONOUN_VERB.test(verbWord) && !/^(?:mueve|pasa|recorre|reprograma|reagenda|adelanta)/.test(verbWord)) return null
-    return { kind: 'move', query, dateISO: day ? dayKey(day.date) : null, timeMin: time }
+    // "Pon una tarea…", "ponme un recordatorio…": con "un/una" es algo nuevo, no una que ya existe.
+    if (/^pon(?:me)?$/.test(verbWord) && /^(?:una?|unos|unas)\b/.test(words.slice(0, index).join(' '))) return null
+    // "En la tarde" sin "a las…" no es una hora fija: se busca hueco en esa parte del día.
+    const partMatch = /\b(?:en|por) la (manana|tarde|noche)\b/.exec(target)
+    const vague = partMatch && !/\ba las?\s/.test(target)
+    const after = /\bdespues (?:del?|de la) (.+)$/.exec(target)?.[1]?.trim()
+    return {
+      kind: 'move',
+      query,
+      dateISO: day ? dayKey(day.date) : null,
+      timeMin: vague ? null : time,
+      ...(vague ? { part: partMatch[1] as DayPart } : {}),
+      ...(after ? { after } : {}),
+      // "Pon…" también es como se pide algo nuevo ("pon la lavadora mañana").
+      ...(/^pon(?:me)?$/.test(verbWord) ? { captureIfMissing: captureText(text.replace(/^\s*pon(?:me)?\s+/i, '')) } : {}),
+    }
   }
   return null
 }

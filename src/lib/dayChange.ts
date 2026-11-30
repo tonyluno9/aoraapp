@@ -1,6 +1,6 @@
 import { planContextFrom, useAppStore } from '@/store/useAppStore'
 import { dayKey, formatTime, minutesOfDay, toDate } from './dates'
-import { planCaptured, type PlanContext } from './scheduler'
+import { findPresenceClash, planCaptured, type PlanContext } from './scheduler'
 import type { DayConstraint, ProfileUpdate, Task } from './types'
 
 /**
@@ -151,4 +151,57 @@ export function moveDayTasks(fromISO: string, toISO: string): { moved: MovedTask
       for (const [id, old] of previous) current.updateTask(id, old)
     },
   }
+}
+
+const PART_WINDOW: Record<'manana' | 'tarde' | 'noche', [number, number]> = {
+  manana: [7 * 60, 12 * 60],
+  tarde: [12 * 60, 19 * 60],
+  noche: [19 * 60, 23 * 60],
+}
+
+/**
+ * El primer hueco de ese día para la tarea que no choque con su horario, sus bloques fijos ni
+ * otras tareas: en una parte del día ("en la tarde"), después de algo ("después del
+ * entrenamiento") o a la misma hora si cabe. Si nada cabe, la primera hora posible (con aviso).
+ */
+export function findSlot(
+  task: Task,
+  day: Date,
+  state: { tasks: Task[]; availability: import('./types').Availability },
+  options: { part?: 'manana' | 'tarde' | 'noche'; after?: string; prefer?: number | null } = {},
+): Date {
+  const others = state.tasks.filter((other) => other.id !== task.id && other.status !== 'completada')
+  const weekday = day.getDay()
+  let [from, to] = options.part ? PART_WINDOW[options.part] : [state.availability.startMin ?? 7 * 60, state.availability.endMin ?? 22 * 60]
+  // "Después del entrenamiento": cuando termina ese bloque fijo o esa tarea de ese día.
+  if (options.after) {
+    const wanted = options.after.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    const block = state.availability.fixedBlocks.find(
+      (item) => item.days.includes(weekday) && wanted.includes(item.label.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().split(' ')[0]),
+    )
+    const sameDay = others.find(
+      (other) => other.scheduledAt && dayKey(other.scheduledAt) === dayKey(day) && wanted.includes(other.title.toLowerCase().split(' ')[0]),
+    )
+    const end = block ? block.endMin : sameDay ? minutesOfDay(sameDay.scheduledAt as string) + sameDay.durationMin : null
+    if (end !== null) {
+      from = Math.max(from, end)
+      to = Math.max(to, from + task.durationMin)
+    }
+  }
+  const fits = (minutes: number) =>
+    !findPresenceClash(
+      { scheduledAt: new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60).toISOString(), durationMin: task.durationMin, attendance: task.attendance, setupMin: task.setupMin, teardownMin: task.teardownMin },
+      others,
+      state.availability,
+    )
+  const at = (minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60)
+  if (options.prefer !== null && options.prefer !== undefined && fits(options.prefer)) return at(options.prefer)
+  for (let minutes = from; minutes + task.durationMin <= Math.max(to, from + task.durationMin); minutes += 15) {
+    if (fits(minutes)) return at(minutes)
+  }
+  // Nada cabe en esa ventana: el resto del día, y si tampoco, el inicio de la ventana.
+  for (let minutes = to; minutes + task.durationMin <= 23 * 60; minutes += 15) {
+    if (fits(minutes)) return at(minutes)
+  }
+  return at(options.prefer ?? from)
 }

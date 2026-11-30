@@ -20,7 +20,7 @@ import { AssistantResult } from '@/components/assistant/AssistantResult'
 import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
 import { findPresenceClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
-import { atMinutes, formatTime, startOfDay, toDate } from '@/lib/dates'
+import { atMinutes, dayKey, formatTime, startOfDay, toDate } from '@/lib/dates'
 import type { Task } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { speakLine } from '@/lib/voice/speak'
@@ -276,15 +276,28 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     // encima. Las demás se acomodan una por una: si la persona dijo un día ("mañana
     // entregar…"), se busca hueco desde ese día y no antes. Las secuencias ("lo imprimo y
     // luego lo entrego") van después de la anterior.
-    const result = planCaptured(
-      parsed.map((item) => ({
-        task: asTask(item),
-        preferredDay: item.preferredDay,
-        afterId: routed.afterIds[item.id],
-      })),
-      tasks,
-      planContextFrom({ ...state, ...preview }, now),
+    // "El sábado no puedo, tengo torneo": el torneo es la razón de bloquear el sábado, así que va
+    // ese día aunque el día quede cerrado para lo demás.
+    const blocked = new Set(
+      analyzed.profileUpdates.flatMap((update) => (update.kind === 'bloqueo-dia' ? [update.date] : [])),
     )
+    const onBlockedDay = (item: ParsedTask) => {
+      const when = item.scheduledAt ?? item.preferredDay
+      return Boolean(when) && blocked.has(dayKey(when as string))
+    }
+    const context = planContextFrom({ ...state, ...preview }, now)
+    const toPlan = (items: ParsedTask[], ctx: typeof context) =>
+      planCaptured(
+        items.map((item) => ({ task: asTask(item), preferredDay: item.preferredDay, afterId: routed.afterIds[item.id] })),
+        tasks,
+        ctx,
+      )
+    const regular = toPlan(parsed.filter((item) => !onBlockedDay(item)), context)
+    const reasons = toPlan(parsed.filter(onBlockedDay), planContextFrom(state, now))
+    const result = {
+      placements: [...regular.placements, ...reasons.placements],
+      conflicts: [...regular.conflicts, ...reasons.conflicts],
+    }
 
     setDrafts(
       parsed.map((item) => {
@@ -456,6 +469,12 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       locationReminders: before.locationReminders,
       availability: before.availability,
     }
+    // Primero el cambio del día ("el sábado no puedo, tengo torneo"): lo que ya tenía y quedó
+    // fuera se re-acomoda; después se agregan las tareas nuevas, que sí van ese día (el torneo).
+    const updates = analysis?.profileUpdates ?? []
+    const changesDay = updates.some((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')
+    const dayChange = changesDay ? applyDayChange(updates) : null
+    if (!changesDay && updates.length > 0) applyProfileUpdates(updates)
     const created: string[] = []
     for (const draft of drafts) {
       const task = addTask({
@@ -478,11 +497,6 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       })
       created.push(task.id)
     }
-    const updates = analysis?.profileUpdates ?? []
-    // Si cambia un día ("hoy me levanto a las 10"), lo que quedó fuera se vuelve a acomodar solo.
-    const changesDay = updates.some((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')
-    const dayChange = changesDay ? applyDayChange(updates) : null
-    if (!changesDay && updates.length > 0) applyProfileUpdates(updates)
     const moved = dayChange?.moved.length ?? 0
     const count = drafts.length
     stopEditListening()

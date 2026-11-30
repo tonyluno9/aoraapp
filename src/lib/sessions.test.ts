@@ -32,3 +32,23 @@ describe('sesiones de estudio y trabajo', () => {
     expect(shouldSplit(task({ title: 'Terminar ensayo de historia', durationMin: 180 }))).toBe(true)
   })
 })
+
+describe('lo que ya está en su horario no se duplica', () => {
+  const blocks = [
+    { label: 'Entrenamiento', days: [2, 4], startMin: 1020, endMin: 1140 },
+    { label: 'Trabajo en la tienda', days: [6], startMin: 540, endMin: 900 },
+  ]
+  it('quita el entrenamiento del martes a las 5 y el trabajo del sábado, deja lo demás', async () => {
+    const { dropFixedDuplicates } = await import('./sessions')
+    const at = (d: number, h: number) => new Date(2026, 10, 30 + d, h, 0).toISOString()
+    const items = [
+      task({ title: 'Entrenamiento', scheduledAt: at(1, 17) }),
+      task({ title: 'Trabajo en la tienda', scheduledAt: at(5, 9) }),
+      task({ title: 'Entrenamiento extra', scheduledAt: at(3, 7) }),
+      task({ title: 'Examen de contabilidad', preferredDay: at(4, 0) }),
+    ]
+    const { kept, dropped } = dropFixedDuplicates(items, blocks)
+    expect(dropped.map((item) => item.title)).toEqual(['Entrenamiento', 'Trabajo en la tienda'])
+    expect(kept.map((item) => item.title)).toEqual(['Entrenamiento extra', 'Examen de contabilidad'])
+  })
+})

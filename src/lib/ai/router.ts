@@ -251,6 +251,19 @@ export interface CaptureOptions {
   clarification?: { question: string; answer: string; original: string }
 }
 
+const WEEKDAY_NAME = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
+
+/**
+ * "El sábado no puedo, tengo torneo": la regla se queda con "el sábado no puedo" y a Haiku le
+ * llega "tengo torneo" sin el día (y pregunta cuándo). Se le pega el día de lo que se quitó.
+ */
+function withDayHint(rest: string, updates: Array<{ kind: string; date?: string }>): string {
+  const dated = updates.find((update) => (update.kind === 'bloqueo-dia' || update.kind === 'disponibilidad-dia') && update.date)
+  if (!dated?.date || /\b(?:hoy|ma[nñ]ana|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\b/i.test(rest)) return rest
+  const day = new Date(`${dated.date}T12:00:00`)
+  return `${rest} (el ${WEEKDAY_NAME[day.getDay()]} ${day.getDate()})`
+}
+
 export async function routeCapture(text: string, deps: RouterDeps, options: CaptureOptions = {}): Promise<CaptureOutcome> {
   const now = deps.now ?? new Date()
   const answering = Boolean(options.clarification)
@@ -297,7 +310,7 @@ export async function routeCapture(text: string, deps: RouterDeps, options: Capt
 
   const sourceText = answering
     ? `${options.clarification!.original}\nRespuesta a "${options.clarification!.question}": ${options.clarification!.answer}`.slice(0, AI_MAX_TEXT_CHARS)
-    : decision.profile.rest || text
+    : withDayHint(decision.profile.rest || text, decision.profile.updates)
   const call = deps.call ?? callAI
   const { context, agenda } = buildContext(deps.state, now, action, deps.travelLookup)
 

@@ -60,3 +60,34 @@ export function splitLongTasks(tasks: ParsedTask[], now: Date, sessionMin: numbe
     })
   })
 }
+
+/**
+ * Lo que ya está en su horario fijo no se agenda otra vez: en la bienvenida la persona repite su
+ * rutina ("mañana tengo entrenamiento a las 5", "el sábado trabajo en la tienda de 9 a 3") y ya la
+ * dio como bloque. Se reconoce por el nombre parecido, el día y una hora cercana (si la dijo).
+ */
+export function dropFixedDuplicates<T extends Pick<ParsedTask, 'title' | 'scheduledAt' | 'preferredDay'>>(
+  items: T[],
+  blocks: Array<{ label: string; days: number[]; startMin: number; endMin: number }>,
+): { kept: T[]; dropped: T[] } {
+  const words = (text: string) =>
+    fold(text)
+      .split(/[^a-z0-9]+/)
+      .filter((word) => word.length >= 4 && !/^(?:para|tengo|clase|clases)$/.test(word))
+  const kept: T[] = []
+  const dropped: T[] = []
+  for (const item of items) {
+    const when = item.scheduledAt ?? item.preferredDay
+    const date = when ? toDate(when) : null
+    const minutes = item.scheduledAt && date ? date.getHours() * 60 + date.getMinutes() : null
+    const itemWords = words(item.title)
+    const same = blocks.some((block) => {
+      if (date && !block.days.includes(date.getDay())) return false
+      if (minutes !== null && (minutes < block.startMin - 60 || minutes > block.endMin)) return false
+      const blockWords = words(block.label)
+      return blockWords.length > 0 && blockWords.every((word) => itemWords.some((other) => other.startsWith(word.slice(0, 6)) || word.startsWith(other.slice(0, 6))))
+    })
+    ;(same && date ? dropped : kept).push(item)
+  }
+  return { kept, dropped }
+}

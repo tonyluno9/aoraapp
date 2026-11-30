@@ -279,9 +279,15 @@ export function interpretToCapture(result: InterpretResult, ctx: ConvertContext)
       preferredDay = dayDate.toISOString()
     }
     if (item.deadline) {
-      const [deadlineDay, deadlineTime = '23:59'] = item.deadline.split('T')
-      const parsed = localDate(deadlineDay, deadlineTime.slice(0, 5))
+      const [deadlineDay, rawTime = '23:59'] = item.deadline.split('T')
+      // "Para el miércoles" a las 00:00 es el final de ese día, no su primer minuto.
+      const deadlineTime = rawTime.slice(0, 5) === '00:00' ? '23:59' : rawTime.slice(0, 5)
+      const parsed = localDate(deadlineDay, deadlineTime)
       if (parsed) deadline = parsed.toISOString()
+    }
+    // Una fecha límite antes del día en que va no deja acomodarla: llega hasta el final de ese día.
+    if (deadline && dayDate && new Date(deadline).getTime() < atMinutes(dayDate, 23 * 60 + 59).getTime() && !scheduledAt) {
+      deadline = atMinutes(dayDate, 23 * 60 + 59).toISOString()
     }
     if (!deadline && dayDate) deadline = atMinutes(dayDate, 23 * 60 + 59).toISOString()
     // Las fechas de la IA nunca van al pasado lejano (el servidor ya lo valida; doble red).

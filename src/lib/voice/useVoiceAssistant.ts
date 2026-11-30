@@ -15,7 +15,7 @@ import { speak, stopSpeaking } from './speak'
 import { isSpeaking } from './speechLevel'
 import { RequestGate, splitWakes } from './wake'
 import { playCue } from '../sounds'
-import { applyDayChange, describeDayChange, moveDayTasks } from '../dayChange'
+import { applyDayChange, describeDayChange, findSlot, moveDayTasks } from '../dayChange'
 import { describeProfileUpdate } from '../profile'
 
 /** Tras «Aura» sin pedido, cuánto espera antes de volver a esperar su nombre. */
@@ -168,7 +168,15 @@ export function useVoiceAssistant(): void {
       case 'move':
       case 'postpone': {
         const found = resolveTask(store.tasks, intent.query)
-        if (!found) return notFound(intent.query)
+        if (!found) {
+          // "Pon la lavadora mañana": no había tarea con ese nombre, así que es algo nuevo.
+          if (intent.kind === 'move' && intent.captureIfMissing) {
+            playCue('oido')
+            startCapture({ mode: 'texto', text: intent.captureIfMissing, autorun: true })
+            return null
+          }
+          return notFound(intent.query)
+        }
         rememberTask(found.id)
         const before = found.scheduledAt
         const base = before ? toDate(before) : null
@@ -177,8 +185,15 @@ export function useVoiceAssistant(): void {
           at = new Date((base ?? new Date()).getTime() + intent.minutes * 60000)
         } else {
           const day = intent.dateISO ? toDate(`${intent.dateISO}T00:00:00`) : startOfDay(base ?? new Date())
-          const minutes = intent.timeMin ?? (base ? base.getHours() * 60 + base.getMinutes() : 9 * 60)
-          at = atMinutes(day, minutes)
+          if (intent.timeMin !== null) {
+            // Una hora dicha se respeta tal cual.
+            at = atMinutes(day, intent.timeMin)
+          } else {
+            // "En la tarde", "después del entrenamiento" o solo el día: el primer hueco que no
+            // choque con su horario, sus bloques ni otras tareas.
+            const same = base ? base.getHours() * 60 + base.getMinutes() : 9 * 60
+            at = findSlot(found, day, store, { part: intent.part, after: intent.after, prefer: intent.part || intent.after ? null : same })
+          }
         }
         store.moveTask(found.id, at.toISOString())
         rememberUndo(() => {

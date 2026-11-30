@@ -150,3 +150,19 @@ describe('extractWake con horas', () => {
     expect(extractWake('Oye Aura, modo día').rest).toBe('modo día')
   })
 })
+
+describe('mover con parte del día o después de algo', () => {
+  it('"pon el inventario el jueves en la tarde después del entrenamiento" busca hueco, no las 16:00 fijas', () => {
+    expect(parseVoiceCommand('pon el inventario el jueves en la tarde después del entrenamiento', NOW)).toMatchObject({
+      kind: 'move',
+      query: 'inventario',
+      timeMin: null,
+      part: 'tarde',
+      after: 'entrenamiento',
+    })
+    // Con hora dicha, la hora manda.
+    expect(parseVoiceCommand('pon el inventario el jueves a las 7 de la tarde', NOW)).toMatchObject({ kind: 'move', timeMin: 19 * 60 })
+    // "Pon una tarea…" es algo nuevo.
+    expect(parseVoiceCommand('pon una tarea para el viernes', NOW).kind).toBe('capture')
+  })
+})

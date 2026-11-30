@@ -136,6 +136,24 @@ const CATEGORY_KEYWORDS: Array<[Category, string[]]> = [
       'pedido',
       'factura',
       'cotizacion',
+      // Negocio propio, ventas y dar clases o asesorías (personas de las pruebas nocturnas).
+      'negocio',
+      'clientes',
+      'pedidos',
+      'ventas',
+      'venta',
+      'inventario',
+      'proveedor',
+      'proveedores',
+      'cobrar',
+      'cobranza',
+      'facturas',
+      'empresa',
+      'asesoria',
+      'asesorias',
+      'calificar',
+      'alumnos',
+      'planeacion',
     ],
   ],
   [
@@ -151,6 +169,18 @@ const CATEGORY_KEYWORDS: Array<[Category, string[]]> = [
 const DURATION_BY_VERB: Array<[string, number]> = [
   ['estudiar', 120],
   ['examen', 120],
+  // Eventos que no son de media hora.
+  ['boda', 300],
+  ['fiesta', 180],
+  ['cumpleanos', 180],
+  ['concierto', 180],
+  ['cine', 150],
+  ['partido', 120],
+  ['inventario', 120],
+  ['comida', 90],
+  ['cena', 90],
+  ['asesoria', 60],
+  ['clase', 60],
   ['entrenamiento', 90],
   ['entrenar', 90],
   ['gimnasio', 90],
@@ -537,7 +567,7 @@ function cleanTitle(text: string): string {
   // ("junta con mi jefe de [una hora]", "el reporte de Cálculo y el").
   // También las muletillas del dictado al final: "Hacer videos para tiktok ah".
   // …y lo que queda de "unas 6 horas antes" cuando se quita la duración ("Estudiar unas antes").
-  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o|ah+|eh+|mm+|este|o sea|pues|unas?|unos?|como|antes|aprox|aproximadamente|mas o menos)$/i
+  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o|ah+|eh+|mm+|este|o sea|pues|unas?|unos?|como|antes|aprox|aproximadamente|mas o menos|esta semana|este mes|hoy mismo|cuanto antes)$/i
   // Un "de" que quedó en medio al quitar la duración ("impresión 3D de [8 horas] para Juan").
   title = title.replace(/\s+(?:de|del|durante)\s+(?=(?:para|con|y)\b)/gi, ' ')
   let trimmed = title
@@ -639,6 +669,10 @@ function splitRunOn(piece: string): string[] {
   return result
 }
 
+/** Un día dicho en la frase ("el miércoles", "mañana", "hoy"), con su artículo. */
+const DAY_PHRASE =
+  /\b(?:hoy|pasado\s+ma[nñ]ana|ma[nñ]ana|(?:el\s+|este\s+|el\s+pr[oó]ximo\s+)?(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo))\b/i
+
 function splitFragments(text: string): string[] {
   // Un punto o signo entre palabras cierra una tarea ("trabajo.Desde las 3…", "reporte. tengo
   // junta…"). Los números no se tocan ("1.5 horas", "3.30").
@@ -658,6 +692,14 @@ function splitFragments(text: string): string[] {
     const words = piece.split(/\s+/).length
     if (merged.length > 0 && (words < 2 || (joinedByY && !startsNewTask(piece)))) {
       merged[merged.length - 1] = `${merged[merged.length - 1]} y ${piece}`
+      continue
+    }
+    // "El miércoles mando los pedidos y contesto mensajes": la segunda, sin día propio, es del
+    // mismo día que la anterior.
+    const previous = merged[merged.length - 1]
+    const previousDay = joinedByY && previous ? DAY_PHRASE.exec(previous.replace(/\b(?:de|en|por)\s+la\s+ma[nñ]ana\b/gi, ' ')) : null
+    if (previousDay && !DAY_PHRASE.test(piece.replace(/\b(?:de|en|por)\s+la\s+ma[nñ]ana\b/gi, ' '))) {
+      merged.push(`${piece} ${previousDay[0]}`)
       continue
     }
     merged.push(piece)
