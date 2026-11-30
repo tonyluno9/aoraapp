@@ -222,6 +222,11 @@ export function WelcomeScreen() {
   const build = () => {
     // Si vuelve de "Ajustar", lo que se creó antes no se duplica.
     if (created.current.length) removeTasks(created.current)
+    // Si recargó la página después de armar, lo de antes sigue guardado: no se duplica.
+    else {
+      const previous = useAppStore.getState().pendingPhrase?.taskIds ?? []
+      if (previous.length) removeTasks(previous)
+    }
     created.current = []
     const occupation = draft.professions.length
       ? draft.professions.join(' y ')

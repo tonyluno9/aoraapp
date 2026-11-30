@@ -562,6 +562,14 @@ function dayChangeIntent(text: string, now: Date): VoiceIntent | null {
   return { kind: 'day-change', updates }
 }
 
+/**
+ * Un consejo (estrés, enfoque, ánimo, descanso) lo da Haiku con los datos de su semana: sabe que
+ * el examen es el jueves. Sin IA, el consejo de siempre.
+ */
+function advice(local: VoiceIntent): VoiceIntent {
+  return local.kind === 'answer' ? { kind: 'ai', text: local.text, fallback: local } : local
+}
+
 /** La pregunta, si se contesta con los datos de la app; si no, null (la IA o "no me toca"). */
 function answerIntent(text: string, folded: string, now: Date): VoiceIntent | null {
   // "Mi mañana", "la tarde", "esta noche": una parte del día. "Mi mañana" no es "mañana" (el día
@@ -580,7 +588,7 @@ function answerIntent(text: string, folded: string, now: Date): VoiceIntent | nu
   if (/\b(?:que puedes hacer|que sabes hacer|en que me (?:ayudas|puedes ayudar)|que haces|como funcionas|que te puedo (?:pedir|decir)|comandos)\b/.test(folded) || folded === 'ayuda') {
     return answer('ayuda')
   }
-  if (/\b(?:me cabe|cabe|me da tiempo|alcanzo a|tengo tiempo (?:de|para))\b/.test(folded)) return answer('cabe')
+  if (/\b(?:me cabe|cabe|me da tiempo|alcanzo a|tengo tiempo (?:de|para))\b/.test(folded)) return answer('cabe', true)
   if (/\b(?:que pasa si|si me|que hago si|y si)\b.*\b(?:saturo|satura|sobrecargo|paso|alcanza|alcanzo|da tiempo)\b|\bque es la sobrecarga\b/.test(folded)) {
     return answer('sobrecarga')
   }
@@ -597,10 +605,10 @@ function answerIntent(text: string, folded: string, now: Date): VoiceIntent | nu
   }
   // "¿Cómo está mi tarde?", "¿cómo viene mi mañana?", "¿qué tal la noche?".
   if (part && /\b(?:como|que tal)\b/.test(folded)) return answer('dia', true)
-  if (/\b(?:concentr\w*|enfoc\w*|distra\w*)\b/.test(folded)) return answer('consejo-enfoque')
-  if (/\b(?:estres\w*|ansie\w*|abrumad\w*|agobiad\w*|presion\w*)\b/.test(folded)) return answer('consejo-estres')
-  if (/\b(?:procrastin\w*|flojera|no tengo ganas|motivac\w*|desmotiv\w*)\b/.test(folded)) return answer('consejo-animo')
-  if (/\b(?:cansad\w*|agotad\w*|descans\w*)\b/.test(folded)) return answer('consejo-descanso')
+  if (/\b(?:concentr\w*|enfoc\w*|distra\w*)\b/.test(folded)) return advice(answer('consejo-enfoque'))
+  if (/\b(?:estres\w*|ansie\w*|abrumad\w*|agobiad\w*|presion\w*)\b/.test(folded)) return advice(answer('consejo-estres'))
+  if (/\b(?:procrastin\w*|flojera|no tengo ganas|motivac\w*|desmotiv\w*)\b/.test(folded)) return advice(answer('consejo-animo'))
+  if (/\b(?:cansad\w*|agotad\w*|descans\w*)\b/.test(folded)) return advice(answer('consejo-descanso'))
   if (/\b(?:como voy|como estoy|estoy bien|voy bien|como va (?:mi |la )?semana|como me ves|saturad\w*|muy cargad\w*|ocupad\w*|sobrecargad\w*)\b/.test(folded)) {
     return answer('estado')
   }

@@ -1,3 +1,4 @@
+import { splitLongTasks } from './sessions'
 import type { FixedBlock, PlaceKind, Task, TransportModeId } from './types'
 import { DAY_INITIAL, minutesToClock } from './dates'
 import { analyzePhrase, type ParsedTask } from './parser'
@@ -231,7 +232,8 @@ export function planPhrase(phrase: string, existing: Task[], ctx: PlanContext, n
 
 /** Acomoda tareas ya interpretadas (por el intérprete local o por Haiku) con el planeador. */
 export function planParsed(items: ParsedTask[], existing: Task[], ctx: PlanContext, now: Date): Array<Omit<Task, 'id'>> {
-  const analysis = { tasks: items }
+  // Lo largo (estudiar 6 horas) va en sesiones repartidas antes de la fecha límite.
+  const analysis = { tasks: splitLongTasks(items, now, ctx.profile?.focusBlockMin) }
   const asTask = (item: ParsedTask): Task => ({
     id: item.id,
     title: item.title,

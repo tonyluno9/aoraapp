@@ -516,6 +516,10 @@ function cleanTitle(text: string): string {
     .replace(/^voy a la\b/i, 'ir a la')
     .replace(/^voy a\b/i, 'ir a')
     .replace(/^ire al\b/i, 'ir al')
+    // "Entrego el ensayo" → "Entregar el ensayo": el título empieza con el verbo en infinitivo.
+    .replace(/^(entreg|llev|compr|pag|termin|present|mand|llam|lav|limpi|prepar|cocin)o\b/i, (_, stem: string) => `${stem}ar`)
+    .replace(/^recojo\b/i, 'recoger')
+    .replace(/^hago\b/i, 'hacer')
 
   let changed = true
   while (changed) {
@@ -532,7 +536,8 @@ function cleanTitle(text: string): string {
   // Conectores que quedan colgando al final cuando se quitó la hora, el día o la duración
   // ("junta con mi jefe de [una hora]", "el reporte de Cálculo y el").
   // También las muletillas del dictado al final: "Hacer videos para tiktok ah".
-  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o|ah+|eh+|mm+|este|o sea|pues)$/i
+  // …y lo que queda de "unas 6 horas antes" cuando se quita la duración ("Estudiar unas antes").
+  const TRAILING = /[\s,;.]+$|\s+(?:de|del|por|durante|para|a|al|en|con|la|el|los|las|y|e|o|ah+|eh+|mm+|este|o sea|pues|unas?|unos?|como|antes|aprox|aproximadamente|mas o menos)$/i
   // Un "de" que quedó en medio al quitar la duración ("impresión 3D de [8 horas] para Juan").
   title = title.replace(/\s+(?:de|del|durante)\s+(?=(?:para|con|y)\b)/gi, ' ')
   let trimmed = title
@@ -1187,7 +1192,7 @@ function parseTaskFragment(
  */
 /** Arranques típicos de una frase que solo aclara cuánto dura lo anterior. */
 const DURATION_LEAD =
-  /^(?:y\s+)?(?:son|es|serian|seran|dura|duran|tarda|tardan|lleva|llevan|toma|toman|como|aproximadamente|aprox|mas o menos|unas?)\b/
+  /^(?:y\s+)?(?:son|es|serian|seran|dura|duran|tarda|tardan|lleva|llevan|toma|toman|como|aproximadamente|aprox|mas o menos|unas?|(?:me|le|nos)\s+(?:falta|faltan|queda|quedan))\b/
 
 /**
  * Si el fragmento solo dice una duración ("son 8 horas de impresión", "dura como 2 horas"),

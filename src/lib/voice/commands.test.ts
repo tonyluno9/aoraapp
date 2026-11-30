@@ -83,7 +83,7 @@ describe('parseVoiceCommand', () => {
     expect(parseVoiceCommand('qué sigue', NOW)).toMatchObject({ kind: 'answer', topic: 'siguiente' })
     expect(parseVoiceCommand('¿cuánto tiempo libre tengo hoy?', NOW)).toMatchObject({ kind: 'answer', topic: 'libre' })
     expect(parseVoiceCommand('¿qué puedes hacer?', NOW)).toMatchObject({ kind: 'answer', topic: 'ayuda' })
-    expect(parseVoiceCommand('¿cómo me concentro mejor?', NOW)).toMatchObject({ kind: 'answer', topic: 'consejo-enfoque' })
+    expect(parseVoiceCommand('¿cómo me concentro mejor?', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'answer', topic: 'consejo-enfoque' } })
   })
 
   it('lo que no es de su trabajo va a Haiku; sin IA, lo dice ella', () => {
@@ -112,7 +112,7 @@ describe('parseVoiceCommand', () => {
 
   it('lo que no se entiende ni parece tarea lo decide Haiku (sin IA, se anota)', () => {
     expect(parseVoiceCommand('inventario de Nova', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'capture' } })
-    expect(parseVoiceCommand('estoy muy cansado', NOW)).toMatchObject({ kind: 'answer', topic: 'consejo-descanso' })
+    expect(parseVoiceCommand('estoy muy cansado', NOW)).toMatchObject({ kind: 'ai', fallback: { kind: 'answer', topic: 'consejo-descanso' } })
   })
 
   it('lo demás se captura como tareas', () => {

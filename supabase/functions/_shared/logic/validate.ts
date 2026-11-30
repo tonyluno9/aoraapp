@@ -362,7 +362,7 @@ export function checkProfileUpdate(result: ProfileUpdateResult, ctx: ValidationC
 export function checkAura(result: AuraResult, ctx: ValidationContext): CheckOutcome<AuraResult> {
   const c = new Checker(ctx)
   const needsText = result.kind === 'tarea' || result.kind === 'comando'
-  const text = needsText && result.text !== null ? c.text('text', result.text, 300, { required: true }) : null
+  const text = needsText && result.text !== null ? c.text('text', result.text, 500, { required: true }) : null
   if (needsText && text === null) c.errors.push('text: requerido para tarea o comando')
   return {
     errors: c.errors,

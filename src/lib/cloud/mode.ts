@@ -32,6 +32,6 @@ export function appUrl(path: string): string {
  * de desarrollo y solo si .env.local trae VITE_DEV_QUOTA_TOKEN. En producción no existe.
  */
 export function devHeaders(): Record<string, string> {
-  const token = import.meta.env.DEV ? ((env.VITE_DEV_QUOTA_TOKEN as string | undefined) ?? '').trim() : ''
+  const token = import.meta.env.DEV && import.meta.env.MODE !== 'test' ? ((env.VITE_DEV_QUOTA_TOKEN as string | undefined) ?? '').trim() : ''
   return token ? { 'x-aora-dev': token } : {}
 }

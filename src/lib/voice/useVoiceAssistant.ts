@@ -367,7 +367,18 @@ export function useVoiceAssistant(): void {
       return
     }
     if (kind === 'comando' && text) {
-      const intents = parseVoiceCommands(text).filter((item) => item.kind !== 'ai' && item.kind !== 'capture')
+      // Haiku traduce el pedido a órdenes que la app sabe hacer, separadas por ";". Cada una se
+      // lee con las mismas reglas; "reorganiza: …" va al asistente de la semana.
+      const orders = text.split(/\s*;\s*|\n+/).map((order) => order.trim()).filter(Boolean)
+      const intents: VoiceIntent[] = []
+      for (const order of orders) {
+        const reorganize = /^reorganiza\s*:?\s*(.+)$/i.exec(order)
+        if (reorganize) {
+          intents.push({ kind: 'replan', text: reorganize[1], updates: [] })
+          continue
+        }
+        intents.push(...parseVoiceCommands(order).filter((item) => item.kind !== 'ai' && item.kind !== 'capture' && item.kind !== 'unknown'))
+      }
       if (intents.length) {
         actOn(intents)
         return

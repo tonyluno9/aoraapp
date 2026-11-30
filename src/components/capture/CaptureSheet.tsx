@@ -30,6 +30,7 @@ import { parseVoiceCommands } from '@/lib/voice/commands'
 import { useVoiceStore } from '@/store/useVoiceStore'
 import { playCue } from '@/lib/sounds'
 import { applyDayChange } from '@/lib/dayChange'
+import { splitLongTasks } from '@/lib/sessions'
 import { ParsedTaskCard, type CaptureDraft } from './ParsedTaskCard'
 import { VoiceWave } from './VoiceWave'
 
@@ -248,7 +249,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setLastPhrase(clarification?.original ?? phrase)
     const analyzed = routed.analysis
     setAnalysis(analyzed)
-    const parsed = analyzed.tasks
+    // Lo largo (estudiar 6 horas) va en sesiones repartidas antes de la fecha límite.
+    const parsed = splitLongTasks(analyzed.tasks, new Date(), useAppStore.getState().profile.focusBlockMin)
     const state = useAppStore.getState()
 
     const asTask = (item: ParsedTask): Task => ({

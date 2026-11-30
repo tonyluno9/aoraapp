@@ -114,13 +114,10 @@ export function computeDayCapacity(
   const taskMin = dayTasks.reduce((sum, task) => sum + personMinutes(task), 0)
   const travelMin = dayTravelMinutes(day, tasks, availability, options)
   const scheduledMin = taskMin + travelMin
-  const overloaded = scheduledMin > availableMin
-  const rounded =
-    availableMin > 0
-      ? Math.round((scheduledMin / availableMin) * 100)
-      : scheduledMin > 0
-        ? 100
-        : 0
+  // Un día sin horario (el fin de semana de un estudiante) no se satura: lo que la persona puso
+  // ahí con su hora (una fiesta, un partido) es su vida, no carga que el planeador le metió.
+  const overloaded = availableMin > 0 && scheduledMin > availableMin
+  const rounded = availableMin > 0 ? Math.round((scheduledMin / availableMin) * 100) : 0
   // Pasarse por un minuto ya es sobrecarga: el número no puede decir 100% junto a "sobrecargado".
   const percent = overloaded && availableMin > 0 ? Math.max(101, rounded) : rounded
 

@@ -13,6 +13,9 @@ Cómo interpretar
 - "Entregar", "para el", "antes del" indican fecha límite (deadline), no la hora de hacerlo.
 - Usa los códigos de LUGARES y RECURSOS cuando coincidan; si es un lugar o recurso nuevo, escribe su nombre corto.
 - Título corto, sin fecha ni hora, empezando con verbo en infinitivo o con el sustantivo ("Imprimir encargo de Juan").
+- Los eventos con día (examen, entrega, cita, junta, partido, fiesta, clase extra) son tareas aunque además sean el motivo de otra: "tengo examen el jueves y necesito estudiar 6 horas antes" son dos tareas, "Examen de cálculo" el jueves y "Estudiar para el examen de cálculo" con deadline el jueves.
+- Lo que la persona dice de sí ("me faltan 3 horas", "me quedan dos capítulos") no es otra tarea: es la duración o el detalle de la tarea de la que habla.
+- El dictado puede venir mal transcrito o con correcciones ("para martes, perdón, para el miércoles"): quédate con lo último que quiso decir.
 - Categorías: escuela, trabajo, salud, personal, deporte. Un negocio propio es trabajo.
 - Duración: si la persona la dijo, úsala. Si no, estima una realista y marca duration_estimated en true. Si no tienes base razonable (por ejemplo, horas de máquina de un encargo), deja duration_min en null, marca duration_estimated y pregunta en clarification.
 - Tareas desatendidas: cuando una máquina o servicio trabaja solo (impresora 3D, lavadora, horno, render), crea la tarea con attendance "desatendida", su resource, y setup_min / teardown_min con el tiempo que la persona debe estar presente al inicio y al final (por defecto 15 y 15). Si además hay que entregar o recoger algo, crea otra tarea presente y enlázala con after_index.

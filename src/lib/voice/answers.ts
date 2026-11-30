@@ -38,6 +38,14 @@ function capacityOptions(state: AnswerState) {
   return { places: state.places, transport: state.transport, resources: state.resources, bufferMin: state.profile.travelBufferMin }
 }
 
+/** Una línea del tablero dicha como frase: "1 tarea no cupo" → "Una tarea no cupo: está en Pendientes." */
+function spoken(line: string): string {
+  if (!line) return ''
+  const text = line.replace(/^1 tarea no cupo$/, 'Una tarea no cupo').replace(/^(\d+) tareas no cupieron$/, '$1 tareas no cupieron')
+  const pending = /no cup/.test(text) ? ': están en Pendientes, dime si las acomodo' : ''
+  return `${text}${pending}.`.replace(/: están en Pendientes, dime si las acomodo\.$/, text.startsWith('Una') ? ': está en Pendientes, dime si la acomodo.' : ': están en Pendientes, dime si las acomodo.')
+}
+
 const PART_LABEL: Record<DayPart, string> = { manana: 'mañana', tarde: 'tarde', noche: 'noche' }
 
 /** Mañana hasta las 12, tarde de 12 a 19, noche desde las 19. Sin parte, todo el día. */
@@ -63,6 +71,7 @@ export function answerRoute(intent: Extract<VoiceIntent, { kind: 'answer' }>): s
   switch (intent.topic) {
     case 'dia':
     case 'libre':
+    case 'cabe':
       return intent.dateISO ? `/dia/${intent.dateISO}` : null
     case 'pendientes':
       return '/pendientes'
@@ -117,7 +126,7 @@ export function answerFor(intent: Extract<VoiceIntent, { kind: 'answer' }>, stat
       if (worst.length) {
         return `Vas al ${Math.round(summary.percent)}% de tu semana y ${worst.length === 1 ? 'un día no te cabe' : `${worst.length} días no te caben`}. ${line} Si quieres, abre Sobrecarga y te propongo qué mover.`
       }
-      return `Vas al ${Math.round(summary.percent)}% de tu semana. ${line}`
+      return `Vas al ${Math.round(summary.percent)}% de tu semana. ${spoken(line)}`
     }
     case 'sobrecarga': {
       const { days } = week()
