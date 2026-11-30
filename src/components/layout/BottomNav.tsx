@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn'
 import { HOME_PATH, MOBILE_NAV } from './navItems'
 
 /**
- * Inicio · Semana · (el aro) · Pendientes · Tú (docs/09 §3.2). El centro es el asistente que
+ * Inicio · Calendario · (el aro) · Pendientes · Tú (docs/09 §3.2). El centro es el asistente que
  * escucha (docs/09 §4.4); en Inicio se oculta porque ya está el aro grande.
  */
 export function BottomNav() {
@@ -30,6 +30,7 @@ export function BottomNav() {
           <button
             type="button"
             onClick={press}
+            data-tour="aura-pill"
             aria-label={VOICE_COPY[status].action}
             className="-mt-7 flex h-16 w-16 items-center justify-center rounded-full border-4 border-ink bg-surface shadow-modal transition-transform duration-150 ease-out active:scale-95"
           >
@@ -53,6 +54,7 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: L
   return (
     <NavLink
       to={to}
+      data-tour={`nav-${to.split('/').filter(Boolean).join('-')}`}
       className={({ isActive }) =>
         cn(
           'flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-button text-micro transition-colors duration-150 ease-out',

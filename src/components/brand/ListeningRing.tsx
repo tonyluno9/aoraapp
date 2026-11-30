@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import { subscribeLevel } from '@/lib/voice/level'
 import { subscribeSpeechLevel } from '@/lib/voice/speechLevel'
+import { fakeVoiceLevel } from '@/lib/tourDemo'
 import { cn } from '@/lib/cn'
 
 interface ListeningRingProps {
@@ -11,6 +12,8 @@ interface ListeningRingProps {
   awake?: boolean
   /** De quién es la voz que lo mueve: el micrófono (por defecto) o AORA hablando. */
   source?: 'mic' | 'voz'
+  /** Tutorial: se mueve con una voz inventada, como si escuchara (src/lib/tourDemo.ts). */
+  demo?: boolean
   className?: string
 }
 
@@ -22,13 +25,25 @@ const STROKE = 72
  * El logo de AORA hecho micrófono (docs/09 §4.4): el círculo se llena con la voz. En silencio
  * queda un punto; mientras más fuerte se oye, más se llena. Quieto, es el logo: la mitad llena.
  */
-export function ListeningRing({ size = 32, live = false, awake = false, source = 'mic', className }: ListeningRingProps) {
+export function ListeningRing({ size = 32, live = false, awake = false, source = 'mic', demo = false, className }: ListeningRingProps) {
   const gradientId = `aro-voz-${useId().replace(/:/g, '')}`
   const arcRef = useRef<SVGCircleElement | null>(null)
 
   useEffect(() => {
     const arc = arcRef.current
     if (!arc) return
+    if (demo) {
+      let frame = 0
+      const tick = (now: number) => {
+        arc.style.strokeDasharray = `${Math.round(fakeVoiceLevel(now) * 1000) / 10} 100`
+        frame = requestAnimationFrame(tick)
+      }
+      frame = requestAnimationFrame(tick)
+      return () => {
+        cancelAnimationFrame(frame)
+        arc.style.strokeDasharray = '50 100'
+      }
+    }
     if (!live) {
       arc.style.strokeDasharray = '50 100'
       return
@@ -39,7 +54,7 @@ export function ListeningRing({ size = 32, live = false, awake = false, source =
       const fill = Math.round(Math.min(100, level * 100) * 10) / 10
       arc.style.strokeDasharray = `${fill} 100`
     })
-  }, [live, source])
+  }, [live, source, demo])
 
   return (
     <svg

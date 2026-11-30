@@ -6,6 +6,7 @@ import { speechSupported } from '@/lib/speech'
 import { ListeningRing } from '@/components/brand/ListeningRing'
 import { VOICE_COPY, isLive, useAssistantPress } from '@/components/voice/Assistant'
 import { QuotaMeter } from '@/components/ui/QuotaMeter'
+import { useTourDemo, useTypewriter } from '@/lib/tourDemo'
 import { cn } from '@/lib/cn'
 
 function useOnline(): boolean {
@@ -37,11 +38,24 @@ export function CaptureHero({ className }: { className?: string }) {
   const transcript = useVoiceStore((state) => state.transcript)
   const press = useAssistantPress()
   const copy = VOICE_COPY[status]
-  const awake = status === 'atento'
+  // El tutorial (docs/09 §4.6): Aura escucha un pedido de ejemplo o se escribe una tarea.
+  const demo = useTourDemo()
+  const listeningDemo = demo === 'escucha'
+  const heard = useTypewriter('Aura, recuérdame comprar leche mañana', listeningDemo, { delayMs: 400, perCharMs: 60 })
+  const typed = useTypewriter('Dentista el martes a las 10', demo === 'escribe', { delayMs: 450, perCharMs: 70 })
+  const awake = status === 'atento' || listeningDemo
 
-  const title = awake ? transcript || 'Dime…' : !online && canDictate ? 'Sin conexión' : copy.title
-  const hint = awake
-    ? copy.hint
+  const title = listeningDemo
+    ? heard || 'Dime…'
+    : awake
+      ? transcript || 'Dime…'
+      : !online && canDictate
+        ? 'Sin conexión'
+        : copy.title
+  const hint = listeningDemo
+    ? 'Así te escucho'
+    : awake
+      ? copy.hint
     : !online
       ? 'Entiendo lo básico sin internet: escribe abajo'
       : canDictate
@@ -70,11 +84,12 @@ export function CaptureHero({ className }: { className?: string }) {
       <button
         type="button"
         onClick={press}
+        data-tour="aura"
         aria-describedby="capture-hero-hint"
         aria-label={copy.action}
         className="group relative my-2 flex h-[152px] w-[152px] items-center justify-center rounded-full transition-transform duration-150 ease-out active:scale-[0.97]"
       >
-        <ListeningRing size={152} live={isLive(status)} awake={awake} />
+        <ListeningRing size={152} live={isLive(status)} awake={awake} demo={listeningDemo} />
         <span
           className={cn(
             'absolute inset-0 flex items-center justify-center transition-colors duration-150 ease-out',
@@ -86,11 +101,12 @@ export function CaptureHero({ className }: { className?: string }) {
       </button>
 
       <div id="capture-hero-hint" className="flex min-h-[48px] max-w-sm flex-col items-center gap-0.5 text-center" aria-live="polite">
-        <p className={cn('text-body', awake && transcript ? 'text-text' : 'font-medium text-text')}>{title}</p>
+        <p className={cn('text-body', awake && (transcript || heard) ? 'text-text' : 'font-medium text-text')}>{title}</p>
         <p className="text-aux text-muted">{hint}</p>
       </div>
 
       <form
+        data-tour="escribir"
         className="relative w-full max-w-md"
         onSubmit={(event) => {
           event.preventDefault()
@@ -102,12 +118,15 @@ export function CaptureHero({ className }: { className?: string }) {
         </label>
         <input
           id="capture-hero-input"
-          value={text}
+          value={typed || text}
           onChange={(event) => setText(event.target.value)}
           placeholder="O escríbelo aquí…"
           autoComplete="off"
           enterKeyHint="send"
-          className="h-12 w-full rounded-button border border-lineStrong bg-elevated pl-4 pr-14 text-body text-text placeholder:text-muted transition-colors duration-150 ease-out hover:border-muted focus:border-accent"
+          className={cn(
+            'h-12 w-full rounded-button border bg-elevated pl-4 pr-14 text-body text-text placeholder:text-muted transition-colors duration-150 ease-out hover:border-muted focus:border-accent',
+            typed ? 'border-accent' : 'border-lineStrong',
+          )}
         />
         <button
           type="submit"

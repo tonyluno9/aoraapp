@@ -4,7 +4,7 @@ import { CLOUD_ENABLED } from './mode'
 import { getSupabase } from './supabase'
 import { onAuthChange } from './auth'
 import { createOutbox } from './outbox'
-import { diffToOps, loadAll, supabaseSender, type SyncedState } from './repos'
+import { diffToOps, loadAll, stateToOps, supabaseSender, type SyncedState } from './repos'
 import { alreadyMigrated, migrateLocal } from './migrateLocal'
 
 /**
@@ -110,6 +110,33 @@ export async function sendReferences(): Promise<number> {
   return sent
 }
 
+/**
+ * Lo que contestó en la bienvenida (nombre, ocupación, sueño, horario y bloques fijos) sube
+ * antes de traer nada: si no, al entrar con Google el servidor devolvería su perfil viejo y el
+ * nombre de la cuenta de Google en lugar del que dijo. Solo tras una bienvenida en este
+ * dispositivo (`onboardingToUpload`), para no pisar el perfil de alguien que ya tenía cuenta.
+ */
+export async function sendOnboarding(): Promise<boolean> {
+  const store = useAppStore.getState()
+  if (!store.onboardingToUpload) return false
+  const client = await getSupabase()
+  if (!client || !userId) return false
+  const ops = stateToOps(synced(store), userId).filter(
+    (op) => op.table === 'profiles' || op.table === 'availability' || op.table === 'fixed_blocks',
+  )
+  const send = supabaseSender(client)
+  let ok = true
+  for (const op of ops) {
+    const result = await send(op).catch(() => ({ ok: false as const, retry: true, error: 'red' }))
+    if (!result.ok) {
+      ok = false
+      console.warn('No se pudo subir lo de la bienvenida', result.error)
+    }
+  }
+  if (ok) useAppStore.getState().setOnboardingToUpload(false)
+  return ok
+}
+
 async function onSession(session: Session | null) {
   if (!session) {
     userId = null
@@ -125,6 +152,7 @@ async function onSession(session: Session | null) {
     await migrateLocal(synced(useAppStore.getState()), userId, outbox)
   }
   await sendReferences()
+  await sendOnboarding()
   await pullFromServer()
   watchStore()
   scheduleFlush(0)

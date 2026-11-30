@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { MotionConfig } from 'framer-motion'
 import { ToastProvider } from '@/components/ui'
 import { AppShell } from '@/components/layout/AppShell'
@@ -25,6 +25,7 @@ import { useThemeSync } from '@/lib/theme'
 import { usePaletteSync } from '@/lib/palettes'
 import { DEV_TOOLS_ENABLED } from '@/lib/devTools'
 import { DevSettings } from '@/screens/settings/DevSettings'
+import { TutorialSettings } from '@/screens/settings/TutorialSettings'
 
 function Start() {
   const onboarded = useAppStore((state) => state.onboarded)
@@ -32,6 +33,12 @@ function Start() {
   if (!onboarded) return <Navigate to="/bienvenida" replace />
   if (!authed) return <Navigate to="/entrar" replace />
   return <Navigate to="/hoy" replace />
+}
+
+/** /calendario es alias de /semana y conserva la vista y la fecha (?vista=mes&fecha=…). */
+function CalendarAlias() {
+  const { search } = useLocation()
+  return <Navigate to={`/semana${search}`} replace />
 }
 
 export default function App() {
@@ -63,6 +70,7 @@ export default function App() {
               <Route path="/inicio" element={<Navigate to="/hoy" replace />} />
               <Route path="/capturar" element={<HomeScreen />} />
               <Route path="/semana" element={<WeekScreen />} />
+              <Route path="/calendario" element={<CalendarAlias />} />
               <Route path="/dia/:fecha" element={<DayScreen />} />
               <Route path="/repaso" element={<ReviewScreen />} />
               <Route path="/sobrecarga" element={<OverloadScreen />} />
@@ -84,6 +92,7 @@ export default function App() {
                 <Route path="ubicacion" element={<LocationSettings />} />
                 <Route path="notificaciones" element={<NotificationsSettings />} />
                 <Route path="apariencia" element={<AppearanceSettings />} />
+                <Route path="tutorial" element={<TutorialSettings />} />
                 <Route path="plan" element={<PlanSettings />} />
                 <Route path="cuenta" element={<AccountSettings />} />
                 {DEV_TOOLS_ENABLED && <Route path="desarrollador" element={<DevSettings />} />}

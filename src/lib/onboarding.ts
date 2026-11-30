@@ -138,7 +138,7 @@ export const OCCUPATIONS: Occupation[] = [
   {
     id: 'otro',
     label: 'Otro',
-    scheduleQuestion: '¿Cuándo te acomodo cosas?',
+    scheduleQuestion: '¿Cuándo acomodo tus pendientes?',
     days: WEEKDAYS,
     startMin: h(9),
     endMin: h(18),

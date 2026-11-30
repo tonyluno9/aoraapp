@@ -14,6 +14,7 @@ import {
   UserRound,
   Wallet,
   Wrench,
+  GraduationCap,
 } from 'lucide-react'
 import { DEV_TOOLS_ENABLED } from '@/lib/devTools'
 import type { LucideIcon } from 'lucide-react'
@@ -53,6 +54,7 @@ export const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = 
     items: [
       { to: '/ajustes/notificaciones', label: 'Notificaciones', icon: Bell },
       { to: '/ajustes/apariencia', label: 'Apariencia', icon: Palette },
+      { to: '/ajustes/tutorial', label: 'Tutorial', icon: GraduationCap },
       { to: '/conexiones', label: 'Conexiones', icon: Link2 },
     ],
   },

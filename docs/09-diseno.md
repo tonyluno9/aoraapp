@@ -44,7 +44,7 @@ Debajo, solo lo que sigue: tu próxima tarea y, si hay que moverse, a qué hora 
 | --- | --- | --- |
 | `/hoy` | **Inicio**: captura + tablero de la semana + lo que sigue | Cambia (antes "Hoy") |
 | `/capturar` | Abre la hoja de captura sobre Inicio | Se conserva |
-| `/semana` | Semana con anillos por día, traslados, sueño y tareas que corren solas | Cambia |
+| `/semana` | **Calendario** (antes «Semana»): vistas Día, Semana y Mes; `/calendario` es alias (§19) | Cambia |
 | `/dia/:fecha` | Día en detalle (lo que antes era la lista de Hoy) | Nueva |
 | `/sobrecarga?dia=` | Sobrecarga y arreglos | Se conserva |
 | `/pendientes` | Por acomodar: sin hueco, vencidas y "no cupo" con su motivo | Cambia |
@@ -69,7 +69,7 @@ Las rutas viejas (`/perfil`, `/planes`, `/configurar-horario`) redirigen a las n
 ```mermaid
 flowchart TD
   Inicio["Inicio (/hoy)"] --> Captura["Hoja de captura"]
-  Inicio --> Semana
+  Inicio --> Semana["Calendario"]
   Inicio --> Dia["Día en detalle"]
   Inicio --> Sobrecarga
   Semana --> Dia
@@ -83,13 +83,13 @@ flowchart TD
 
 ```
 ┌──────────────────────────────────────────────┐
-│  Inicio   Semana   ( 🎙 )   Pendientes   Tú   │
+│ Inicio  Calendario  ( 🎙 )  Pendientes   Tú  │
 └──────────────────────────────────────────────┘
 ```
 
 "Tú" abre Ajustes. En Inicio el micrófono central de la barra se oculta, porque ya está el grande; en las demás pantallas sí aparece.
 
-**Escritorio (900 px o más):** barra lateral como hoy, con el botón Capturar arriba, y los destinos: Inicio, Semana, Pendientes, Repaso, Conexiones, Ajustes. El anillo de hoy se queda abajo de la barra lateral.
+**Escritorio (900 px o más):** barra lateral como hoy, con el botón Capturar arriba, y los destinos: Inicio, Calendario, Pendientes, Repaso semanal, Conexiones, Ajustes. El anillo de hoy se queda abajo de la barra lateral.
 
 ---
 
@@ -196,7 +196,22 @@ Dos columnas iguales arriba (captura y semana), y abajo lo que sigue y la lista 
 
 `/bienvenida` (`src/screens/WelcomeScreen.tsx`) sigue la propuesta de `investigacion-bienvenida-precios-diseno.md` §1.4: inicio (el logo se dibuja, tema en vivo, términos de ejemplo), **¿Quién eres?** (nombre y hasta tres ocupaciones, con buscador sobre un catálogo de más de 70 basado en los grupos de ocupaciones de INEGI, SINCO 2019, en `src/lib/professions.ts`; lo que no está se agrega tal cual, y dicho por voz se eligen las conocidas y la desconocida queda escrita), **tu horario** (ya lleno según la ocupación, con un reloj de 24 h que se mueve al cambiar las respuestas), **tu sueño**, **dónde y cómo te mueves**, **tu semana en una frase** (intérprete local, sin IA ni cuota) y **Armando tu semana**: líneas con lo que la app hace de verdad y la revelación de los siete aros. Luego `/entrar` para guardar (cuenta o sin cuenta). Todo se puede saltar ("Omitir", "Personalizar más tarde"), y si se cierra a medias regresa donde se quedó (`aoraa-onboarding`). Al terminar se quitan los datos de demostración y se marca el horario como configurado.
 
+Ajustes del dueño (30 nov 2026):
+
+- Tras decir su nombre, AORA contesta "¡Mucho gusto!" (grabado) y pasa a la ocupación. No pronuncia el nombre (pedido del dueño).
+- Horario: "¿Cuándo acomodo tus pendientes?" con la línea "En el tiempo que elijas pongo tus tareas. Fuera de ese tiempo, nada de trabajo."
+- Sueño: "¿A qué hora te duermes y a qué hora te levantas?", "Para no ponerte nada a la hora de dormir" y "En la noche no te pongo tareas pesadas, para que bajes el ritmo y duermas bien. Te recomiendo dormir entre 7 y 8 horas". La regla existe en el planeador: lo de escuela o trabajo de 30 min o más no se acomoda en las 2 horas antes de dormir (`WIND_DOWN_MIN`, `isHeavy` en `src/lib/scheduler.ts`); solo si la fecha límite es ese día y no hay otro hueco.
+- Lugares: "¿A qué lugares te mueves y cómo?", y se puede dictar ("me muevo de mi casa a la escuela, a veces en camión y a veces en moto"): reglas locales y, con nube, Haiku por la acción `profile_update` (`src/lib/placesVoice.ts`).
+- Frase: "Cuéntamelo como se lo contarías a un amigo".
+- Lo que se contestó sube a la nube antes de traer el perfil al entrar con Google (`sendOnboarding` en `src/lib/cloud/sync.ts`): así no se pierde el nombre que dijo ni su horario.
+
 Pendiente de la propuesta: la pantalla de Google Calendar, la tarjeta previa al permiso de avisos, los enlaces a Términos y Aviso de privacidad reales y la tarjeta "Tu perfil: 3 de 5 listos" en Inicio.
+
+### 4.6 Tutorial guiado y personalización profunda
+
+La primera vez que llega a Inicio, un reflector recorre la app (`src/components/tour/Tour.tsx`): el panel de la semana, el aro que avisa la saturación, Aura, la caja para escribir, Lo que sigue, Calendario, Pendientes y Tú. Cada paso entra con su texto palabra por palabra y la voz grabada de AORA (`tour-*` en `frases.json`); se avanza tocando lo iluminado o con Siguiente, y se puede silenciar o salir. Los elementos se marcan con `data-tour`. Mientras explica, lo iluminado lo hace de verdad (`tourDemo` en `useUIStore`, `src/lib/tourDemo.ts`; solo se ve, no toca datos): en Inicio el aro se vuelve a dibujar; en «El aro te avisa» sube a 118%, se pone naranja con un latido, los días se llenan y sale "Semana sobresaturada"; en Aura el aro se mueve como si escuchara y aparece "Aura, recuérdame comprar leche mañana"; en escribir se teclea "Dentista el martes a las 10". Con movimiento reducido salta al estado final. Al final pregunta "¿Personalizamos más a fondo?": edad, dónde vive y la dirección de sus lugares (con el buscador de direcciones) y sus horas de más energía, que se vuelven el horario preferido de escuela y trabajo (`src/components/tour/DeepSetup.tsx`). Ajustes → Tutorial repite las dos cosas.
+
+Sin frases debajo de los títulos: Pendientes, Repaso semanal, Conexiones, Planes y las secciones de Ajustes muestran solo el título (pedido del dueño).
 
 ### 4.4 Aura, el asistente que escucha
 
@@ -216,7 +231,7 @@ El micrófono es el logo: el aro lleno a la mitad. Con la escucha encendida, el 
   - Marcar hecha: "marca como hecha la práctica de programación", "ya terminé el reporte".
   - "Deja de escuchar" apaga la escucha; "nada" o "cancela" vuelve a esperar.
   - Todo lo demás se captura como tareas (abre la hoja con el texto ya interpretado).
-- **Contesta en voz alta** ("Aquí está tu semana", "Borré 5 tareas de tu semana") con la voz del navegador. Se apaga en Ajustes → Preferencias.
+- **Contesta en voz alta** ("Aquí está tu semana", "Borré 5 tareas de tu semana") con la voz de AORA (grabada o generada; nunca la del sistema). Se apaga en Ajustes → Preferencias.
 - **Cuándo escucha:** solo con la app abierta y a la vista, y solo si la persona encendió **Escuchar siempre** (Ajustes → Preferencias, o tocando el aro la primera vez: el navegador pide permiso). Se pausa mientras la hoja de captura usa el micrófono.
 - **Un solo lugar:** ya no hay botón "Capturar" en la barra superior ni en la lateral. En escritorio, la barra lateral muestra el aro vivo con su estado; en móvil, el centro de la barra inferior es el aro (en Inicio se oculta porque está el grande). Lo que oye y lo que hizo ("Tu semana") aparece abajo, en una pastilla, en cualquier pantalla.
 
@@ -530,7 +545,7 @@ Se conserva todo lo de la fase 9 (ver `README.md`) y se agrega:
 - **Contraste WCAG AA** en ambos temas: texto normal 4.5:1, texto grande y elementos de interfaz 3:1. Tabla en la sección 14.
 - **Regla:** sobre fondos `accentDim` y `warnDim`, el texto va en `text-text`, nunca en `text-muted` (en oscuro, `muted` sobre `warnDim` da 3.83:1 y no pasa).
 - **Bordes de campos y controles** usan el token nuevo `lineStrong` (3:1 o más contra el fondo). `line` queda para separadores decorativos (hoy `line` da 1.2:1 y no sirve para identificar un campo).
-- **Teclado:** Espacio dicta en Inicio; `N` captura; `T` Inicio; `W` Semana; `Alt` + flechas mueve bloques; `Esc` cierra hojas. El carril de máquina y los traslados son enfocables y anuncian su texto.
+- **Teclado:** Espacio dicta en Inicio; `N` captura; `T` Inicio; `W` Calendario; `Alt` + flechas mueve bloques; `Esc` cierra hojas. El carril de máquina y los traslados son enfocables y anuncian su texto.
 - **Lector de pantalla:** el tablero de la semana se anuncia como lista: "Lunes, 40 por ciento. Jueves, 112 por ciento, sobrecargado". Las tarjetas en vivo usan `aria-live="polite"`; el resultado de la IA, también. El medidor de IA es `role="meter"`.
 - **Movimiento reducido:** se respeta `prefers-reduced-motion` (ya está en `index.css` y en `CapacityRing`). El anillo "que respira" del micrófono se vuelve fijo; la onda de voz se reemplaza por un punto que cambia de opacidad sin moverse.
 - **No depender solo del color:** sobrecarga lleva "!" y texto; traslado "estimado" contra "Google Maps" lleva texto; máquina lleva trama además del color.
@@ -767,3 +782,47 @@ Para que la persona pueda presumir lo productiva que fue su semana, como se pres
 **Movimiento.** framer-motion: cada pantalla entra deslizándose 24 px y sus partes suben en cascada; el aro dibuja su arco y la cifra cuenta desde cero. Con `prefers-reduced-motion`, todo se funde sin desplazamiento, el aro aparece lleno y la cifra ya está escrita.
 
 **Tarjeta para compartir** (`src/components/rewind/shareCard.ts`). Una imagen PNG de 1080 × 1920 (tamaño de historia) dibujada en canvas con los tokens del tema activo (claro u oscuro, con el acento del estilo elegido) y las dos letras de la app: el logo, «Mi semana», el aro con las actividades cumplidas, cuatro cifras (concentración, mejor día, lo que más hice, noches bien dormidas) y la frase de cierre. «Compartir» usa Web Share con el archivo cuando el navegador puede (celulares); si no, la descarga. «Descargar» siempre la guarda.
+
+---
+
+## 19. Calendario (antes «Semana»)
+
+La pantalla que se llamaba «Semana» ahora es **Calendario** y tiene tres vistas. En la barra inferior, la lateral y el título de arriba dice «Calendario»; en la barra lateral, «Repaso» pasó a ser «Repaso semanal».
+
+**Rutas.** Sigue en `/semana`: ahí llevan los comandos de voz de Aura (`lib/voice/commands.ts`), la tecla `W` y la paleta. `/calendario` es un alias que redirige a `/semana` y conserva la dirección. La vista y la fecha viven en la dirección: `?vista=dia|mes` (sin `vista`, la semana) y `?fecha=AAAA-MM-DD`. Sin `fecha`, Día y Mes abren en hoy y Semana en la semana de hoy, salvo los domingos: ese día la semana ya se va y lo que se acaba de acomodar empieza el lunes, así que abre la semana que sigue (así llegan «Ver semana» de Inicio y «muéstrame mi semana» de Aura). «Hoy» escribe la fecha en la dirección, así que siempre regresa a la semana de hoy. Cambiar de vista sin fecha elegida deja que cada vista abra en su día de siempre. Así un enlace abre justo esa vista y «Atrás» regresa del día al mes. Cambiar de vista o abrir un día deja historial; anterior, siguiente y «Hoy» lo reemplazan para no llenarlo.
+
+**Encabezado.** Sin frases debajo del título. En una línea: anterior, «Hoy», siguiente y el periodo como título (`h2`, se anuncia al cambiar). En otra, el control segmentado Día · Semana · Mes (`ui/Segmented.tsx`, flechas del teclado) y «Reorganizar». Desde 1280 px todo va en una sola fila. El periodo se escribe:
+
+- Día: «Miércoles 18 de noviembre».
+- Semana: «23 – 29 de noviembre»; si cruza de mes, «30 nov – 6 dic».
+- Mes: «Noviembre 2026».
+- El año solo aparece en día y semana cuando no es el de hoy.
+
+```
+Celular, vista Mes
+┌──────────────────────────────────────┐
+│ Noviembre 2026       ‹   Hoy   ›     │
+│ [ Día | Semana | Mes ] ✦ Reorganizar │
+│  L    M    M    J    V    S    D     │
+│  16   17   18   19   20   21   22    │
+│  ○   (1)  (1)   ○    ○    ○    ○     │
+└──────────────────────────────────────┘
+(1) = aro de carga con el número de tareas dentro
+```
+
+**Día** (`components/calendar/DayDetail.tsx`, el mismo que usa `/dia/:fecha`). La tarjeta con el aro de carga, el estado del día y sus cifras (tareas, traslados, libres) separadas por líneas finas, no por puntos medios. Debajo, la línea de tiempo (se mueven bloques igual que en Semana) y la lista. Anterior y siguiente cambian de día; en celular también se desliza a los lados.
+
+**Semana.** La de siempre (§6): en escritorio, la cuadrícula de siete columnas; tocar el encabezado de un día abre su vista Día. En celular, la tira de siete aros y la línea del día elegido; «Ver el día» abre la vista Día.
+
+**Mes** (`components/calendar/MonthGrid.tsx`). Cuadrícula de lunes a domingo con las semanas que toca el mes (de 4 a 6 filas). Cada día lleva su aro de carga (`CapacityRing`) y cuántas tareas tiene:
+
+- **Escritorio:** aro mediano con el porcentaje dentro y «3 tareas» abajo. Si el día está sobrecargado, el aro va en `warn` y dice «Sobrecargado».
+- **Celular:** aro chico con el número de tareas dentro.
+- **Días vacíos:** sin tareas ni carga, solo la pista del aro, sin «0 %» ni «Sin tareas». Así se ven de un vistazo los días que sí tienen algo.
+- **Días de otro mes:** sin fondo y a media opacidad.
+- **Hoy:** su número en un círculo de acento. El día elegido lleva borde de acento.
+- Tocar un día abre su vista Día. Con el teclado, las flechas se mueven entre días (arriba y abajo, una semana) y Enter abre el día. Una leyenda corta abajo explica el aro y el número.
+
+Todas las cifras (porcentajes, número de tareas, días, duraciones) van en la letra de lo medido (`measured`).
+
+**Movimiento.** Al cambiar de periodo, lo nuevo entra deslizándose 16 px desde el lado hacia el que avanzaste y se funde (220 ms, `ease-out`). Al cambiar de vista solo se funde. No hay animación de salida, así que avanzar rápido nunca espera. Con `prefers-reduced-motion`, solo se funde (120 ms), sin desplazamiento, y el aro aparece ya lleno.

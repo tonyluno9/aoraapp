@@ -37,7 +37,7 @@ export function VoiceSettingsCard() {
       <div className="flex items-center justify-between gap-4 border-t border-line pt-3">
         <span className="flex flex-col">
           <span className="text-aux text-text">Contestar en voz alta</span>
-          <span className="text-micro text-muted">«Aquí está tu semana», con la voz de tu navegador</span>
+          <span className="text-micro text-muted">«Aquí está tu semana», con la voz de AORA</span>
         </span>
         <Toggle checked={replies} onChange={setReplies} label="Aura contesta en voz alta" disabled={!canSpeak()} />
       </div>

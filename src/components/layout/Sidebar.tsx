@@ -25,6 +25,7 @@ export function Sidebar({ today }: SidebarProps) {
           <NavLink
             key={item.to}
             to={item.to}
+            data-tour={`nav-${item.to.split('/').filter(Boolean).join('-')}`}
             className={({ isActive }) =>
               cn(
                 'relative flex items-center gap-3 rounded-button px-3 py-2 text-aux transition-colors duration-150 ease-out',

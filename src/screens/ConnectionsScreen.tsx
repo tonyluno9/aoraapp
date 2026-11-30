@@ -139,7 +139,6 @@ export function ConnectionsScreen() {
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-1">
           <h2 className="text-title font-medium text-text">Conexiones</h2>
-          <p className="text-aux text-muted">Lo que traes de otras apps se respeta al acomodar tu semana. Conectar es gratis.</p>
         </header>
 
         {!cloud.cloud && (

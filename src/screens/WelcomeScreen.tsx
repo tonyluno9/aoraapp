@@ -34,6 +34,7 @@ import { preloadLines, speakLine, stopSpeaking } from '@/lib/voice/speak'
 import { useSpeaking } from '@/lib/voice/useSpeaking'
 import { nearestGoal, parseNameAnswer, parseSleepHours } from '@/lib/onboardingVoice'
 import { PROFESSIONS, kindsOf, matchProfessions, searchProfessions } from '@/lib/professions'
+import { parsePlacesAnswer } from '@/lib/placesVoice'
 import { HORARIO_ACCEPT, canImportSchedule, importSchedule, scheduleFromImport } from '@/lib/horarioImport'
 import type { PlaceKind, TransportModeId } from '@/lib/types'
 import { cn } from '@/lib/cn'
@@ -157,16 +158,21 @@ export function WelcomeScreen() {
       return
     }
     const line = NARRATION[draft.step]
+    const narrate = () =>
+      speakLine(
+        line,
+        (ok) => {
+          if (!ok && draft.step === 'inicio') setNeedsTap(true)
+          if (ok && draft.step === 'armando') speakLine('bienvenida-lista', undefined, { deviceFallback: false })
+        },
+        { deviceFallback: false },
+      )
     const timer = window.setTimeout(
-      () =>
-        speakLine(
-          line,
-          (ok) => {
-            if (!ok && draft.step === 'inicio') setNeedsTap(true)
-            if (ok && draft.step === 'armando') speakLine('bienvenida-lista', undefined, { deviceFallback: false })
-          },
-          { deviceFallback: false },
-        ),
+      () => {
+        // Tras decir su nombre: "¡Mucho gusto!" (grabado, sin pronunciar el nombre) y la pregunta de la ocupación.
+        if (draft.step === 'ocupacion') speakLine('bienvenida-mucho-gusto', narrate, { deviceFallback: false })
+        else narrate()
+      },
       draft.step === 'inicio' ? 900 : 350,
     )
     return () => window.clearTimeout(timer)
@@ -174,7 +180,7 @@ export function WelcomeScreen() {
 
   // Las grabaciones de la bienvenida se bajan desde el principio para que suenen sin espera.
   useEffect(() => {
-    preloadLines([...Object.values(NARRATION), 'bienvenida-lista', 'bienvenida-no-entendi', 'bienvenida-horario-leido', 'bienvenida-horario-error'])
+    preloadLines([...Object.values(NARRATION), 'bienvenida-mucho-gusto', 'bienvenida-lista', 'bienvenida-no-entendi', 'bienvenida-horario-leido', 'bienvenida-horario-error'])
     return () => stopSpeaking()
   }, [])
 
@@ -494,8 +500,8 @@ export function WelcomeScreen() {
 
             {draft.step === 'horario' && (
               <Question
-                title={draft.occupations.length ? occupationById(draft.occupations[0]).scheduleQuestion : '¿Cuándo te acomodo cosas?'}
-                why="Ya viene lleno según lo que haces: solo corrige lo que no sea así."
+                title={draft.occupations.length ? occupationById(draft.occupations[0]).scheduleQuestion : '¿Cuándo acomodo tus pendientes?'}
+                why="En el tiempo que elijas pongo tus tareas. Fuera de ese tiempo, nada de trabajo."
               >
                 {canImportSchedule() && (
                   <ScheduleUpload
@@ -556,7 +562,7 @@ export function WelcomeScreen() {
                   </div>
                 ))}
                 <div className="flex flex-col gap-3 rounded-card border border-line bg-surface p-4">
-                  <span className="text-aux text-text">Te acomodo cosas estos días y a estas horas</span>
+                  <span className="text-aux text-text">¿Cuándo acomodo tus pendientes?</span>
                   <DayPicker label="Días para acomodar" days={schedule.days} onChange={(days) => update({ schedule: { ...schedule, days } })} />
                   <TimeRange
                     label="Horas para acomodar"
@@ -585,7 +591,10 @@ export function WelcomeScreen() {
             )}
 
             {draft.step === 'sueno' && (
-              <Question title="¿A qué hora te duermes y te levantas?" why="Para no ponerte nada a la hora de dormir.">
+              <Question title="¿A qué hora te duermes y a qué hora te levantas?" why="Para no ponerte nada a la hora de dormir.">
+                <p className="-mt-3 text-aux text-muted">
+                  En la noche no te pongo tareas pesadas, para que bajes el ritmo y duermas bien. Te recomiendo dormir entre 7 y 8 horas.
+                </p>
                 <div className="flex flex-col items-center gap-3">
                   <DayDial
                     free={schedule}
@@ -644,6 +653,8 @@ export function WelcomeScreen() {
                 transport={draft.transport ?? ['transporte']}
                 onChange={(patch) => update(patch)}
                 onNext={next}
+                onListening={setAnswering}
+                onUnknown={() => say('bienvenida-no-entendi')}
               />
             )}
 
@@ -936,13 +947,34 @@ function PlacesStep({
   transport,
   onChange,
   onNext,
+  onListening,
+  onUnknown,
 }: {
   places: Array<{ name: string; kind: PlaceKind }>
   transport: TransportModeId[]
   onChange: (patch: Partial<Draft>) => void
   onNext: () => void
+  onListening: (listening: boolean) => void
+  onUnknown: () => void
 }) {
   const [custom, setCustom] = useState('')
+  const [reading, setReading] = useState(false)
+  // "Me muevo de mi casa a la escuela, a veces en camión y a veces en moto": reglas y Haiku.
+  const hear = async (text: string) => {
+    setReading(true)
+    const answer = await parsePlacesAnswer(text)
+    setReading(false)
+    if (!answer.places.length && !answer.transport.length) {
+      onUnknown()
+      return
+    }
+    const known = new Set(places.map((place) => place.name.toLowerCase()))
+    onChange({
+      places: [...places, ...answer.places.filter((place) => !known.has(place.name.toLowerCase()))],
+      // Si dijo cómo se mueve, eso manda; si no, se queda lo que había.
+      transport: answer.transport.length ? answer.transport : transport,
+    })
+  }
   const add = () => {
     const name = custom.trim()
     if (!name || places.some((place) => place.name.toLowerCase() === name.toLowerCase())) return
@@ -950,7 +982,7 @@ function PlacesStep({
     setCustom('')
   }
   return (
-    <Question title="¿Dónde y cómo te mueves?" why="Para dejar tiempo de traslado entre lugares. No te pido tu ubicación.">
+    <Question title="¿A qué lugares te mueves y cómo?" why="Para dejar tiempo de traslado entre lugares. No te pido tu ubicación.">
       <div className="flex flex-col gap-2">
         <span className="text-aux text-text">Tus lugares</span>
         <ul className="flex flex-wrap gap-2">
@@ -1017,6 +1049,11 @@ function PlacesStep({
           })}
         </div>
       </div>
+      <AnswerByVoice
+        label={reading ? 'Acomodando lo que dijiste…' : 'Decir a dónde me muevo y cómo'}
+        onListening={onListening}
+        onAnswer={(text) => void hear(text)}
+      />
       <NextButton
         onClick={() => {
           // Lo que se ve es lo que se guarda, aunque no haya tocado nada.
@@ -1075,7 +1112,7 @@ function PhraseStep({
   }
 
   return (
-    <Question title="Dime qué tienes esta semana" why="Como se lo dirías a un amigo. Lo acomodo aquí mismo, sin gastar tu IA.">
+    <Question title="Dime qué tienes esta semana" why="Cuéntamelo como se lo contarías a un amigo.">
       <div className="relative">
         <Textarea
           rows={5}

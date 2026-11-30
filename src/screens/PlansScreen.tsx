@@ -64,10 +64,6 @@ export function PlansScreen() {
       <div className="flex flex-col gap-6">
         <header className="flex flex-col gap-2">
           <h2 className="text-title font-medium text-text">Planes</h2>
-          <p className="max-w-2xl text-aux text-muted">
-            Todo lo que hace la app con sus reglas es gratis y sin límite. Lo único que cambia entre planes es cuánta IA
-            usas: la que revisa frases difíciles y reorganiza tu semana. Precios en pesos, IVA incluido.
-          </p>
         </header>
 
         <Segmented

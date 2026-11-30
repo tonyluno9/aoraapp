@@ -429,6 +429,21 @@ function createPlanner(ctx: PlanContext) {
   }
 }
 
+/** Minutos antes de dormir sin tareas pesadas (docs/09 §4.5). */
+export const WIND_DOWN_MIN = 120
+
+/** Pesada: escuela o trabajo de 30 min o más que hace la persona (no una máquina sola). */
+export function isHeavy(task: Pick<Task, 'category' | 'durationMin' | 'attendance'>): boolean {
+  return task.attendance !== 'desatendida' && (task.category === 'escuela' || task.category === 'trabajo') && task.durationMin >= 30
+}
+
+/** Cuándo empieza la calma de ese día (minutos absolutos): la hora de dormir menos WIND_DOWN_MIN. */
+function windDownStart(dayStart: number, bedtimeMin: number): number {
+  // Dormir a la 1:00 es de la noche de este día, no de la madrugada.
+  const bed = bedtimeMin < 6 * 60 ? bedtimeMin + DAY_MIN : bedtimeMin
+  return dayStart + bed - WIND_DOWN_MIN
+}
+
 function overlaps(a: Interval, b: Interval): boolean {
   return a.start < b.end && b.start < a.end
 }
@@ -530,6 +545,15 @@ export function planTasks(toPlace: Task[], existing: Task[], ctx: PlanContext): 
         (item) => item.end > dayStart - DAY_MIN && item.start < dayStart + 3 * DAY_MIN,
       )
 
+      // Antes de dormir, nada pesado (docs/09 §4.5): lo de escuela o trabajo termina
+      // WIND_DOWN_MIN antes de la hora de dormir, para ir bajando el ritmo.
+      const heavy = isHeavy(task)
+      const windDown = heavy && ctx.profile ? windDownStart(dayStart, ctx.profile.bedtimeMin) : null
+      const calm = (list: Interval[]) =>
+        windDown === null
+          ? list
+          : list.map((window) => ({ start: window.start, end: Math.min(window.end, windDown) })).filter((window) => window.end > window.start)
+
       const preferred = planner.preferredWindow(task.category, day)
       const passes: Array<{ windows: Interval[]; preferred: boolean }> = []
       if (preferred) {
@@ -539,9 +563,13 @@ export function planTasks(toPlace: Task[], existing: Task[], ctx: PlanContext): 
             end: Math.min(window.end, preferred.end),
           }))
           .filter((window) => window.end > window.start)
-        passes.push({ windows: clipped, preferred: true })
+        passes.push({ windows: calm(clipped), preferred: true })
       }
-      passes.push({ windows, preferred: false })
+      passes.push({ windows: calm(windows), preferred: false })
+      // Último recurso: el día de la fecha límite, si no hay otro hueco, también en la noche.
+      if (windDown !== null && deadline && differenceInCalendarDays(day, deadline) === 0) {
+        passes.push({ windows, preferred: false })
+      }
 
       search: for (const pass of passes) {
         for (const window of pass.windows) {

@@ -138,8 +138,7 @@ export function ReviewScreen() {
           <div className="flex flex-col gap-1">
             <h2 className="text-title font-medium text-text">Repaso semanal</h2>
             <p className="text-aux text-muted">
-              Del {days[0].getDate()} al {days[6].getDate()} de {days[6].toLocaleDateString('es-MX', { month: 'long' })}. Los
-              números los calcula la app.
+              Del {days[0].getDate()} al {days[6].getDate()} de {days[6].toLocaleDateString('es-MX', { month: 'long' })}
             </p>
           </div>
           <div className="flex items-center gap-2">

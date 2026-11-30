@@ -548,10 +548,19 @@
       "velocidad": 1.0
     },
     {
+      "id": "bienvenida-mucho-gusto",
+      "muestra": "[bienvenida-mucho-gusto]",
+      "dice": [
+        "(chuckle) ¡Mucho gusto!"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
       "id": "bienvenida-ocupacion",
       "muestra": "[bienvenida-ocupacion]",
       "dice": [
-        "(chuckle) ¡Mucho gusto! <#0.2#> ¿A qué te dedicas? Me lo puedes decir, o elegir una opción."
+        "¿A qué te dedicas? <#0.2#> Me lo puedes decir, o elegir una opción."
       ],
       "emocion": "happy",
       "velocidad": 1.0
@@ -560,7 +569,7 @@
       "id": "bienvenida-horario",
       "muestra": "[bienvenida-horario]",
       "dice": [
-        "Este es tu horario. <#0.2#> Si quieres, sube una foto de tu horario de clases o de trabajo, y yo lo acomodo."
+        "¿Cuándo acomodo tus pendientes? <#0.2#> En el tiempo que elijas pongo tus tareas; fuera de ese tiempo, nada de trabajo. <#0.2#> Si quieres, sube una foto de tu horario y yo lo acomodo."
       ],
       "emocion": "happy",
       "velocidad": 1.0
@@ -587,7 +596,7 @@
       "id": "bienvenida-sueno",
       "muestra": "[bienvenida-sueno]",
       "dice": [
-        "¿Cuántas horas te gusta dormir? <#0.2#> Yo cuido que nada te quite ese tiempo."
+        "¿A qué hora te duermes, <#0.1#> y a qué hora te levantas? <#0.2#> En la noche no te pongo tareas pesadas, para que bajes el ritmo y duermas bien. <#0.2#> Te recomiendo dormir entre siete y ocho horas."
       ],
       "emocion": "happy",
       "velocidad": 1.0
@@ -596,7 +605,7 @@
       "id": "bienvenida-lugares",
       "muestra": "[bienvenida-lugares]",
       "dice": [
-        "¿Cuáles son tus lugares de siempre, <#0.1#> y cómo te mueves?"
+        "¿A qué lugares te mueves, <#0.1#> y cómo? <#0.2#> Me lo puedes decir."
       ],
       "emocion": "happy",
       "velocidad": 1.0
@@ -635,6 +644,87 @@
         "Mmm, <#0.15#> no te entendí bien. <#0.2#> ¿Me lo repites, o eliges una opción?"
       ],
       "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-inicio",
+      "muestra": "[tour-inicio]",
+      "dice": [
+        "Este es tu inicio. <#0.2#> Aquí ves cómo va tu semana: cuánto llevas, y lo que viene."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-aro",
+      "muestra": "[tour-aro]",
+      "dice": [
+        "Este aro te avisa. <#0.2#> Si pasa de cien por ciento, tu semana está saturada: se pone naranja, y te propongo qué mover."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-aura",
+      "muestra": "[tour-aura]",
+      "dice": [
+        "Y esta soy yo, Aura. <#0.2#> Tócame para hablarme. <#0.2#> Si me dejas activada, te escucho mientras la app está abierta: solo di Aura, y lo que necesitas."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-escribir",
+      "muestra": "[tour-escribir]",
+      "dice": [
+        "También puedes escribir aquí, <#0.1#> y lo acomodo igual."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-sigue",
+      "muestra": "[tour-sigue]",
+      "dice": [
+        "Aquí aparece tu próxima tarea, <#0.1#> y a qué hora salir si te tienes que mover."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-calendario",
+      "muestra": "[tour-calendario]",
+      "dice": [
+        "En Calendario ves tu día, tu semana o tu mes. <#0.2#> O pídemelo: Aura, muéstrame mi semana."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-pendientes",
+      "muestra": "[tour-pendientes]",
+      "dice": [
+        "Lo que no cupo queda en Pendientes, <#0.1#> y con un toque lo acomodo."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-tu",
+      "muestra": "[tour-tu]",
+      "dice": [
+        "Y en Tú cambias tu horario, tu sueño, tus lugares, los colores, <#0.1#> y mi voz."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "tour-fin",
+      "muestra": "[tour-fin]",
+      "dice": [
+        "¿Personalizamos más a fondo? <#0.2#> Tu edad, dónde vives, tus lugares y tus horas de más energía. Así te acomodo todavía mejor."
+      ],
+      "emocion": "happy",
       "velocidad": 1.0
     }
   ]

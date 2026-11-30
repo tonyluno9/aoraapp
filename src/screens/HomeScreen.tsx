@@ -80,7 +80,7 @@ export function HomeScreen() {
         </div>
 
         <div className="grid gap-6 nav:grid-cols-12 nav:items-start">
-          <section aria-labelledby="next-title" className="flex flex-col gap-3 nav:col-span-7">
+          <section data-tour="lo-que-sigue" aria-labelledby="next-title" className="flex flex-col gap-3 nav:col-span-7">
             <h3 id="next-title" className="flex min-h-[40px] items-center text-body font-medium text-text">
               Lo que sigue
             </h3>

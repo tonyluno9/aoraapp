@@ -111,10 +111,13 @@ export function SettingsIndex() {
   )
 }
 
-/** Encabezado de cada sección; en móvil, con "Ajustes" para regresar. */
+/**
+ * Encabezado de cada sección; en móvil, con "Ajustes" para regresar. Solo el título: el dueño no
+ * quiere frases debajo de los títulos. `description` se acepta pero no se muestra (se queda en el
+ * código como nota de qué es cada sección).
+ */
 export function SettingsPage({
   title,
-  description,
   children,
 }: {
   title: string
@@ -132,7 +135,6 @@ export function SettingsPage({
           Tú
         </Link>
         <h2 className="text-title font-medium text-text">{title}</h2>
-        {description && <p className="text-aux text-muted">{description}</p>}
       </header>
       {children}
     </div>

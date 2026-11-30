@@ -75,7 +75,7 @@ Lo que cambia ("Agendé **el dentista** el **martes a las cinco**") se genera en
   - Llama a MiniMax 2.8 HD (la misma voz y calidad de las grabadas) y devuelve el mp3.
   - Se puede cambiar con los secretos `VOZ_MODELO` y `VOZ_ID`.
 - **Privacidad:** el servidor **no guarda** ni el audio ni el texto, porque las frases traen títulos de tareas. La caché vive en el dispositivo (Cache Storage `aora-voz-v1`), así que la misma frase no se paga dos veces en ese teléfono.
-- **Latencia:** generar tarda 3–4 s. La app toca al instante un arranque grabado ("¡Listo!", "Mmm…", "Va.") y luego la parte generada. Si en 8 s no llega, habla la voz del teléfono.
+- **Latencia:** generar tarda 3–4 s. La app toca al instante un arranque grabado ("¡Listo!", "Mmm…", "Va.") y luego la parte generada. Si en 8 s no llega, no dice nada.
 - **Arranques y tonos:** `src/lib/voice/dinamica.ts` reescribe lo que muestra la pastilla a cómo lo diría una persona ("Listo, «gimnasio» hecha" → "¡Listo!" + "Marqué gimnasio como hecha.").
 - **Sin cuota o sin llave:** la app deja de pedir voz hasta que se renueva la bolsa y usa la del teléfono.
 - **Llave:** `WAVESPEED_API_KEY` como secreto de Supabase. La pone el dueño; nunca pasa por el chat.
@@ -83,7 +83,7 @@ Lo que cambia ("Agendé **el dentista** el **martes a las cinco**") se genera en
 
 ### Capa 3. Respaldo
 
-Si no hay catálogo para esa frase, no hay internet, se acabó la bolsa o falla el servidor, habla la voz del navegador, como hoy. Antes se le quitan los gestos y las pausas del texto.
+Si no hay catálogo para esa frase, no hay internet, se acabó la bolsa o falla el servidor, no suena nada: la voz del sistema (speechSynthesis) se quitó porque no es la de AORA (pedido del dueño). Mejor callar que sonar a robot; el texto sigue en la pastilla.
 
 ## 5. Dónde habla AORA
 

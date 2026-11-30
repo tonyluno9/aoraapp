@@ -78,8 +78,8 @@ export function CommandPalette() {
       { id: 'nav-hoy', label: 'Ir a Inicio', hint: 'Captura y tu semana', icon: Sun, run: go('/hoy') },
       {
         id: 'nav-semana',
-        label: 'Ir a Semana',
-        hint: 'Cuadrícula semanal',
+        label: 'Ir a Calendario',
+        hint: 'Día, semana y mes',
         icon: CalendarDays,
         run: go('/semana'),
       },

@@ -11,19 +11,20 @@ export interface NavItem {
 export const HOME_PATH = '/hoy'
 
 const INICIO: NavItem = { to: HOME_PATH, label: 'Inicio', icon: House }
-const SEMANA: NavItem = { to: '/semana', label: 'Semana', icon: CalendarDays }
+/** Calendario vive en /semana: los comandos de voz de Aura llevan ahí. /calendario es alias. */
+const CALENDARIO: NavItem = { to: '/semana', label: 'Calendario', icon: CalendarDays }
 const PENDIENTES: NavItem = { to: '/pendientes', label: 'Pendientes', icon: Inbox }
 const TU: NavItem = { to: '/ajustes', label: 'Tú', icon: UserRound }
 
 /** Barra inferior en móvil: dos a cada lado del micrófono. */
-export const MOBILE_NAV: NavItem[] = [INICIO, SEMANA, PENDIENTES, TU]
+export const MOBILE_NAV: NavItem[] = [INICIO, CALENDARIO, PENDIENTES, TU]
 
-/** Barra lateral en escritorio: lo mismo más Repaso, Conexiones y Planes. */
+/** Barra lateral en escritorio: lo mismo más Repaso semanal, Conexiones y Planes. */
 export const NAV_ITEMS: NavItem[] = [
   INICIO,
-  SEMANA,
+  CALENDARIO,
   PENDIENTES,
-  { to: '/repaso', label: 'Repaso', icon: BarChart3 },
+  { to: '/repaso', label: 'Repaso semanal', icon: BarChart3 },
   { to: '/conexiones', label: 'Conexiones', icon: Link2 },
   { to: '/planes', label: 'Planes', icon: Sparkles },
   TU,
@@ -31,10 +32,11 @@ export const NAV_ITEMS: NavItem[] = [
 
 export const SCREEN_TITLE: Record<string, string> = {
   '/hoy': 'Inicio',
-  '/semana': 'Semana',
+  '/semana': 'Calendario',
+  '/calendario': 'Calendario',
   '/capturar': 'Capturar',
   '/pendientes': 'Pendientes',
-  '/repaso': 'Repaso',
+  '/repaso': 'Repaso semanal',
   '/conexiones': 'Conexiones',
   '/planes': 'Planes',
   '/sobrecarga': 'Sobrecarga',
@@ -52,6 +54,7 @@ export const SCREEN_TITLE: Record<string, string> = {
   '/ajustes/ubicacion': 'Ubicación',
   '/ajustes/plan': 'Plan y uso de IA',
   '/ajustes/apariencia': 'Apariencia',
+  '/ajustes/tutorial': 'Tutorial',
   '/ajustes/cuenta': 'Cuenta',
   '/ajustes/desarrollador': 'Desarrollador',
 }

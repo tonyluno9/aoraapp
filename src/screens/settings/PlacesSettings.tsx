@@ -370,7 +370,7 @@ export function PlaceForm({
 }
 
 /** Dirección: en modo nube, buscador con sugerencias; en local, solo texto. */
-function AddressField({
+export function AddressField({
   value,
   onChange,
   onPick,

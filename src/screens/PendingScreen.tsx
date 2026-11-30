@@ -44,9 +44,6 @@ export function PendingScreen() {
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
             <h2 className="text-title font-medium text-text">Pendientes</h2>
-            <p className="text-aux text-muted">
-              Lo que no cupo, lo que está sin agendar y lo que se te pasó de fecha. Nada se esconde.
-            </p>
           </div>
           {total > 0 && (
             <Button variant="primary" onClick={acomodar}>

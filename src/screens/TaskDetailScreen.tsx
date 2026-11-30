@@ -147,7 +147,7 @@ export function TaskDetailScreen() {
         }
       >
         <p className="text-body text-muted">
-          &ldquo;{task.title}&rdquo; dejará de aparecer en Inicio y en Semana.
+          &ldquo;{task.title}&rdquo; dejará de aparecer en Inicio y en Calendario.
         </p>
       </Modal>
     </Screen>

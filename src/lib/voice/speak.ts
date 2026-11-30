@@ -1,5 +1,5 @@
 import { dynamicVoice, planSpeech } from './dinamica'
-import { FRASES, findLine, lineAudioPath, pickVariant, plainSpeech, type Frase } from './frases'
+import { FRASES, findLine, lineAudioPath, pickVariant, type Frase } from './frases'
 import { followAudio, setSpeaking } from './speechLevel'
 
 /**
@@ -8,30 +8,13 @@ import { followAudio, setSpeaking } from './speechLevel'
  *     (`speakLine`). No cuestan ni salen a internet.
  *  2. Lo que cambia y no está grabado: si se parece a una frase grabada, esa; si no, un arranque
  *     grabado y la voz generada por la función `voz` (Pro, modo nube).
- *  3. Si nada de eso se puede, la voz que trae el navegador (speechSynthesis).
+ *  3. Si nada de eso se puede, silencio: nunca la voz del sistema (speechSynthesis), que
+ *     suena a robot y no es la de AORA.
  * Mientras suena, publica su volumen (speechLevel.ts) para que el aro se mueva con la voz.
  */
 
-let cachedVoice: SpeechSynthesisVoice | null | undefined
-
-function pickVoice(): SpeechSynthesisVoice | null {
-  if (cachedVoice !== undefined && cachedVoice !== null) return cachedVoice
-  const voices = window.speechSynthesis.getVoices()
-  if (!voices.length) return null
-  cachedVoice =
-    voices.find((voice) => voice.lang === 'es-MX') ??
-    voices.find((voice) => voice.lang.startsWith('es-US')) ??
-    voices.find((voice) => voice.lang.startsWith('es')) ??
-    null
-  return cachedVoice
-}
-
 export function canSpeak(): boolean {
-  return typeof window !== 'undefined' && ('speechSynthesis' in window || 'Audio' in window)
-}
-
-function deviceVoiceAvailable(): boolean {
-  return typeof window !== 'undefined' && 'speechSynthesis' in window
+  return typeof window !== 'undefined' && 'Audio' in window
 }
 
 // ── Grabaciones ─────────────────────────────────────────────────────────────
@@ -82,32 +65,6 @@ function stopRecording(): void {
     current = null
   }
   setSpeaking(false)
-}
-
-function speakWithDevice(text: string, onDone?: () => void): void {
-  if (!deviceVoiceAvailable() || !text) {
-    onDone?.()
-    return
-  }
-  const synth = window.speechSynthesis
-  synth.cancel()
-  const utterance = new SpeechSynthesisUtterance(text)
-  utterance.lang = 'es-MX'
-  const voice = pickVoice()
-  if (voice) utterance.voice = voice
-  utterance.rate = 1.05
-  utterance.onstart = () => {
-    setSpeaking(true)
-    stopFollowing = followAudio(null)
-  }
-  const end = () => {
-    stopFollow()
-    setSpeaking(false)
-    onDone?.()
-  }
-  utterance.onend = end
-  utterance.onerror = end
-  synth.speak(utterance)
 }
 
 /** Toca un audio (blob:). true si terminó; false si falló o el navegador no lo dejó sonar. */
@@ -161,7 +118,7 @@ async function playLine(line: Frase, mine: number): Promise<{ ok: boolean; varia
   }
 }
 
-/** Como mucho esto se espera la voz del servidor; después habla la del teléfono. */
+/** Como mucho esto se espera la voz del servidor; después, silencio. */
 const DYNAMIC_WAIT_MS = 8000
 
 function withTimeout<T>(promise: Promise<T | null>, ms: number): Promise<T | null> {
@@ -181,9 +138,10 @@ function begin(onDone?: () => void): { mine: number; finish: () => void } {
 
 /**
  * Toca una frase grabada por su id (catálogo src/lib/voice/frases.json). `onDone(ok)`: ok es
- * false si no pudo sonar la grabación (por ejemplo, el navegador pide un toque antes).
+ * false si no pudo sonar la grabación (por ejemplo, el navegador pide un toque antes): entonces
+ * no suena nada. `deviceFallback` queda por compatibilidad y se ignora: ya no hay voz del sistema.
  */
-export function speakLine(id: string, onDone?: (ok: boolean) => void, options: { deviceFallback?: boolean } = {}): void {
+export function speakLine(id: string, onDone?: (ok: boolean) => void, _options: { deviceFallback?: boolean } = {}): void {
   const line = FRASES.find((frase) => frase.id === id)
   if (!line || typeof window === 'undefined' || !('Audio' in window)) {
     onDone?.(false)
@@ -194,8 +152,7 @@ export function speakLine(id: string, onDone?: (ok: boolean) => void, options: {
   void (async () => {
     const played = await playLine(line, mine)
     if (mine !== turn) return
-    if (played.ok || options.deviceFallback === false) onDone?.(played.ok)
-    else speakWithDevice(plainSpeech(line.dice[played.variant - 1] ?? ''), () => mine === turn && onDone?.(false))
+    onDone?.(played.ok)
   })()
 }
 
@@ -208,7 +165,7 @@ export function speak(text: string, onDone?: () => void): void {
   }
   if (typeof window === 'undefined' || !('Audio' in window)) {
     stopSpeaking()
-    speakWithDevice(text, onDone)
+    onDone?.()
     return
   }
   const line = findLine(text)
@@ -232,8 +189,8 @@ export function speak(text: string, onDone?: () => void): void {
       finish()
       return
     }
-    if (mine !== turn) return
-    speakWithDevice(plainSpeech(plan.speech), finish)
+    // Sin la voz buena, mejor nada.
+    finish()
   })()
 }
 
@@ -248,5 +205,4 @@ export function preloadLines(ids: string[]): void {
 export function stopSpeaking(): void {
   turn++
   stopRecording()
-  if (deviceVoiceAvailable()) window.speechSynthesis.cancel()
 }

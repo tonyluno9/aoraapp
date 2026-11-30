@@ -40,7 +40,14 @@ export async function migrateLocal(
     return { via: 'nada', rows: 0 }
   }
 
-  const request: AccountRequest = { op: 'import_local', payload: { version: 1, rows } }
+  // `account` lee cada tabla en la raíz del payload y el perfil, las preferencias y la
+  // disponibilidad como objetos (supabase/functions/account importLocal). Antes iban
+  // dentro de `rows` y el servidor respondía 200 sin importar nada.
+  const { profiles, preferences, availability, ...tables } = rows
+  const request: AccountRequest = {
+    op: 'import_local',
+    payload: { version: 1, ...tables, profile: profiles[0], preferences: preferences[0], availability: availability[0] },
+  }
   const response = await call<{ ok: true }>('account', { body: request, timeoutMs: 30000 })
   if (response.ok) {
     markMigrated(userId)

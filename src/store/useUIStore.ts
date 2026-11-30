@@ -18,6 +18,12 @@ export interface ArrivalPrompt {
   placeName: string
 }
 
+/**
+ * Lo que el tutorial está demostrando en la parte iluminada (src/lib/tourDemo.ts): el aro se
+ * vuelve a dibujar, se satura y se pone naranja, Aura escucha o se escribe una tarea.
+ */
+export type TourDemo = 'pulso' | 'saturada' | 'escucha' | 'escribe'
+
 interface UIState {
   captureOpen: boolean
   captureRequest: CaptureRequest | null
@@ -25,6 +31,15 @@ interface UIState {
   /** Petición para el asistente de la semana (desde la paleta de comandos). */
   assistantRequest: { text: string; at: number } | null
   arrivalPrompts: ArrivalPrompt[]
+  /** El tutorial guiado está abierto (src/components/tour/Tour.tsx). */
+  tourOpen: boolean
+  /** La personalización profunda está abierta (src/components/tour/DeepSetup.tsx). */
+  deepSetupOpen: boolean
+  /** La demostración del paso del tutorial que se ve ahora. */
+  tourDemo: TourDemo | null
+  setTour: (open: boolean) => void
+  setTourDemo: (demo: TourDemo | null) => void
+  setDeepSetup: (open: boolean) => void
   openCapture: () => void
   /** Abre la captura en modo voz o con texto. */
   startCapture: (request: Omit<CaptureRequest, 'at'>) => void
@@ -44,6 +59,12 @@ export const useUIStore = create<UIState>((set) => ({
   paletteOpen: false,
   assistantRequest: null,
   arrivalPrompts: [],
+  tourOpen: false,
+  deepSetupOpen: false,
+  tourDemo: null,
+  setTour: (open) => set(open ? { tourOpen: true } : { tourOpen: false, tourDemo: null }),
+  setTourDemo: (demo) => set({ tourDemo: demo }),
+  setDeepSetup: (open) => set({ deepSetupOpen: open }),
   openCapture: () => set({ captureOpen: true }),
   startCapture: (request) => set({ captureOpen: true, captureRequest: { ...request, at: Date.now() } }),
   clearCaptureRequest: () => set({ captureRequest: null }),

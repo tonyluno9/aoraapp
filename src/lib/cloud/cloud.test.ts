@@ -186,6 +186,20 @@ describe('sincronización por diferencias', () => {
     )
   })
 
+  it('import_local manda las tablas en la raíz, como las lee la función account', async () => {
+    const storage = memory()
+    const outbox = createOutbox({ storage })
+    const state = { ...baseState(), tasks: [task] }
+    const call = vi.fn().mockResolvedValue({ ok: true, data: {} })
+    await migrateLocal(state, 'user-y', outbox, call as never)
+    const payload = call.mock.calls[0][1].body.payload
+    expect(payload.rows).toBeUndefined()
+    expect(payload.tasks).toHaveLength(1)
+    expect(payload.profile).toBeTypeOf('object')
+    expect(Array.isArray(payload.profile)).toBe(false)
+    expect(payload.availability).toBeTypeOf('object')
+  })
+
   it('si import_local falla, la subida inicial queda en la cola', async () => {
     const storage = memory()
     const outbox = createOutbox({ storage })

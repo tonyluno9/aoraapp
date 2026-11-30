@@ -109,6 +109,12 @@ export interface AppState {
   voiceReplies: boolean
   /** Plan forzado desde Ajustes → Desarrollador; gana al que llega de la nube. null: el real. */
   planOverride: 'gratis' | 'pro' | null
+  /** Hay respuestas de la bienvenida que todavía no suben a la nube (src/lib/cloud/sync.ts). */
+  onboardingToUpload: boolean
+  /** Ya vio (o saltó) el tutorial guiado; sale solo la primera vez en Inicio. */
+  tourDone: boolean
+  setTourDone: (done: boolean) => void
+  setOnboardingToUpload: (pending: boolean) => void
   /** Lugares donde la persona pidió "No preguntar otra vez aquí" al llegar. */
   arrivalMutedPlaceIds: string[]
   authed: boolean
@@ -239,6 +245,10 @@ export const useAppStore = create<AppState>()(
       voiceAlways: false,
       voiceReplies: true,
       planOverride: null as 'gratis' | 'pro' | null,
+      onboardingToUpload: false,
+      tourDone: false,
+      setTourDone: (done) => set({ tourDone: done }),
+      setOnboardingToUpload: (pending) => set({ onboardingToUpload: pending }),
       arrivalMutedPlaceIds: [] as string[],
       authed: false,
       onboarded: false,
@@ -307,6 +317,7 @@ export const useAppStore = create<AppState>()(
                 }
               : {}),
             scheduleConfigured: true,
+            onboardingToUpload: true,
           }
         }),
       finishScheduleSetup: () => set({ scheduleConfigured: true }),
@@ -636,6 +647,8 @@ export const useAppStore = create<AppState>()(
         voiceAlways: state.voiceAlways,
         voiceReplies: state.voiceReplies,
         planOverride: state.planOverride,
+        onboardingToUpload: state.onboardingToUpload,
+        tourDone: state.tourDone,
         arrivalMutedPlaceIds: state.arrivalMutedPlaceIds,
         authed: state.authed,
         onboarded: state.onboarded,

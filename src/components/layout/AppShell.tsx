@@ -16,6 +16,8 @@ import { useNotificationActions } from '@/lib/notifications/useNotificationActio
 import { ArrivalPrompt } from '@/components/location/ArrivalPrompt'
 import { AssistantOverlay } from '@/components/voice/Assistant'
 import { useVoiceAssistant } from '@/lib/voice/useVoiceAssistant'
+import { Tour } from '@/components/tour/Tour'
+import { DeepSetup } from '@/components/tour/DeepSetup'
 
 export function AppShell() {
   const location = useLocation()
@@ -33,6 +35,15 @@ export function AppShell() {
   useShortcuts()
   // El asistente que escucha con la app abierta, si la persona lo encendió (docs/09 §4.4).
   useVoiceAssistant()
+
+  // El tutorial sale solo la primera vez que llega a Inicio (docs/09 §4.6).
+  const tourDone = useAppStore((state) => state.tourDone)
+  const setTour = useUIStore((state) => state.setTour)
+  useEffect(() => {
+    if (tourDone || captureOpen || location.pathname !== '/hoy') return
+    const timer = window.setTimeout(() => setTour(true), 1200)
+    return () => window.clearTimeout(timer)
+  }, [tourDone, captureOpen, location.pathname, setTour])
   // Ubicación (solo si la persona la activó) y avisos con la app abierta.
   useLocationEngine()
   useNotifications()
@@ -102,6 +113,8 @@ export function AppShell() {
       <AssistantOverlay />
       <CommandPalette />
       <ArrivalPrompt />
+      <Tour />
+      <DeepSetup />
     </div>
   )
 }
