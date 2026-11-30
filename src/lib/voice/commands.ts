@@ -63,6 +63,7 @@ export type VoiceIntent =
    * Reorganizar lo que ya tiene con IA ("regrésalas a hoy y ponlas cuando esté disponible").
    * `updates`: lo del día que se aplica antes ("me levanto a las 10").
    */
+  | { kind: 'tidy-day'; dateISO: string }
   | { kind: 'replan'; text: string; updates: ProfileUpdate[]; fromISO?: string; toISO?: string; fromCandidates?: string[] }
   /** "Mueve todas las tareas del martes a hoy": todo un día a otro, a la misma hora. */
   | { kind: 'move-day'; fromISO: string; toISO: string }
@@ -205,6 +206,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
 
   const moveDay = moveDayIntent(folded, now)
   if (moveDay) return moveDay
+
+  const tidy = tidyDayIntent(folded, now)
+  if (tidy) return tidy
 
   const everyday = everydayIntent(text, folded, now)
   if (everyday) return everyday
@@ -350,7 +354,7 @@ export function parseVoiceCommands(raw: string, now: Date = new Date()): VoiceIn
   const whole = parseVoiceCommand(text, now)
   // Una reorganización ("regrésalas a hoy y ponlas cuando esté disponible") es un solo pedido:
   // partida, cada trozo pierde lo que dice el otro.
-  if (whole.kind === 'replan' || whole.kind === 'move-day') return [whole]
+  if (whole.kind === 'replan' || whole.kind === 'move-day' || whole.kind === 'tidy-day') return [whole]
   const pieces = text.split(SPLIT_RE).filter(Boolean)
   if (pieces.length < 2) return [whole]
 
@@ -445,6 +449,25 @@ function moveDayOf(fromText: string, toText: string, now: Date): VoiceIntent | n
   const toISO = sameWeekdayAsToday ? dayKey(now) : dayKey(to.date)
   if (fromISO === toISO) return null
   return { kind: 'move-day', fromISO, toISO }
+}
+
+/**
+ * "Acomódame hoy lunes", "acomoda mi día", "organízame mañana", "reacomoda el martes", "acomoda
+ * mis tareas de hoy": reacomodar lo de ese día que ya pasó o se encima (sin IA). "La semana" sigue
+ * yendo al asistente de la semana.
+ */
+const TIDY_DAY = new RegExp(
+  `^(?:acomoda|reacomoda|organiza|reorganiza|ordena|arregla|planea|planifica)(?:me|lo|melo)?\\s+(?:todo\\s+)?(?:lo\\s+)?(?:de\\s+|del\\s+)?(?:mi\\s+|mis\\s+|el\\s+|la\\s+)?(?:(?:dia|agenda|horario|tareas|pendientes)(?:\\s+(?:de|del|para))?\\s*)?(?:el\\s+)?(?:dia\\s+(?:de\\s+)?)?(${DAY_NAME}(?:\\s+${DAY_NAME})?)?$`,
+)
+
+function tidyDayIntent(folded: string, now: Date): VoiceIntent | null {
+  const match = TIDY_DAY.exec(folded.replace(/\s+(?:por favor|porfa|porfavor)$/, '').trim())
+  if (!match) return null
+  // Sin día ("acomoda mi día") es hoy; "mis tareas" sin día también.
+  if (!match[1] && !/\b(?:dia|agenda|horario|tareas|pendientes)\b/.test(folded)) return null
+  const day = match[1] ? dayFromText(match[1], now) : null
+  if (match[1] && !day) return null
+  return { kind: 'tidy-day', dateISO: dayKey(day ? day.date : now) }
 }
 
 function moveDayIntent(folded: string, now: Date): VoiceIntent | null {

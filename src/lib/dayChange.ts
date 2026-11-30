@@ -103,6 +103,61 @@ export function applyDayChange(
   }
 }
 
+/**
+ * "Acomódame hoy": lo de ese día que ya pasó sin hacerse, que se encima con otra tarea o choca
+ * con su horario (clases, turno, la hora a la que se levanta hoy) se vuelve a acomodar: primero
+ * ese mismo día después de ahora; si no cabe, los siguientes; si no, a Pendientes. Lo que ya está
+ * bien se queda donde está; las citas con hora fija y lo de calendarios conectados no se mueven.
+ */
+export function tidyDay(dateISO: string, now: Date = new Date()): DayChangeResult & { undo: () => void } {
+  const state = useAppStore.getState()
+  const day = state.tasks
+    .filter((task) => task.scheduledAt && dayKey(task.scheduledAt) === dateISO && task.status !== 'completada')
+    .sort((a, b) => (a.scheduledAt as string).localeCompare(b.scheduledAt as string))
+  const nowMin = dateISO === dayKey(now) ? now.getHours() * 60 + now.getMinutes() : -1
+  const constraint = state.dayConstraints.find((item) => item.date === dateISO)
+  // Lo que se queda cuenta para los choques de lo siguiente: de dos encimadas, se mueve la segunda.
+  const staying: Task[] = [
+    ...state.tasks.filter((task) => !day.includes(task)),
+    ...day.filter((task) => !movable(task)),
+  ]
+  const toMove: Task[] = []
+  for (const task of day.filter(movable)) {
+    const start = minutesOfDay(task.scheduledAt as string)
+    const passed = start < nowMin
+    const clash = findPresenceClash(
+      { scheduledAt: task.scheduledAt as string, durationMin: task.durationMin, attendance: task.attendance, setupMin: task.setupMin, teardownMin: task.teardownMin },
+      staying.filter((other) => other.status !== 'completada'),
+      state.availability,
+    )
+    if (passed || clash || (constraint && outsideDay(task, constraint))) toMove.push(task)
+    else staying.push(task)
+  }
+  if (!toMove.length) return { moved: [], kept: [], undo: () => {} }
+  const moving = new Set(toMove.map((task) => task.id))
+  const plan = planCaptured(
+    toMove.map((task) => ({ task: { ...task, scheduledAt: null }, preferredDay: toDate(`${dateISO}T00:00:00`).toISOString() })),
+    state.tasks.filter((task) => !moving.has(task.id)),
+    planContextFrom(state, now),
+  )
+  const previous = new Map(toMove.map((task) => [task.id, { scheduledAt: task.scheduledAt, status: task.status }]))
+  const moved: MovedTask[] = toMove.map((task) => ({
+    id: task.id,
+    title: task.title,
+    to: plan.placements.find((entry) => entry.taskId === task.id)?.scheduledAt ?? null,
+  }))
+  for (const move of moved) state.updateTask(move.id, { scheduledAt: move.to, status: move.to ? 'programada' : 'pendiente' })
+  moved.sort((a, b) => (a.to ?? '~').localeCompare(b.to ?? '~'))
+  return {
+    moved,
+    kept: [],
+    undo: () => {
+      const current = useAppStore.getState()
+      for (const [id, old] of previous) current.updateTask(id, old)
+    },
+  }
+}
+
 /** "Moví 3 tareas: Gimnasio a las 10:00, Tarea de cálculo a las 11:15 y Leer a las 12:30." */
 export function describeDayChange(result: DayChangeResult, now: Date = new Date()): string {
   const parts: string[] = []

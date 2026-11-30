@@ -15,7 +15,7 @@ import { speak, stopSpeaking } from './speak'
 import { isSpeaking } from './speechLevel'
 import { RequestGate, splitWakes } from './wake'
 import { playCue } from '../sounds'
-import { applyDayChange, describeDayChange, findSlot, moveDayTasks } from '../dayChange'
+import { applyDayChange, describeDayChange, findSlot, moveDayTasks, tidyDay } from '../dayChange'
 import { describeProfileUpdate } from '../profile'
 
 /** Tras «Aura» sin pedido, cuánto espera antes de volver a esperar su nombre. */
@@ -309,6 +309,28 @@ export function useVoiceAssistant(): void {
         navigate('/semana')
         playCue('oido')
         return { text: `${before}Lo reviso en tu semana y te propongo cómo acomodarlas.`, fallbackLine: 'respuesta-en-pantalla' }
+      }
+      case 'tidy-day': {
+        // "Acomódame hoy": lo que ya pasó sin hacerse o se encima va a sus horas libres; sin IA.
+        const result = tidyDay(intent.dateISO)
+        const label = formatRelativeDay(toDate(`${intent.dateISO}T12:00:00`)).toLowerCase()
+        navigate(`/dia/${intent.dateISO}`)
+        if (!result.moved.length) {
+          const left = store.tasks.some(
+            (task) => task.scheduledAt && dayKey(task.scheduledAt) === intent.dateISO && task.status !== 'completada',
+          )
+          return { text: left ? `Tu día de ${label} ya está acomodado: nada se encima y nada quedó atrás.` : `No tienes tareas ${label} que acomodar.` }
+        }
+        rememberUndo(() => {
+          result.undo()
+          return `Regresé ${label} como estaba`
+        })
+        playCue('listo')
+        return {
+          text: describeDayChange(result).replace(/^Moví/, 'Acomodé'),
+          undo: true,
+          fallbackLine: 'respuesta-en-pantalla',
+        }
       }
       case 'move-day': {
         // Todo un día a otro, a la misma hora; se puede deshacer.

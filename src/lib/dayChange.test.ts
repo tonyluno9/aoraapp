@@ -194,3 +194,66 @@ describe('dictado mal escrito: "muelas", "acomo a las"', () => {
     expect(intent.kind === 'replan' && intent.fromCandidates).toContain('2026-12-01')
   })
 })
+
+describe('"acomódame hoy lunes": reacomoda el día, no crea una tarea', () => {
+  it('se entiende como acomodar ese día', () => {
+    for (const [phrase, dateISO] of [
+      ['acomódame hoy lunes', '2026-11-30'],
+      ['Acomódame hoy, lunes.', '2026-11-30'],
+      ['acomoda mi día', '2026-11-30'],
+      ['acomódame el día de hoy', '2026-11-30'],
+      ['organiza mi día por favor', '2026-11-30'],
+      ['acomoda mis tareas de hoy', '2026-11-30'],
+      ['organízame mañana', '2026-12-01'],
+      ['reacomoda el martes', '2026-12-01'],
+    ]) {
+      expect(parseVoiceCommand(phrase, NOW), phrase).toEqual({ kind: 'tidy-day', dateISO })
+    }
+    // La semana la sigue viendo el asistente de la semana.
+    expect(parseVoiceCommand('acomódame la semana', NOW).kind).not.toBe('tidy-day')
+    expect(parseVoiceCommand('acomoda el cuarto', NOW).kind).not.toBe('tidy-day')
+  })
+
+  it('a las 11: lo que ya pasó y lo encimado va a horas libres; lo que está bien se queda', async () => {
+    const { tidyDay } = await import('./dayChange')
+    const late = new Date(2026, 10, 30, 11, 0)
+    useAppStore.setState({
+      availability: FREE,
+      dayConstraints: [],
+      tasks: [
+        task('pasada', 'Paquetes', at(9)),
+        task('hecha', 'Ya hecha', at(8), { status: 'completada' }),
+        task('cita', 'Dentista', at(10), { locked: true }),
+        task('bien', 'Reporte', at(13)),
+        task('encima', 'Correos', at(13, 15)),
+        task('tarde', 'Leer', at(18)),
+      ],
+    })
+    const result = tidyDay('2026-11-30', late)
+    const byId = (id: string) => useAppStore.getState().tasks.find((item) => item.id === id) as Task
+    expect(result.moved.map((move) => move.id).sort()).toEqual(['encima', 'pasada'])
+    for (const id of ['pasada', 'encima']) {
+      const when = new Date(byId(id).scheduledAt as string)
+      expect(when.getTime()).toBeGreaterThanOrEqual(late.getTime())
+    }
+    // Ya no se encima con el Reporte (13:00–13:45).
+    const correos = new Date(byId('encima').scheduledAt as string)
+    const reporte = new Date(at(13)).getTime()
+    expect(correos.getTime() >= reporte + 45 * 60000 || correos.getTime() + 45 * 60000 <= reporte).toBe(true)
+    expect(byId('bien').scheduledAt).toBe(at(13))
+    expect(byId('tarde').scheduledAt).toBe(at(18))
+    expect(byId('cita').scheduledAt).toBe(at(10))
+    expect(byId('hecha').scheduledAt).toBe(at(8))
+    expect(describeDayChange(result, late)).toMatch(/^Moví 2 tareas/)
+
+    result.undo()
+    expect(byId('pasada').scheduledAt).toBe(at(9))
+    expect(byId('encima').scheduledAt).toBe(at(13, 15))
+  })
+
+  it('si todo está bien no mueve nada', async () => {
+    const { tidyDay } = await import('./dayChange')
+    useAppStore.setState({ availability: FREE, dayConstraints: [], tasks: [task('a', 'Reporte', at(13))] })
+    expect(tidyDay('2026-11-30', new Date(2026, 10, 30, 11, 0)).moved).toEqual([])
+  })
+})

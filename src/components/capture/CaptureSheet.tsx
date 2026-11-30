@@ -220,7 +220,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     // día o pasar todo un día a otro no es anotar tareas nuevas: lo hace Aura.
     if (!clarification) {
       const intents = parseVoiceCommands(phrase)
-      if (intents.length === 1 && ['replan', 'move-day', 'day-change'].includes(intents[0].kind)) {
+      if (intents.length === 1 && ['replan', 'move-day', 'day-change', 'tidy-day'].includes(intents[0].kind)) {
         fromAssistant.current = false
         onClose()
         useVoiceStore.getState().handOff(phrase)
