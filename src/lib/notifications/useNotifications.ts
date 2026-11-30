@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useAppStore, visibleTasks } from '@/store/useAppStore'
 import { getTravelLookup } from '@/lib/travel/cache'
 import { planNotifications } from './schedule'
+import { planNudges } from '../nudges'
 import { notificationPermission, scheduleLocalNotifications } from './local'
 import { hasPushSubscription, syncServerNotifications } from './push'
 
@@ -27,14 +28,19 @@ export function useNotifications(): void {
     const plan = () => {
       cancel()
       const lookup = getTravelLookup()
-      const items = planNotifications(visibleTasks(tasks, integrations), {
-        profile,
-        places,
-        transport,
-        availability,
-        locationReminders: reminders,
-        travelLookup: lookup.size > 0 ? lookup : undefined,
-      })
+      const visible = visibleTasks(tasks, integrations)
+      const items = [
+        ...planNotifications(visible, {
+          profile,
+          places,
+          transport,
+          availability,
+          locationReminders: reminders,
+          travelLookup: lookup.size > 0 ? lookup : undefined,
+        }),
+        // Los de Aura por su cuenta, según el nivel que eligió (docs/17 §3.4).
+        ...planNudges(visible, { profile, availability, goals: profile.goals }),
+      ].sort((a, b) => a.at - b.at)
       cancel = scheduleLocalNotifications(items)
       void hasPushSubscription().then(async (subscribed) => {
         if (subscribed) serverKeys.current = await syncServerNotifications(items, serverKeys.current)

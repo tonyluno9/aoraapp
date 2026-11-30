@@ -176,7 +176,11 @@ export interface Profile {
   memoryReviewedAt?: string
   /** Metas que avanzan solas (docs/17 §3.3). */
   goals?: Goal[]
+  /** Qué tanto avisa Aura por su cuenta (docs/17 §3.4). Por defecto, 'normal'. */
+  auraNudges?: NudgeLevel
 }
+
+export type NudgeLevel = 'apagado' | 'poco' | 'normal' | 'mucho'
 
 export type MemoryKind = 'preferencia' | 'persona' | 'lugar' | 'proyecto' | 'rutina' | 'patron' | 'meta' | 'otro'
 

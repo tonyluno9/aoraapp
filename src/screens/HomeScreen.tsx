@@ -6,6 +6,7 @@ import { CaptureHero } from '@/components/capture/CaptureHero'
 import { WeekPulse } from '@/components/brand/WeekPulse'
 import { NextUpCard } from '@/components/task/NextUpCard'
 import { GoalsCard } from '@/components/goals/GoalsCard'
+import { ProposalsCard } from '@/components/aura/ProposalsCard'
 import { TaskList } from '@/components/task/TaskList'
 import { Button, Skeleton } from '@/components/ui'
 import { useAppStore, useVisibleTasks } from '@/store/useAppStore'
@@ -79,6 +80,8 @@ export function HomeScreen() {
             <WeekPulse days={days} summary={summary} today={now} className="nav:col-span-7" />
           )}
         </div>
+
+        {!loading && <ProposalsCard />}
 
         <div className="grid gap-6 nav:grid-cols-12 nav:items-start">
           <section data-tour="lo-que-sigue" aria-labelledby="next-title" className="flex flex-col gap-3 nav:col-span-7">

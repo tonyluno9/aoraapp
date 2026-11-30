@@ -1,6 +1,6 @@
 import { addDays, dayKey, startOfDay } from '../dates'
 import { analyzePhrase, dayFromText, timeFromText } from '../parser'
-import type { ProfileUpdate } from '../types'
+import type { NudgeLevel, ProfileUpdate } from '../types'
 import { isQuestion } from '../ai/askRules'
 import { REARRANGE_EXISTING, isReplanRequest } from '../ai/replanRules'
 import type { PaletteId } from '../palettes'
@@ -65,6 +65,8 @@ export type VoiceIntent =
   | { kind: 'goal'; text: string }
   /** "¿Cómo voy con mis metas?". */
   | { kind: 'goals' }
+  /** "Avísame menos", "no me avises", "avísame más": qué tanto avisa Aura por su cuenta. */
+  | { kind: 'nudges'; level: NudgeLevel }
   /**
    * Reorganizar lo que ya tiene con IA ("regrésalas a hoy y ponlas cuando esté disponible").
    * `updates`: lo del día que se aplica antes ("me levanto a las 10").
@@ -274,6 +276,10 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   // Metas (docs/17 §3.3): "quiero ir al gym 3 veces por semana", "mi meta es leer diario",
   // "meta: aprobar cálculo para el 12 de diciembre". Y "¿cómo voy con mis metas?".
   if (GOALS_STATUS.test(folded)) return { kind: 'goals' }
+  // "¿Qué hiciste?", "lo que cambiaste": el registro de Aura (docs/17 §3.4).
+  if (WHAT_DID_YOU_DO.test(folded)) return { kind: 'navigate', to: '/aura', say: 'Aquí está todo lo que hice' }
+  const nudges = NUDGE_WORDS.find((item) => item.pattern.test(folded))
+  if (nudges) return { kind: 'nudges', level: nudges.level }
   if (GOAL_START.test(folded) || (GOAL_WANT.test(folded) && GOAL_RHYTHM.test(folded))) return { kind: 'goal', text }
 
   // "Recuérdame que…", "tengo que…", "hay que…", "apunta…": es algo que anotar, sin preguntar.
@@ -340,6 +346,16 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
  */
 const ORDER_START =
   /^(?:(?:oye|aura|porfa|por favor|bueno|a ver|ahora)\s+)*(?:(?:acomoda|reacomoda|organiza|reorganiza|ordena|arregla|mueve|borra|elimina|cancela|reprograma|reagenda|pospon|aplaza|recorre|despeja|libera|vacia|regresa|devuelve|adelanta|atrasa)(?:me|te|la|las|lo|los|le|les|mel[ao]s?)?|pasa(?:me|las|los)?\s+(?:todo|todas|todos|las|los|mis)|cambia(?:me|las|los)?\s+(?:todo|todas|todos|mis))\b/
+
+const WHAT_DID_YOU_DO =
+  /^(?:(?:oye|aura)\s+)*(?:que (?:hiciste|has hecho|cambiaste|moviste)|(?:muestrame |dime |ensename )?lo que (?:hiciste|has hecho|cambiaste|moviste)|(?:muestrame |abre )?tu (?:registro|actividad))\b/
+/** Qué tanto avisa Aura por su cuenta (docs/17 §3.4). */
+const NUDGE_WORDS: Array<{ pattern: RegExp; level: NudgeLevel }> = [
+  { pattern: /^(?:ya )?no me (?:avises|mandes avisos|mandes notificaciones)(?: nada| por tu cuenta)?$|^(?:apaga|quita|desactiva) (?:tus |los )?avisos(?: de aura)?$/, level: 'apagado' },
+  { pattern: /^(?:avisame|avisame un poco|mandame) (?:menos|poquito|menos avisos)$|^(?:menos avisos|avisame poco)$/, level: 'poco' },
+  { pattern: /^(?:avisame|mandame) (?:mas|mas seguido|mas avisos)$|^(?:mas avisos|avisame todo)$/, level: 'mucho' },
+  { pattern: /^(?:prende|enciende|activa|vuelve a poner) (?:tus |los )?avisos(?: de aura)?$|^avisame normal$/, level: 'normal' },
+]
 
 /** "Mi meta es…", "nueva meta", "meta: …", "quiero aprobar…", "me propongo…". */
 const GOAL_START =

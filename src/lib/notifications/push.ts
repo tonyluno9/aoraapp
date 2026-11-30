@@ -93,17 +93,19 @@ export async function syncServerNotifications(items: PlannedNotification[], prev
   const base = (import.meta.env.BASE_URL ?? '/').replace(/\/$/, '')
   // '<task_id>:sal_ahora' con el id de fila de la tarea (único por persona en la tabla).
   const dedupe = (key: string) => {
+    // Los avisos de Aura sin tarea ("aura:sobrecarga_manana:2026-12-01") van tal cual.
+    if (key.startsWith('aura:')) return key.slice(0, 200)
     const [taskId, kind] = key.split(':')
     return `${rowId(userId, taskId)}:${kind}`
   }
   const rows = items.map((item) => ({
     id: rowId(userId, `notif:${item.key}`),
     user_id: userId,
-    task_id: rowId(userId, item.taskId),
+    task_id: item.taskId ? rowId(userId, item.taskId) : null,
     kind: item.kind,
     send_at: new Date(item.at).toISOString(),
     canceled_at: null,
-    payload: { title: item.title, body: item.body, url: `${base}${item.url}` },
+    payload: { title: item.title, body: item.body, url: `${base}${item.url}`, ...(item.actions ? { actions: item.actions } : {}) },
     dedupe_key: dedupe(item.key),
   }))
   if (rows.length > 0) {

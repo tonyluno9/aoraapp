@@ -3,6 +3,7 @@ import { dayKey } from './dates'
 import { uid } from './id'
 import { goalProgress, planGoalSessions, type GoalPlan } from './goals'
 import type { Goal } from './types'
+import { logActivity } from '@/store/useActivityStore'
 
 /**
  * El motor de las metas (docs/17 §3.3): una vez al día (al abrir la app) agenda lo que falta de
@@ -57,6 +58,9 @@ export function runGoalEngine(now: Date = new Date(), force = false): { plan: Go
   const plan = planGoalSessions(fresh.profile.goals ?? [], fresh.tasks, planContextFrom(fresh, now), now)
   const ids = addPlanned(plan)
   markRun(today)
+  for (const item of plan.perGoal) {
+    if (item.placed) logActivity('meta', `Agendé ${item.placed === 1 ? 'una sesión' : `${item.placed} sesiones`} de "${item.title}" para esta semana${item.unplaced ? ` (${item.unplaced} no cupo)` : ''}`)
+  }
   return { plan, ids }
 }
 
@@ -68,6 +72,7 @@ export function createGoal(draft: Omit<Goal, 'id' | 'createdAt'>, now: Date = ne
   const fresh = useAppStore.getState()
   const plan = planGoalSessions([goal], fresh.tasks, planContextFrom(fresh, now), now)
   const ids = addPlanned(plan)
+  logActivity('meta', `Creé la meta "${goal.title}" y agendé ${plan.tasks.length === 1 ? 'una sesión' : `${plan.tasks.length} sesiones`}`)
   return {
     goal,
     plan,

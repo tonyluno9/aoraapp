@@ -12,17 +12,28 @@ import { MODE_LABEL, travelBetween, type TravelLookup } from '../travel'
  *   sal_pronto   = sal_ahora − 5 min
  */
 
-export type NotificationKind = 'recordatorio' | 'sal_pronto' | 'sal_ahora'
+export type NotificationKind =
+  | 'recordatorio'
+  | 'sal_pronto'
+  | 'sal_ahora'
+  // Avisos de Aura (docs/17 §3.4): seguimiento, empezar, mañana saturado, meta en riesgo.
+  | 'seguimiento'
+  | 'empezar'
+  | 'sobrecarga_manana'
+  | 'meta'
 
 export interface PlannedNotification {
   /** `<task_id>:<tipo>`: el mismo aviso nunca se repite (y sirve de `tag`). */
   key: string
   kind: NotificationKind
-  taskId: string
+  /** Sin tarea en los avisos del día o de una meta. */
+  taskId?: string
   at: number
   title: string
   body: string
   url: string
+  /** Botones del aviso (máx. 2): `action` llega a la app como `?accion=`. */
+  actions?: Array<{ action: string; title: string }>
 }
 
 export const ARRIVAL_BUFFER_MIN = 5

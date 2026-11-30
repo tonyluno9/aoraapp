@@ -7,6 +7,7 @@ import { createOutbox } from './outbox'
 import { diffToOps, loadAll, stateToOps, supabaseSender, type SyncedState } from './repos'
 import { alreadyMigrated, migrateLocal } from './migrateLocal'
 import type { PreferencesRow } from './repos/rows'
+import { logActivity } from '@/store/useActivityStore'
 
 /**
  * Integración del store con la nube (solo en modo nube).
@@ -222,6 +223,10 @@ export async function refreshMemoryFromServer(force = false): Promise<boolean> {
   const profile = useAppStore.getState().profile
   if (!row.aura_reviewed_at || (profile.memoryReviewedAt && row.aura_reviewed_at <= profile.memoryReviewedAt)) return false
   const newerSummary = row.aura_summary?.text && (!profile.conversationSummary || row.aura_summary.updatedAt > profile.conversationSummary.updatedAt)
+  // "Lo que hizo Aura": lo que notó en su repaso de la madrugada.
+  const known = new Set((profile.memories ?? []).map((memory) => memory.id))
+  const noticed = (Array.isArray(row.aura_memory) ? row.aura_memory : []).filter((memory) => memory.source === 'notado' && !known.has(memory.id))
+  if (noticed.length) logActivity('repaso', `En mi repaso de la madrugada noté: ${noticed.map((memory) => memory.text).join(' · ')}`)
   useAppStore.getState().setProfile({
     memoryReviewedAt: row.aura_reviewed_at,
     ...(Array.isArray(row.aura_memory) ? { memories: row.aura_memory } : {}),

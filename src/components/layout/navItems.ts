@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, House, Inbox, Link2, Sparkles, Target, UserRound } from 'lucide-react'
+import { AudioLines, BarChart3, CalendarDays, House, Inbox, Link2, Sparkles, Target, UserRound } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
 export interface NavItem {
@@ -25,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   CALENDARIO,
   PENDIENTES,
   { to: '/metas', label: 'Metas', icon: Target },
+  { to: '/aura', label: 'Aura', icon: AudioLines },
   { to: '/repaso', label: 'Repaso semanal', icon: BarChart3 },
   { to: '/conexiones', label: 'Conexiones', icon: Link2 },
   { to: '/planes', label: 'Planes', icon: Sparkles },
@@ -39,6 +40,7 @@ export const SCREEN_TITLE: Record<string, string> = {
   '/pendientes': 'Pendientes',
   '/repaso': 'Repaso semanal',
   '/metas': 'Metas',
+  '/aura': 'Aura',
   '/conexiones': 'Conexiones',
   '/planes': 'Planes',
   '/sobrecarga': 'Sobrecarga',

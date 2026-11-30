@@ -191,7 +191,12 @@ Deno.serve(
         tag: row.dedupe_key,
         kind: row.kind,
         task_id: row.task_id,
-        actions: row.task_id ? [{ action: 'hecho', title: 'Hecho' }, { action: 'posponer', title: '+15 min' }] : undefined,
+        // Los avisos de Aura traen sus botones ("Ya lo hice" / "Reacomódala"); los demás, los de siempre.
+        actions: Array.isArray(row.payload.actions)
+          ? (row.payload.actions as Array<{ action: string; title: string }>).slice(0, 2)
+          : row.task_id
+            ? [{ action: 'hecho', title: 'Hecho' }, { action: 'posponer', title: '+15 min' }]
+            : undefined,
       }
       const options = pushOptionsFor(row.kind)
       let delivered = false

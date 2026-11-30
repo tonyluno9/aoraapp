@@ -8,6 +8,8 @@ export type NotificationAction =
   | { kind: 'posponer'; minutes: number }
   | { kind: 'abrir' }
   | { kind: 'nada' }
+  /** "Reacomódala" (avisos de Aura): al primer hueco libre desde ahora. */
+  | { kind: 'reacomodar' }
 
 const COMPLETE = new Set(['hecho', 'hecha', 'completar', 'complete', 'done', 'si', 'sí', 'listo', 'ya'])
 const OPEN = new Set(['abrir', 'open', 'ver'])
@@ -18,6 +20,7 @@ export function parseNotificationAction(raw: string | null | undefined): Notific
   const value = raw.trim().toLowerCase()
   if (value.length === 0) return null
   if (COMPLETE.has(value)) return { kind: 'completar' }
+  if (/^(?:reacomodar|reacomodala|reacomódala|mover|muevela|muévela)$/.test(value)) return { kind: 'reacomodar' }
   if (OPEN.has(value)) return { kind: 'abrir' }
   if (NOTHING.has(value)) return { kind: 'nada' }
   if (/^(posponer|postpone|snooze|\+)/.test(value)) {

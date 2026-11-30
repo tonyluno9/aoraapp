@@ -79,7 +79,7 @@ export function scheduleLocalNotifications(items: PlannedNotification[], now = D
       window.setTimeout(() => {
         if (fired.has(item.key)) return
         fired.add(item.key)
-        void showLocalNotification({ title: item.title, body: item.body, tag: item.key, url: item.url })
+        void showLocalNotification({ title: item.title, body: item.body, tag: item.key, url: item.url, actions: item.actions })
       }, delay),
     )
   }

@@ -3,6 +3,7 @@ import {
   BellRing,
   Brain,
   Target,
+  AudioLines,
   CalendarClock,
   Car,
   Link2,
@@ -41,6 +42,7 @@ export const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = 
       { to: '/ajustes/preferencias', label: 'Preferencias', icon: SlidersHorizontal },
       { to: '/ajustes/memoria', label: 'Lo que Aura sabe de ti', icon: Brain },
       { to: '/metas', label: 'Metas', icon: Target },
+      { to: '/aura', label: 'Aura: avisos y lo que hizo', icon: AudioLines },
     ],
   },
   {
@@ -94,6 +96,7 @@ export function useSettingsSummaries(): Record<string, string> {
     '/ajustes/perfil': user.name.split(' ')[0],
     '/ajustes/sueno': formatDuration(profile.sleepTargetMin),
     '/metas': profile.goals?.filter((goal) => goal.status === 'activa').length ? String(profile.goals.filter((goal) => goal.status === 'activa').length) : '',
+    '/aura': { apagado: 'Apagado', poco: 'Poco', normal: 'Normal', mucho: 'Mucho' }[profile.auraNudges ?? 'normal'],
     '/ajustes/memoria': profile.memoryEnabled === false ? 'Apagado' : profile.memories?.length ? String(profile.memories.length) : '',
     '/ajustes/lugares': String(places.length),
     '/ajustes/transporte': off ? `${capitalize(MODE_LABEL[off.mode])} no disponible` : `${transport.length} medios`,

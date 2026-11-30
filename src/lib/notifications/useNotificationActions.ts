@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { useToast } from '@/components/ui'
-import { useAppStore } from '@/store/useAppStore'
+import { planContextFrom, useAppStore } from '@/store/useAppStore'
 import { formatTime } from '@/lib/dates'
 import { parseNotificationAction } from './actions'
+import { nextSlotFor } from '../proposals'
+import { logActivity } from '@/store/useActivityStore'
 
 /**
  * Hace lo que se tocó en un aviso: el service worker abre `/tarea/<id>?accion=hecho` (o
@@ -29,8 +31,24 @@ export function useNotificationActions(): void {
     const task = state.tasks.find((item) => item.id === taskId)
     if (!task) return
 
-    if (action.kind === 'completar' && task.status !== 'completada') {
+    if (action.kind === 'reacomodar' && !task.locked && task.status !== 'completada') {
+      const previous = task.scheduledAt
+      const to = nextSlotFor(task, state.tasks, planContextFrom(state, new Date()), new Date())
+      if (!to) {
+        toast({ message: `No encontré hueco para "${task.title}" esta semana; quedó en Pendientes` })
+        state.updateTask(task.id, { scheduledAt: null })
+      } else {
+        state.updateTask(task.id, { scheduledAt: to, status: 'programada' })
+        toast({
+          message: `Pasé "${task.title}" a las ${formatTime(to)}`,
+          actionLabel: 'Deshacer',
+          onAction: () => useAppStore.getState().updateTask(task.id, { scheduledAt: previous }),
+        })
+      }
+      logActivity('aviso', to ? `Desde un aviso: pasé "${task.title}" a las ${formatTime(to)}` : `Desde un aviso: "${task.title}" quedó en Pendientes (no había hueco)`)
+    } else if (action.kind === 'completar' && task.status !== 'completada') {
       state.toggleComplete(task.id)
+      logActivity('aviso', `Desde un aviso: marqué "${task.title}" como hecha`)
       toast({
         message: `Marqué "${task.title}" como hecha`,
         actionLabel: 'Deshacer',

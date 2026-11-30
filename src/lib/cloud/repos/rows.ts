@@ -1,4 +1,4 @@
-import type { AuraMemory, Goal, LearnedDuration } from '../../types'
+import type { AuraMemory, Goal, LearnedDuration, NudgeLevel } from '../../types'
 /**
  * Forma de las filas de Postgres que la app lee y escribe (docs/03-arquitectura.md §5.1).
  * Solo las columnas que el cliente usa; las de servicio (plan, facturación) no se tocan.
@@ -132,7 +132,7 @@ export interface PreferencesRow {
   default_travel_min: number
   focus_block_min: number
   preferred_windows: Record<string, { start_min: number; end_min: number }>
-  notification_settings: { enabled?: boolean; lead_min?: number } | null
+  notification_settings: { enabled?: boolean; lead_min?: number; aura_nudges?: NudgeLevel } | null
   /** Lo que Aura sabe de la persona y si puede aprender (migración 2000). */
   aura_memory?: AuraMemory[]
   memory_enabled?: boolean

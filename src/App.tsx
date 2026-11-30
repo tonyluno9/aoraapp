@@ -28,6 +28,7 @@ import { DevSettings } from '@/screens/settings/DevSettings'
 import { TutorialSettings } from '@/screens/settings/TutorialSettings'
 import { MemorySettings } from '@/screens/settings/MemorySettings'
 import { GoalsScreen } from '@/screens/GoalsScreen'
+import { AuraScreen } from '@/screens/AuraScreen'
 
 function Start() {
   const onboarded = useAppStore((state) => state.onboarded)
@@ -78,6 +79,7 @@ export default function App() {
               <Route path="/sobrecarga" element={<OverloadScreen />} />
               <Route path="/pendientes" element={<PendingScreen />} />
               <Route path="/metas" element={<GoalsScreen />} />
+              <Route path="/aura" element={<AuraScreen />} />
               <Route path="/tarea/:id" element={<TaskDetailScreen />} />
               <Route path="/configurar-horario" element={<ScheduleSetupScreen />} />
               <Route path="/conexiones" element={<ConnectionsScreen />} />

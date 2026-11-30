@@ -104,6 +104,28 @@ Ahí está la ventaja de AORA.
 - **Haiku las conoce:** Aura recibe "Meta: … · Esta semana: 1 de 3" y el repaso nocturno no las anota repetidas.
 - **Nube:** `preferences.goals` y `tasks.goal_id` (migración `4000`).
 
+## 3d. Fase C, hecha (30 nov 2026): avisos, propuestas y "Lo que hizo Aura"
+
+- **Avisos por su cuenta** (`src/lib/nudges.ts`), sin IA. Salen por el mismo camino que los recordatorios: locales con la app abierta y push desde el servidor con la app cerrada (`notifications`; tipos nuevos en la migración `5000`, sin tarea con `task_id` nulo y `dedupe_key` `aura:…`):
+  - `seguimiento`: 10 min después de que termina una tarea sin marcar: "¿Hiciste…?", con los botones "Ya lo hice" y "Reacomódala" (al primer hueco libre desde ahora; `nextSlotFor`).
+  - `empezar`: solo en "mucho", para lo de 45 min o más.
+  - `sobrecarga_manana`: a las 20:00 (o una hora antes de dormir) si mañana no cabe todo.
+  - `meta`: en la mañana, si ya no alcanza ni con una sesión por día.
+- **Nivel** (`profile.auraNudges`, en `notification_settings.aura_nudges`): apagado, poco (2 al día), normal (4) o mucho (8). Los más importantes van primero. Nunca en horas de sueño: lo que caería ahí se pasa a 30 min después de despertar. Por voz: "avísame menos / más", "no me avises".
+- **Propuestas cuando algo cambia** (`src/lib/proposals.ts`, `ProposalsCard` en Inicio y en Aura). Nada se mueve sin aprobar:
+  - Una tarea que quedó encima de algo fijo (un evento nuevo del calendario, un bloque fijo, el sueño u otra tarea) se propone en el primer hueco de ese día.
+  - Lo que quedó sin hacer en los últimos 3 días se propone desde ahora.
+  - Las sesiones de metas no entran.
+  - Se aprueba una o todas (con Deshacer) o se descarta ("No, déjala"; no vuelve a salir).
+- **"Lo que hizo Aura"** (`useActivityStore`, `aoraa-actividad`, en el dispositivo, 150 entradas de 30 días). Se anota:
+  - lo que cambió por voz;
+  - lo que aprendió;
+  - lo que agendó de las metas;
+  - lo que notó en el repaso nocturno;
+  - lo que aprobaste;
+  - lo que se hizo desde un aviso.
+- **Pantalla Aura** (`/aura`): el nivel de avisos, las propuestas, "Lo que planea" (los avisos de las próximas horas, la revisión diaria de metas y el repaso de la madrugada) y "Lo que hizo", por día. "¿Qué hiciste?" la abre.
+
 ## 4. Orden propuesto
 
 | Fase | Qué | Costo aprox. por persona activa |

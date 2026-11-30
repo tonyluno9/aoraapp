@@ -19,6 +19,7 @@ import { applyDayChange, describeDayChange, findSlot, moveDayTasks, tidyDay } fr
 import { describeProfileUpdate } from '../profile'
 import { clearExpired, recordTurn } from './conversation'
 import { applyMemoryChanges } from '../memory'
+import { logActivity } from '@/store/useActivityStore'
 import { describeGoal, goalProgress, parseGoal } from '../goals'
 import { createGoal } from '../goalEngine'
 
@@ -49,6 +50,11 @@ const CHOICE_MS = 12000
 const FEEDBACK_MS = 2600
 /** Tras borrar, la pastilla con Deshacer se queda más. */
 const UNDO_MS = 8000
+/** Pedidos que cambian algo: van a "Lo que hizo Aura" (las metas las anota el motor). */
+const CHANGES = new Set<VoiceIntent['kind']>([
+  'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift', 'undo',
+  'move-day', 'tidy-day', 'day-change', 'replan', 'theme', 'voice-replies', 'nudges',
+])
 
 function usePageVisible(): boolean {
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState === 'visible')
@@ -348,6 +354,18 @@ export function useVoiceAssistant(): void {
           fallbackLine: 'respuesta-en-pantalla',
         }
       }
+      case 'nudges': {
+        // Qué tanto avisa Aura por su cuenta (docs/17 §3.4).
+        useAppStore.getState().setProfile({ auraNudges: intent.level })
+        playCue('listo')
+        const said: Record<typeof intent.level, string> = {
+          apagado: 'Listo, ya no te aviso nada por mi cuenta. Tus recordatorios siguen igual.',
+          poco: 'Listo, te aviso poco: solo si mañana no te cabe todo y lo más importante.',
+          normal: 'Listo, te aviso lo normal: seguimientos, tu día de mañana y tus metas.',
+          mucho: 'Listo, te aviso más: también te recuerdo empezar lo largo.',
+        }
+        return { text: said[intent.level] }
+      }
       case 'goals': {
         navigate('/metas')
         const active = (store.profile.goals ?? []).filter((goal) => goal.status === 'activa')
@@ -504,7 +522,12 @@ export function useVoiceAssistant(): void {
     const app = useAppStore.getState()
     if (memory && app.profile.memoryEnabled !== false) {
       const next = applyMemoryChanges(app.profile.memories, memory)
-      if (next.added || next.updated || next.removed) app.setProfile({ memories: next.memories })
+      if (next.added || next.updated || next.removed) {
+        app.setProfile({ memories: next.memories })
+        const before = new Set((app.profile.memories ?? []).map((item) => item.text))
+        const learned = next.memories.filter((item) => !before.has(item.text)).map((item) => item.text)
+        logActivity('memoria', learned.length ? `Aprendí: ${learned.join(' · ')}` : 'Corregí lo que sé de ti')
+      }
     }
     // Lo que salió de la plática ya quedó resumido: se guarda (viaja con la cuenta) y se suelta.
     if (summary && app.profile.memoryEnabled !== false) {
@@ -578,7 +601,12 @@ export function useVoiceAssistant(): void {
       sleep()
     }
     const ordered = [...intents.filter((intent) => intent.kind !== 'capture'), ...intents.filter((intent) => intent.kind === 'capture')]
-    const replies = ordered.map(run).filter((reply): reply is NonNullable<ReturnType<typeof run>> => Boolean(reply))
+    const results = ordered.map((intent) => ({ intent, reply: run(intent) }))
+    // "Lo que hizo Aura" (docs/17 §3.4): cada cambio que hizo por voz, con lo que dijo.
+    for (const { intent, reply } of results) {
+      if (reply && CHANGES.has(intent.kind)) logActivity('voz', reply.text)
+    }
+    const replies = results.map((item) => item.reply).filter((reply): reply is NonNullable<ReturnType<typeof run>> => Boolean(reply))
     // Lo que va a Haiku se atiende después de lo demás (una sola pregunta a la vez).
     const ai = intents.find((intent): intent is Extract<VoiceIntent, { kind: 'ai' }> => intent.kind === 'ai')
     if (ai && !replies.length) {
