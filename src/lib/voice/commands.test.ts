@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractWake, isAgendaOrder, parseVoiceCommand, parseVoiceCommands, withAIReview } from './commands'
+import { captureText, extractWake, isAgendaOrder, parseVoiceCommand, parseVoiceCommands, withAIReview } from './commands'
 
 // Domingo 29 de noviembre de 2026, 18:00.
 const NOW = new Date(2026, 10, 29, 18, 0)
@@ -114,6 +114,14 @@ describe('parseVoiceCommand', () => {
     ]
     for (const [said, task] of cases) expect(parseVoiceCommand(said, NOW)).toEqual({ kind: 'capture', text: task })
     expect(parseVoiceCommand('llamar a mamá', NOW)).toEqual({ kind: 'capture', text: 'llamar a mamá' })
+  })
+
+  it('"agrega a pendientes que…" se anota, no abre la pantalla de pendientes', () => {
+    for (const said of ['agrega a pendientes que tengo que automatizar el envío de etiquetas', 'pon en mis pendientes llamar al contador', 'anota en mi lista comprar cinta']) {
+      expect(parseVoiceCommand(said, NOW)).toEqual({ kind: 'capture', text: said })
+    }
+    expect(captureText('agrega a pendientes que tengo que automatizar el envío de etiquetas')).toBe('Automatizar el envío de etiquetas')
+    expect(parseVoiceCommand('muéstrame mis pendientes', NOW)).toMatchObject({ kind: 'navigate', to: '/pendientes' })
   })
 
   it('lo que no se entiende ni parece tarea lo decide Haiku (sin IA, se anota)', () => {

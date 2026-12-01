@@ -141,6 +141,20 @@ describe('parsePhrase: títulos limpios al dictar', () => {
     expect(parsePhrase('pon un recordatorio que diga pagar la luz', NOW).map((task) => task.title)).toEqual(['Pagar la luz'])
   })
 
+  it('"agrega a pendientes que…" deja solo la tarea y le da hora en esta semana', () => {
+    const [task, ...rest] = parsePhrase('agrega a pendientes que tengo que automatizar el envío de etiquetas', NOW)
+    expect(rest).toHaveLength(0)
+    expect(task.title).toBe('Automatizar el envío de etiquetas')
+    // Viernes 20 → domingo 22, 23:59.
+    expect(new Date(task.deadline as string)).toEqual(new Date(2026, 10, 22, 23, 59))
+    expect(parsePhrase('pon en mis pendientes llamar al contador', NOW).map((item) => item.title)).toEqual(['Llamar al contador'])
+    // Con día dicho, manda el día.
+    expect(new Date(parsePhrase('agrega a pendientes pagar la luz el martes', NOW)[0].deadline as string).getDate()).toBe(24)
+    // En sábado, la semana que sigue.
+    const saturday = parsePhrase('anota en mi lista comprar cinta', new Date(2026, 10, 21, 10))[0]
+    expect(new Date(saturday.deadline as string)).toEqual(new Date(2026, 10, 29, 23, 59))
+  })
+
   it('el mando "agéndame una tarea de…" no vuelve escolar la tarea', () => {
     expect(parsePhrase('ahora agéndame una tarea de una cita en el consultorio a las 3 de la tarde', NOW)[0].category).toBe('salud')
     expect(parsePhrase('tengo la tarea de matemáticas para el lunes', NOW)[0].category).toBe('escuela')

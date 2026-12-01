@@ -526,12 +526,14 @@ function detectPriority(norm: string, deadline: Date | null, now: Date): Priorit
 
 const FILLERS = [
   // Muletillas y cortesía del dictado: "oye", "ahora", "por favor".
-  /^(?:oye|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,\s]+/i,
+  /^(?:oye|aura|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,\s]+/i,
   // "Quiero que me agendes…", "necesito que me pongas…": la petición no es parte del título.
   /^(?:quiero|necesito|me\s+gustar[ií]a|podr[ií]as|puedes)\s+(?:que\s+)?(?:me\s+)?/i,
   // Verbos de mando a la app: "agéndame", "anota", "apúntame", "ponme", "agrega", "crea"…
   /^(?:me\s+)?(?:ag[eé]nd(?:a|ame|ar|es|e|eme)|an[oó]t(?:a|ame|ar|es|e)|ap[uú]nt(?:a|ame|ar|es|e)|p[oó]n(?:me|ga|gas)?|pr[oó]gram(?:a|ame|ar|es|e)|cr[eé](?:a|ame|ar|es)|agr[eé]g(?:a|ame|ar|ues|ue)|a[nñ]ad(?:e|eme|ir|as)|registr(?:a|ame|ar|es)|guard(?:a|ame|ar|es)|mete(?:me)?)\s+/i,
   /^en\s+(?:el|mi)\s+(?:calendario|agenda)\s+/i,
+  // "agrega a pendientes que…", "pon en mi lista…": a dónde va, no de qué es la tarea.
+  /^(?:a|en)\s+(?:mis\s+|los\s+|mi\s+|la\s+|el\s+)?(?:pendientes|lista(?:\s+de\s+(?:pendientes|tareas|cosas))?|tareas|agenda|calendario)[,:\s]+(?:que\s+)?/i,
   // "una tarea de…", "un recordatorio para…", "un evento que diga…", "una tarea que sea…",
   // "una tarea llamada…", "una tarea con el nombre de…".
   /^(?:una?|el|la)\s+(?:nuev[ao]\s+)?(?:tarea|recordatorio|evento|pendiente|actividad|nota)\s+(?:de|para|sobre|que\s+(?:diga|dice|sea|se\s+llame|se\s+titule)|llamad[ao]|titulad[ao]|con\s+(?:el\s+)?(?:nombre|t[ií]tulo)(?:\s+de)?)\s+/i,
@@ -1338,9 +1340,15 @@ function durationClarification(raw: string, norm: string): number | null {
   return extractDuration(new Fragment(raw))
 }
 
+/** "Agrega a (mis) pendientes…", "pon en mi lista…", "anota en pendientes…". */
+const LIST_TARGET =
+  /^(?:(?:oye|aura)\s+)*(?:agreg\w*|anad\w*|anot\w*|apunt\w*|pon\w*|mete\w*|guarda\w*)\s+(?:a|en)\s+(?:mis\s+|los\s+|mi\s+|la\s+)?(?:pendientes|lista|tareas)\b/
+const LIST_PREFIX =
+  /^(?:(?:oye|aura)[,\s]+)*(?:agr[eé]g\w*|a[nñ]ad\w*|an[oó]t\w*|ap[uú]nt\w*|p[oó]n\w*|m[eé]t\w*|gu[aá]rd\w*)\s+(?:a|en)\s+(?:mis\s+|los\s+|mi\s+|la\s+)?(?:pendientes|lista(?:\s+de\s+(?:pendientes|tareas|cosas))?|tareas)[,:\s]+(?:que\s+)?/i
+
 export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseContext = {}): PhraseAnalysis {
   // Las muletillas del dictado al inicio ("oye, …", "ahora, …") no son una tarea aparte.
-  const clean = text
+  let clean = text
     .normalize('NFC')
     .trim()
     // "Entro a trabajar a las 10 de la noche y salgo a las 6": un turno con su rango.
@@ -1350,6 +1358,9 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
     )
     .replace(/^(?:(?:oye|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,.\s]+)+/i, '')
     .trim()
+  // "Agrega a pendientes que…": a dónde va no es parte de la tarea (ni la parte en dos).
+  const listed = LIST_TARGET.test(normalize(clean))
+  if (listed) clean = clean.replace(LIST_PREFIX, '').trim()
   if (clean.length === 0) {
     return { tasks: [], profileUpdates: [], confidence: 0, reasons: ['No hay nada que interpretar.'], needsAI: false }
   }
@@ -1386,6 +1397,15 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
     }
     unplaced ||= parsed.unplaced
     unknownConstraint ||= parsed.unknownConstraint
+  }
+  // "Agrega a pendientes que tengo que…" sin día: va a esta semana (docs/02 §3). Con fecha límite
+  // el domingo, el motor le da una hora en la semana; en fin de semana, la que sigue.
+  if (listed) {
+    const sunday = addDays(startOfDay(now), now.getDay() === 0 ? 7 : now.getDay() === 6 ? 8 : 7 - now.getDay())
+    for (const [index, task] of tasks.entries()) {
+      if (task.scheduledAt || task.deadline || task.preferredDay) continue
+      tasks[index] = { ...task, deadline: atMinutes(sunday, 23 * 60 + 59).toISOString() }
+    }
   }
   const unknownDuration = unknownDurationByTask.some(Boolean)
 

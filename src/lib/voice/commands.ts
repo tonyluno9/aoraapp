@@ -217,6 +217,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   if (STOP_RE.test(folded)) return { kind: 'stop' }
   if (CANCEL_RE.test(folded)) return { kind: 'cancel' }
   if (UNDO_RE.test(folded)) return { kind: 'undo' }
+  // "Agrega a pendientes que…", "pon en mi lista…": se anota (no se abre la pantalla de pendientes).
+  // Va la frase entera: el intérprete limpia el título y, sin día, le da hora en esta semana.
+  if (LIST_ADD.test(folded)) return { kind: 'capture', text }
 
   const clear = clearIntent(folded, now)
   if (clear) return clear
@@ -423,6 +426,10 @@ export function isAgendaOrder(text: string): boolean {
   return ORDER_START.test(folded) || MEMORY_START.test(folded)
 }
 
+/** "Agrega a (mis) pendientes que…", "pon en mi lista…": anotar, con algo después. */
+const LIST_ADD =
+  /^(?:(?:oye|aura|porfa|por favor)\s+)*(?:agreg\w*|anad\w*|anot\w*|apunt\w*|pon\w*|mete\w*|guarda\w*)\s+(?:a|en)\s+(?:mis\s+|los\s+|mi\s+|la\s+)?(?:pendientes|lista|tareas)\b(?:\s+de\s+(?:pendientes|tareas|cosas))?\s+(?:que\s+)?\S/
+
 /** Pedidos de anotar algo: "recuérdame que…", "tengo que…", "apunta…", "no se me olvide…". */
 const CAPTURE_INTENT =
   /^(?:recuerdame|recordarme|acuerdame|recordatorio\s+(?:de|para)|no se me olvide|que no se me olvide|no olvides|no me dejes olvidar|tengo que|tengo pendiente|hay que|debo|necesito|ocupo|anota\w*|apunta\w*|agrega\w*|anade\w*|agenda\w*|crea\w*\s+(?:una|un)\s+(?:tarea|recordatorio|pendiente|cita|evento)|nueva tarea|tarea|pendiente|(?:pon|ponme|ponle)\s+(?:una|un)\s+(?:tarea|recordatorio|pendiente|cita|evento)|quiero\s+(?:hacer|ir|ver|estudiar|terminar|entregar|llamar|comprar|pagar|limpiar|leer|escribir|practicar)|voy a|tengo\s+(?:cita|junta|reunion|examen|clase|clases|partido|entrega|dentista|doctor|consulta))\b/
@@ -432,7 +439,7 @@ const CAPTURE_INTENT =
  * inventario de Nova" → "Hacer el inventario de Nova". Se repite porque se encadenan.
  */
 const COMMAND_PREFIX =
-  /^(?:(?:oye|porfa|por favor)[,\s]+)?(?:recu[eé]rdame(?:\s+que)?|recordarme(?:\s+que)?|acu[eé]rdame(?:\s+que)?|(?:que\s+)?no\s+se\s+me\s+olvide(?:\s+que)?|no\s+olvides(?:\s+que)?|an[oó]ta(?:me|lo)?(?:\s+que)?|ap[uú]nta(?:me|lo)?(?:\s+que)?|agr[eé]ga(?:me)?(?:\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio))?(?:\s+(?:de|para|que))?|a[nñ]ade(?:\s+(?:una|un)\s+(?:tarea|pendiente))?(?:\s+(?:de|para|que))?|(?:pon|ponme|ponle)\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio)(?:\s+(?:de|para|que))?|cr[eé]a(?:me)?\s+(?:una|un)\s+(?:nueva\s+|nuevo\s+)?(?:tarea|pendiente|recordatorio)(?:\s+(?:de|para|que))?|(?:cr[eé]a(?:me)?\s+)?(?:una\s+)?nueva\s+tarea(?:\s+(?:de|para|que))?|tengo\s+que|hay\s+que|debo|necesito)[,:\s]+/i
+  /^(?:(?:oye|aura|porfa|por favor)[,\s]+)*(?:(?:agr[eé]ga(?:me)?(?:lo)?|a[nñ]ade(?:me)?|an[oó]ta(?:me|lo)?|ap[uú]nta(?:me|lo)?|p[oó]n(?:me|lo)?|m[eé]te(?:me|lo)?|gu[aá]rda(?:me|lo)?)\s+(?:a|en)\s+(?:mis\s+|los\s+|mi\s+|la\s+)?(?:pendientes|lista(?:\s+de\s+(?:pendientes|tareas|cosas))?|tareas)(?:\s+que)?|recu[eé]rdame(?:\s+que)?|recordarme(?:\s+que)?|acu[eé]rdame(?:\s+que)?|(?:que\s+)?no\s+se\s+me\s+olvide(?:\s+que)?|no\s+olvides(?:\s+que)?|an[oó]ta(?:me|lo)?(?:\s+que)?|ap[uú]nta(?:me|lo)?(?:\s+que)?|agr[eé]ga(?:me)?(?:\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio))?(?:\s+(?:de|para|que))?|a[nñ]ade(?:\s+(?:una|un)\s+(?:tarea|pendiente))?(?:\s+(?:de|para|que))?|(?:pon|ponme|ponle)\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio)(?:\s+(?:de|para|que))?|cr[eé]a(?:me)?\s+(?:una|un)\s+(?:nueva\s+|nuevo\s+)?(?:tarea|pendiente|recordatorio)(?:\s+(?:de|para|que))?|(?:cr[eé]a(?:me)?\s+)?(?:una\s+)?nueva\s+tarea(?:\s+(?:de|para|que))?|tengo\s+que|hay\s+que|debo|necesito)[,:\s]+/i
 
 /**
  * Lo que une el mando con el nombre de la tarea: "agrega una tarea que sea checar los
