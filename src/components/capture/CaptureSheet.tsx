@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Inbox, Keyboard, Mic, Pencil, Sparkles, WifiOff } from 'lucide-react'
+import { Inbox, Keyboard, Mic, Sparkles, WifiOff } from 'lucide-react'
 import { Button, Chip, Field, Sheet, Textarea, useToast } from '@/components/ui'
 import { CapacityRing } from '@/components/brand/CapacityRing'
 import { planContextFrom, useAppStore, visibleTasks } from '@/store/useAppStore'
 import { useUIStore } from '@/store/useUIStore'
 import { QuotaMeter } from '@/components/ui/QuotaMeter'
 import { usePlanContext } from '@/lib/usePlanContext'
-import { analyzePhrase, hasExplicitDuration } from '@/lib/parser'
+import { analyzePhrase, hasExplicitDuration, isListPhrase } from '@/lib/parser'
 import { applyLearnedDurations } from '@/lib/learning'
 import { applyScienceDefaults, scienceWarning } from '@/lib/science'
 import { WeekImpact } from './WeekImpact'
@@ -22,7 +22,7 @@ import { AssistantResult } from '@/components/assistant/AssistantResult'
 import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
 import { findPresenceClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
-import { atMinutes, dayKey, formatTime, startOfDay, toDate } from '@/lib/dates'
+import { atMinutes, dayKey, formatLongDate, formatTime, startOfDay, toDate } from '@/lib/dates'
 import type { Task } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { speakLine } from '@/lib/voice/speak'
@@ -75,6 +75,13 @@ function extrasOf(item: ParsedTask): DraftExtras {
 
 type Draft = CaptureDraft & DraftExtras & { review?: ReviewField[] }
 
+/** "hoy a las 15:15", "mañana a las 9:00", "el jueves 3 de diciembre a las 10:00". */
+function whenText(at: Date): string {
+  const days = Math.round((startOfDay(at).getTime() - startOfDay(new Date()).getTime()) / 86_400_000)
+  const day = days === 0 ? 'hoy' : days === 1 ? 'mañana' : `el ${formatLongDate(at).toLowerCase()}`
+  return `${day} a las ${formatTime(at)}`
+}
+
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
 }
@@ -120,7 +127,6 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const [outcome, setOutcome] = useState<CaptureOutcome | null>(null)
   const [lastPhrase, setLastPhrase] = useState('')
   const aiController = useRef<AbortController | null>(null)
-  const [adjusting, setAdjusting] = useState(false)
   const dictationTimer = useRef<number | null>(null)
   const speechSession = useRef<SpeechSession | null>(null)
   const transcript = useRef('')
@@ -161,7 +167,6 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setReviewing(false)
     setTrip(null)
     aiController.current?.abort()
-    setAdjusting(false)
     setVoiceError(null)
     runId.current += 1
     stopDictation()
@@ -624,18 +629,23 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     }
     const moved = dayChange?.moved.length ?? 0
     const count = drafts.length
+    // "Agrega a pendientes que…": quedó en tus pendientes y además con hora en la semana.
+    const toPendingList = count > 0 && isListPhrase(lastPhrase) && drafts.every((draft) => draft.scheduledAt)
     stopEditListening()
     playCue('guardado')
     // Si se capturó hablando, AORA confirma en voz alta (docs/15-voz.md §5), después del sonido.
     if ((mode === 'voz' || fromAssistant.current) && useAppStore.getState().voiceReplies) {
-      const line = confirmationLine(drafts.map((draft) => ({ title: draft.title, scheduledAt: draft.scheduledAt })))
+      const line = toPendingList
+        ? 'guardado-semana'
+        : confirmationLine(drafts.map((draft) => ({ title: draft.title, scheduledAt: draft.scheduledAt })))
       window.setTimeout(() => speakLine(line), AFTER_CUE_MS + 150)
     }
     fromAssistant.current = false
     onClose()
     toast({
-      message:
-        (count === 0 ? 'Guardé lo que me dijiste' : count === 1 ? 'Guardé 1 tarea' : `Guardé ${count} tareas`) +
+      message: toPendingList
+        ? `Listo, lo dejé en tus pendientes y ${count === 1 ? 'lo' : 'los'} agendé ${count === 1 && drafts[0].scheduledAt ? whenText(toDate(drafts[0].scheduledAt)) : 'en la semana'}. Puedes verlo en tu calendario.`
+        : (count === 0 ? 'Guardé lo que me dijiste' : count === 1 ? 'Guardé 1 tarea' : `Guardé ${count} tareas`) +
         (moved ? ` y moví ${moved === 1 ? '1 tarea' : `${moved} tareas`} que quedaban fuera` : ''),
       actionLabel: 'Deshacer',
       durationMs: 8000,
@@ -694,6 +704,14 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       case 'duration':
         setDrafts(current.map((draft) => (edit.ids.includes(draft.id) ? { ...draft, durationMin: edit.minutes } : draft)))
         return `Ahora ${picked.length === 1 ? 'dura' : 'duran'} ${edit.minutes >= 60 ? `${edit.minutes / 60} h` : `${edit.minutes} min`}.`
+      case 'notes': {
+        setDrafts(
+          current.map((draft) =>
+            draft.id === edit.id ? { ...draft, notes: draft.notes ? `${draft.notes.replace(/[.\s]+$/, '')}. ${edit.text}` : edit.text } : draft,
+          ),
+        )
+        return 'Lo puse en la descripción.'
+      }
       case 'rename': {
         const before = current.find((draft) => draft.id === edit.id)
         setDrafts(current.map((draft) => (draft.id === edit.id ? { ...draft, title: edit.title } : draft)))
@@ -787,7 +805,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       onClose()
       return
     }
-    if (edit.kind === 'unknown') {
+    if (edit.kind === 'unknown' || edit.kind === 'notes') {
       // No es un cambio a estas tareas pero sí algo que Aura sabe hacer ("muéstrame mi semana",
       // "mueve todo lo del martes a hoy", "¿qué tengo mañana?"): sale de la revisión y lo hace.
       const elsewhere = parseVoiceCommands(heard).some((intent) => !['capture', 'ai', 'unknown', 'empty', 'cancel', 'remove', 'clear', 'complete', 'undo'].includes(intent.kind))
@@ -795,6 +813,16 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         leaveFor(heard)
         return
       }
+    }
+    if (edit.kind === 'notes') {
+      setEditNote(applyDraftEdit(edit))
+      setEditStatus('idle')
+      playCue('listo')
+      if (voiceOn()) window.setTimeout(() => speakLine('captura-descripcion', () => listenForEditRef.current()), AFTER_CUE_MS)
+      else window.setTimeout(() => listenForEditRef.current(), AFTER_CUE_MS)
+      return
+    }
+    if (edit.kind === 'unknown') {
       if (!lastPhrase) {
         setEditStatus('idle')
         setEditNote('No entendí el cambio. Dímelo de otra forma o toca la tarea para editarla.')
@@ -807,7 +835,10 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       setEditNote(`Le pido a la IA: «${heard}»`)
       playCue('oido')
       const original = lastPhrase
+      // Lo que ya platicó de la tarea no se pierde cuando la IA la vuelve a leer.
+      const kept = drafts.length === 1 ? drafts[0].notes : undefined
       await run(`${original} — ${heard}`, true, { question: '¿Qué quieres cambiar de estas tareas?', answer: heard, original })
+      if (kept) setDrafts((current) => (current.length === 1 && !current[0].notes ? [{ ...current[0], notes: kept }] : current))
       setLastPhrase(`${original}. ${heard}`)
       return
     }
@@ -933,7 +964,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     if (asking) {
       if (voiceOn()) speakLine(tripLineId(asking), () => listenForTripRef.current())
       else listenForTripRef.current()
-    } else if (voiceOn()) speakLine('captura-revisa', () => listenForEditRef.current())
+    } else if (voiceOn()) speakLine(drafts.length === 1 ? 'captura-detalle' : 'captura-revisa', () => listenForEditRef.current())
     else listenForEditRef.current()
     return () => stopEditListening()
     // Solo una vez por propuesta nueva.
@@ -978,14 +1009,9 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         Cerrar
       </Button>
     ) : phase === 'revision' ? (
-      <div className="flex gap-2">
-        <Button variant="secondary" onClick={() => setAdjusting((value) => !value)}>
-          {adjusting ? 'Listo' : 'Ajustar'}
-        </Button>
-        <Button variant="primary" fullWidth onClick={confirm}>
-          {drafts.length > 1 ? `Guardar ${drafts.length}` : 'Guardar'}
-        </Button>
-      </div>
+      <Button variant="primary" fullWidth onClick={confirm}>
+        {drafts.length > 1 ? `Guardar ${drafts.length}` : 'Guardar'}
+      </Button>
     ) : phase === 'idle' && mode === 'texto' ? (
       <Button variant="primary" fullWidth onClick={() => void run(text, false)} disabled={text.trim().length === 0}>
         Interpretar
@@ -1150,10 +1176,6 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                   Mañana tienes más.
                 </p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" onClick={() => setAdjusting(true)}>
-                    <Pencil size={14} aria-hidden="true" />
-                    Editar
-                  </Button>
                   <Button size="sm" onClick={sendToPending}>
                     <Inbox size={14} aria-hidden="true" />A Pendientes
                   </Button>
@@ -1203,6 +1225,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 status={editStatus}
                 heard={editHeard}
                 note={editNote}
+                single={drafts.length === 1}
                 onListen={listenForEdit}
                 onStop={() => {
                   stopEditListening()
@@ -1234,7 +1257,6 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                       )
                     : null
                 }
-                adjusting={adjusting}
                 review={draft.review}
                 places={places}
                 resources={resources}
@@ -1270,12 +1292,14 @@ function VoiceEditBar({
   status,
   heard,
   note,
+  single,
   onListen,
   onStop,
 }: {
   status: EditStatus
   heard: string
   note: string | null
+  single: boolean
   onListen: () => void
   onStop: () => void
 }) {
@@ -1305,10 +1329,20 @@ function VoiceEditBar({
         </button>
         <div className="flex min-w-0 flex-col" aria-live="polite">
           <p className="text-body text-text">
-            {thinking ? 'Lo reviso con IA…' : listening ? heard || 'Te escucho…' : '¿Quieres cambiar algo? Dímelo'}
+            {thinking
+              ? 'Lo reviso con IA…'
+              : listening
+                ? heard || 'Te escucho…'
+                : single
+                  ? 'Cuéntame más de la tarea o ajusta el detalle'
+                  : '¿Quieres cambiar algo? Dímelo'}
           </p>
           {!listening && !thinking && (
-            <p className="text-micro text-muted">«Todas para el lunes», «quita la de TikTok», «la primera a las 5», «listo»</p>
+            <p className="text-micro text-muted">
+              {single
+                ? 'Lo que me platiques va a la descripción · «a las 5», «dura una hora», «listo»'
+                : '«Todas para el lunes», «quita la de TikTok», «la primera a las 5», «listo»'}
+            </p>
           )}
         </div>
       </div>

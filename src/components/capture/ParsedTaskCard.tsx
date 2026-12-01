@@ -3,7 +3,8 @@ import type { Attendance, Category, Place, Priority, RecurrenceRule, Resource } 
 import { CATEGORIES } from '@/lib/types'
 import type { ReviewField } from '@/lib/ai/confidence'
 import { cn } from '@/lib/cn'
-import { Card, Chip, Field, Input, Select } from '@/components/ui'
+import { useState } from 'react'
+import { Card, Chip } from '@/components/ui'
 import {
   atMinutes,
   dayKey,
@@ -39,8 +40,7 @@ export interface CaptureDraft {
 }
 
 interface ParsedTaskCardProps {
-  draft: CaptureDraft
-  adjusting: boolean
+  draft: CaptureDraft & { notes?: string }
   /** Aviso si la hora elegida choca con el horario, un bloque fijo u otra tarea. */
   warning?: string | null
   /** Campos dudosos (se marcan en ámbar). */
@@ -49,7 +49,7 @@ interface ParsedTaskCardProps {
   resources?: Resource[]
   /** Se marca un instante con borde de acento (corrección de palabra). */
   highlight?: boolean
-  onChange: (patch: Partial<CaptureDraft>) => void
+  onChange: (patch: Partial<CaptureDraft> & { notes?: string }) => void
 }
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240]
@@ -67,9 +67,15 @@ function reviewText(fields: ReviewField[]): string {
   return `${labels.slice(0, -1).join(', ')} y ${labels[labels.length - 1]}`
 }
 
+/**
+ * Un dato que se ve como texto y se edita tocándolo (sin botón de "Ajustar"): el título, el día,
+ * la hora, la duración, la categoría y la descripción.
+ */
+const INLINE =
+  'min-w-0 cursor-pointer rounded-md border border-dashed border-transparent bg-transparent px-1 -mx-1 py-0.5 outline-none [field-sizing:content] transition-colors duration-150 ease-out hover:border-lineStrong focus:cursor-text focus:border-solid focus:border-accent focus:bg-elevated'
+
 export function ParsedTaskCard({
   draft,
-  adjusting,
   warning,
   review = [],
   places = [],
@@ -77,10 +83,22 @@ export function ParsedTaskCard({
   highlight = false,
   onChange,
 }: ParsedTaskCardProps) {
+  const [extrasOpen, setExtrasOpen] = useState(false)
   const flagged = (field: ReviewField) => review.includes(field)
-  const amber = (field: ReviewField) => (flagged(field) ? 'text-warn' : undefined)
+  const amber = (field: ReviewField) => (flagged(field) ? 'text-warn' : 'text-inherit')
   const scheduled = draft.scheduledAt ? toDate(draft.scheduledAt) : null
   const dayOptions = Array.from({ length: 14 }, (_, index) => addDays(startOfDay(new Date()), index))
+  if (scheduled && !dayOptions.some((day) => dayKey(day) === dayKey(scheduled))) dayOptions.push(startOfDay(scheduled))
+
+  const setDay = (value: string) => {
+    if (!value) {
+      onChange({ scheduledAt: null })
+      return
+    }
+    const day = toDate(`${value}T00:00:00`)
+    const minutes = scheduled ? minutesOfDay(scheduled) : 9 * 60
+    onChange({ scheduledAt: atMinutes(day, minutes).toISOString() })
+  }
 
   return (
     <Card
@@ -91,8 +109,27 @@ export function ParsedTaskCard({
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="text-body text-text">{draft.title}</p>
-        <Chip>{draft.category}</Chip>
+        <input
+          aria-label="Título"
+          value={draft.title}
+          onChange={(event) => onChange({ title: event.target.value })}
+          className={cn(INLINE, 'flex-1 text-body', flagged('title') ? 'text-warn' : 'text-text')}
+        />
+        <select
+          aria-label="Categoría"
+          value={draft.category}
+          onChange={(event) => onChange({ category: event.target.value as Category })}
+          className={cn(
+            'shrink-0 cursor-pointer appearance-none rounded-full border border-line bg-elevated px-2 py-0.5 text-micro text-muted outline-none transition-colors duration-150 ease-out hover:border-lineStrong focus:border-accent',
+            flagged('category') && 'border-warn/60 text-warn',
+          )}
+        >
+          {CATEGORIES.map((category) => (
+            <option key={category} value={category}>
+              {category}
+            </option>
+          ))}
+        </select>
       </div>
 
       <p className="flex items-start gap-2 text-aux text-muted">
@@ -103,7 +140,7 @@ export function ParsedTaskCard({
       {review.length > 0 && (
         <p className="flex items-start gap-2 text-aux text-warn">
           <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          Revisa {reviewText(review)}: no estoy seguro de haberlo entendido.
+          Revisa {reviewText(review)}: no estoy seguro de haberlo entendido. Tócalo para cambiarlo.
         </p>
       )}
 
@@ -114,114 +151,80 @@ export function ParsedTaskCard({
         </p>
       )}
 
-      {!adjusting && scheduled && (
-        <p className="text-aux text-text">
-          {formatLongDate(scheduled)} · {formatTime(scheduled)} ·{' '}
-          {formatDuration(draft.durationMin)}
-        </p>
-      )}
+      <div className={cn('flex flex-wrap items-center gap-x-1 gap-y-1 text-aux', scheduled ? 'text-text' : 'text-warn')}>
+        {!scheduled && <span>Queda en pendientes ·</span>}
+        <select
+          aria-label="Día"
+          value={scheduled ? dayKey(scheduled) : ''}
+          onChange={(event) => setDay(event.target.value)}
+          className={cn(INLINE, 'appearance-none', amber('when'))}
+        >
+          <option value="">{scheduled ? 'Sin agendar (a pendientes)' : 'Elegir día'}</option>
+          {dayOptions.map((day) => (
+            <option key={dayKey(day)} value={dayKey(day)}>
+              {formatLongDate(day)}
+            </option>
+          ))}
+        </select>
+        {scheduled && (
+          <>
+            <span aria-hidden="true">·</span>
+            <input
+              aria-label="Hora"
+              type="time"
+              step={900}
+              value={formatTime(scheduled)}
+              onChange={(event) => {
+                // Mientras se borra la hora el campo queda vacío: no hay nada que guardar.
+                if (!event.target.value) return
+                const [hours, minutes] = event.target.value.split(':').map(Number)
+                onChange({ scheduledAt: atMinutes(scheduled, hours * 60 + minutes).toISOString() })
+              }}
+              className={cn(INLINE, '[&::-webkit-calendar-picker-indicator]:opacity-40', amber('when'))}
+            />
+          </>
+        )}
+        <span aria-hidden="true">·</span>
+        <select
+          aria-label="Duración"
+          value={String(draft.durationMin)}
+          onChange={(event) => onChange({ durationMin: Number(event.target.value) })}
+          className={cn(INLINE, 'appearance-none', amber('duration'))}
+        >
+          {withCurrent(DURATIONS, draft.durationMin).map((value) => (
+            <option key={value} value={value}>
+              {formatDuration(value)}
+            </option>
+          ))}
+        </select>
+      </div>
 
-      {!adjusting && <ExtrasSummary draft={draft} places={places} resources={resources} />}
+      <textarea
+        aria-label="Descripción"
+        rows={Math.max(1, Math.ceil((draft.notes?.length ?? 0) / 42))}
+        value={draft.notes ?? ''}
+        placeholder="Toca para agregar una descripción"
+        onChange={(event) => onChange({ notes: event.target.value || undefined })}
+        className={cn(INLINE, 'w-full resize-none text-aux text-text placeholder:text-muted')}
+      />
 
-      {!adjusting && !scheduled && (
-        <p className="text-aux text-warn">
-          Queda en pendientes: {formatDuration(draft.durationMin)}
-        </p>
-      )}
+      <button
+        type="button"
+        onClick={() => setExtrasOpen((value) => !value)}
+        aria-expanded={extrasOpen}
+        aria-label="Lugar, máquina o repetición"
+        className="-mx-1 rounded-md px-1 text-left outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <ExtrasSummary draft={draft} places={places} resources={resources} empty={!extrasOpen} />
+      </button>
 
-      {adjusting && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label={flagged('when') ? 'Día (revisa)' : 'Día'} className={amber('when')}>
-            {(props) => (
-              <Select
-                {...props}
-                value={scheduled ? dayKey(scheduled) : ''}
-                onChange={(event) => {
-                  if (!event.target.value) return
-                  const day = toDate(`${event.target.value}T00:00:00`)
-                  const minutes = scheduled ? minutesOfDay(scheduled) : 9 * 60
-                  onChange({ scheduledAt: atMinutes(day, minutes).toISOString() })
-                }}
-              >
-                {!scheduled && <option value="">Sin agendar</option>}
-                {dayOptions.map((day) => (
-                  <option key={dayKey(day)} value={dayKey(day)}>
-                    {formatLongDate(day)}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-
-          <Field label={flagged('when') ? 'Hora (revisa)' : 'Hora'} className={amber('when')}>
-            {(props) => (
-              <Input
-                {...props}
-                type="time"
-                step={900}
-                value={scheduled ? formatTime(scheduled) : ''}
-                onChange={(event) => {
-                  // Mientras se borra la hora el campo queda vacío: no hay nada que guardar.
-                  if (!event.target.value) return
-                  const [hours, minutes] = event.target.value.split(':').map(Number)
-                  const base = scheduled ?? new Date()
-                  onChange({
-                    scheduledAt: atMinutes(base, hours * 60 + minutes).toISOString(),
-                  })
-                }}
-              />
-            )}
-          </Field>
-
-          <Field label={flagged('duration') ? 'Duración (revisa)' : 'Duración'} className={amber('duration')}>
-            {(props) => (
-              <Select
-                {...props}
-                value={String(draft.durationMin)}
-                onChange={(event) => onChange({ durationMin: Number(event.target.value) })}
-              >
-                {withCurrent(DURATIONS, draft.durationMin).map((value) => (
-                  <option key={value} value={value}>
-                    {formatDuration(value)}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-
-          <Field label={flagged('title') ? 'Título (revisa)' : 'Título'} className={cn('sm:col-span-2', amber('title'))}>
-            {(props) => (
-              <Input
-                {...props}
-                value={draft.title}
-                onChange={(event) => onChange({ title: event.target.value })}
-              />
-            )}
-          </Field>
-
-          <Field label={flagged('category') ? 'Categoría (revisa)' : 'Categoría'} className={amber('category')}>
-            {(props) => (
-              <Select
-                {...props}
-                value={draft.category}
-                onChange={(event) => onChange({ category: event.target.value as Category })}
-              >
-                {CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <TaskExtrasFields
-            className="sm:col-span-3"
-            value={draft}
-            places={places}
-            resources={resources}
-            onChange={(patch) => onChange(patch)}
-          />
-        </div>
+      {extrasOpen && (
+        <TaskExtrasFields
+          value={draft}
+          places={places}
+          resources={resources}
+          onChange={(patch) => onChange(patch)}
+        />
       )}
     </Card>
   )
@@ -233,7 +236,7 @@ function withCurrent(options: number[], current: number): number[] {
 }
 
 /** Lugar, máquina, recurso y repetición, en una línea de chips. */
-function ExtrasSummary({ draft, places, resources }: { draft: CaptureDraft; places: Place[]; resources: Resource[] }) {
+function ExtrasSummary({ draft, places, resources, empty }: { draft: CaptureDraft; places: Place[]; resources: Resource[]; empty: boolean }) {
   const place = places.find((item) => item.id === draft.placeId)
   const resource = resources.find((item) => item.id === draft.resourceId)
   const unattended = isUnattended({
@@ -242,7 +245,9 @@ function ExtrasSummary({ draft, places, resources }: { draft: CaptureDraft; plac
     setupMin: draft.setupMin,
     teardownMin: draft.teardownMin,
   })
-  if (!place && !resource && !unattended && !draft.recurrenceRule) return null
+  if (!place && !resource && !unattended && !draft.recurrenceRule) {
+    return <span className="text-micro text-muted">{empty ? '+ Lugar, máquina o repetición' : 'Cerrar'}</span>
+  }
   return (
     <div className="flex flex-col gap-2">
       {unattended && <MachineSummary value={draft} />}

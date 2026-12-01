@@ -22,6 +22,8 @@ export type DraftEdit =
   | { kind: 'move'; ids: string[]; day: Date | null; timeMin: number | null }
   | { kind: 'duration'; ids: string[]; minutes: number }
   | { kind: 'rename'; id: string; title: string }
+  /** Lo que platica de la tarea ("tengo que sumarle las etiquetas para que se envíen solas"). */
+  | { kind: 'notes'; id: string; text: string }
   | { kind: 'unknown' }
 
 /**
@@ -197,5 +199,31 @@ export function parseDraftEdit(text: string, drafts: EditableDraft[], now: Date 
     }
   }
 
+  // Descripción dicha: "en la descripción pon que…", "agrégale de nota que…", "la descripción es…".
+  const described =
+    /^(?:(?:agrega|agregale|pon|ponle|anota|anotale|escribe|escribele|mete|metele)\s+(?:en\s+|de\s+|como\s+)?(?:la\s+)?(?:descripcion|nota|notas|detalle|detalles)\s*(?:que\s+)?|(?:la\s+)?(?:descripcion|nota)\s+(?:es|dice|seria|va a ser)\s+(?:que\s+)?|(?:de\s+)?(?:descripcion|nota)\s+)(.+)$/.exec(folded) ??
+    /^(?:en\s+)?(?:la\s+)?(?:descripcion|nota|notas)\s+(?:pon|ponle|agrega|anota|escribe)\s+(?:que\s+)?(.+)$/.exec(folded)
+  if (described && drafts.length >= 1) {
+    const ids = drafts.length === 1 ? [drafts[0].id] : null
+    if (ids) return { kind: 'notes', id: ids[0], text: tailOf(original, described[1]) }
+  }
+
+  // Con una sola tarea, lo que platica sin pedir un cambio es su descripción: Aura le dijo
+  // "cuéntame más sobre la tarea". Si suena a cambio (hora, día, nombre…), lo decide Haiku.
+  if (drafts.length === 1 && folded.split(' ').length >= 3 && !SOUNDS_LIKE_CHANGE.test(folded)) {
+    return { kind: 'notes', id: drafts[0].id, text: tailOf(original, folded) }
+  }
+
   return { kind: 'unknown' }
+}
+
+/** Palabras de un cambio a la tarea (no de su descripción). */
+const SOUNDS_LIKE_CHANGE =
+  /^(?:cuanto|cuantas|cuantos|cuando|donde|cual|quien|por que|muestra\w*|abre\w*|ensena\w*|dime|llevame|ve|vete|no)\b|\b(?:hora|horas|minutos?|dia|hoy|manana|pasado|lunes|martes|miercoles|jueves|viernes|sabado|domingo|semana|mes|temprano|tarde|noche|cambia\w*|mueve\w*|muevel\w*|recorre\w*|ponla|ponlo|ponlas|quita\w*|borra\w*|elimina\w*|titulo|nombre|llama|llamala|categoria|dura|duracion|tarda|antes|despues|otra tarea|otra cosa|tambien agrega|agrega otra|agregame|recuerdame|pendientes|calendario|guarda\w*|cancela\w*|repite|cada|diario|diaria)\b/
+
+/** El final del original (con sus acentos) que corresponde a lo doblado, con mayúscula. */
+function tailOf(original: string, folded: string): string {
+  const count = folded.split(' ').filter(Boolean).length
+  const text = original.split(' ').slice(-count).join(' ').replace(/^[,.:\s]+/, '').trim()
+  return text.charAt(0).toLocaleUpperCase('es-MX') + text.slice(1)
 }

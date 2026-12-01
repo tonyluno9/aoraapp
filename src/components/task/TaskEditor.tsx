@@ -38,13 +38,13 @@ export function TaskEditor({ task, onChange }: TaskEditorProps) {
     <Card className="flex flex-col gap-4">
       <TitleField title={task.title} onSave={(title) => onChange({ title })} />
 
-      <Field label="Notas" hint="Para los detalles que no caben en el título.">
+      <Field label="Descripción" hint="Para los detalles que no caben en el título.">
         {(props) => (
           <Textarea
             {...props}
             rows={3}
             value={task.notes ?? ''}
-            placeholder="Sin notas"
+            placeholder="Sin descripción"
             onChange={(event) => onChange({ notes: event.target.value })}
           />
         )}

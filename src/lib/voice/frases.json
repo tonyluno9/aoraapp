@@ -465,6 +465,15 @@
       "velocidad": 1.05
     },
     {
+      "id": "guardado-semana",
+      "muestra": "[guardado-semana]",
+      "dice": [
+        "¡Listo! Lo dejé en tus pendientes, <#0.15#> y también lo agendé en una hora de la semana. <#0.2#> Puedes verlo en tu calendario."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
       "id": "guardado-varias",
       "muestra": "[guardado-varias]",
       "dice": [
@@ -736,6 +745,24 @@
       ],
       "emocion": "happy",
       "velocidad": 1.0
+    },
+    {
+      "id": "captura-detalle",
+      "muestra": "[captura-detalle]",
+      "dice": [
+        "Así quedó. <#0.2#> Cuéntame más sobre la tarea, o ajusta el detalle."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "captura-descripcion",
+      "muestra": "[captura-descripcion]",
+      "dice": [
+        "Listo, lo puse en la descripción. <#0.15#> ¿Algo más?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
     },
     {
       "id": "captura-cambiado",

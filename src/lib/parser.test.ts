@@ -242,3 +242,12 @@ describe('turnos y rangos que cruzan la medianoche', () => {
     expect(new Date(task.scheduledAt as string).getHours()).toBe(7)
   })
 })
+
+describe('isListPhrase', () => {
+  it('reconoce "agrega a pendientes…" y no otras frases', async () => {
+    const { isListPhrase } = await import('./parser')
+    expect(isListPhrase('Oye, agrega a pendientes que tengo que automatizar el envío de etiquetas')).toBe(true)
+    expect(isListPhrase('pon en mi lista comprar cinta')).toBe(true)
+    expect(isListPhrase('mañana tengo que ir al dentista')).toBe(false)
+  })
+})

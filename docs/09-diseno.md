@@ -299,7 +299,7 @@ flowchart TD
   R --> S[Así queda tu semana: anillos antes y después]
   S --> T{Confirmar}
   T -- Sí --> U[Guardado · aviso con Deshacer]
-  T -- Ajustar --> V[Editar tarjeta] --> S
+  T -- Toca un dato o lo dice --> V[Cambia ese dato · lo que platica va a la descripción] --> S
 ```
 
 ### 5.2 Pantallas del flujo (hoja de captura)
@@ -321,12 +321,15 @@ Escuchando                         Revisión
 │ Di "listo" o toca para       │   │ Así queda tu semana          │
 │ terminar          [ Listo ]  │   │ L  M  M  J  V                │
 └──────────────────────────────┘   │ 40 65→78 82 112 58→71        │
-                                   │ [ Ajustar ]  [ Confirmar ]   │
+                                   │ [         Guardar          ] │
                                    │ IA hoy: te queda 1 de 3      │
                                    └──────────────────────────────┘
 ```
 
 Detalles:
+- **Sin botón de "Ajustar":** cada dato de la tarjeta (título, categoría, día, hora, duración, descripción) se ve como texto y se cambia tocándolo. Lugar, máquina y repetición se abren tocando su línea.
+- **Cuéntame más:** con una sola tarea, Aura dice "cuéntame más sobre la tarea o ajusta el detalle". Lo que la persona platica sin pedir un cambio (sin hora, día, nombre…) va a la descripción; un cambio se aplica con las reglas o con Haiku.
+- **"Agrega a pendientes que…":** al guardar, Aura dice "lo dejé en tus pendientes y también lo agendé en una hora de la semana; puedes verlo en tu calendario".
 - **Tarjetas en vivo:** aparecen con `fade-in` (o sin animación con menos movimiento). La tarjeta en proceso dice "entendiendo…" en `text-muted`.
 - **Correcciones de palabra:** "no, mejor el jueves" cambia la última tarjeta y la marca un instante con borde `accent`.
 - **Cambios por voz antes de guardar:** si se dictó (o lo pidió Aura), al mostrar la propuesta Aura dice "Así quedan tus tareas. Revísalas, y si quieres cambiar algo, dímelo" (`captura-revisa`) y se queda escuchando; arriba de las tarjetas está la barra "¿Quieres cambiar algo? Dímelo" con su micrófono. Entiende sin IA (`src/lib/voice/draftEdits.ts`): "cambia todas para el lunes" / "muévelas al martes en la tarde" (el planeador busca hueco ese día y el día dicho manda sobre la fecha límite), "la del dentista a las 5", "la segunda para mañana", "quita la de TikTok", "manda la primera a pendientes", "la segunda dura una hora", "cambia el nombre de la de TikTok a Empacar pedidos", y "listo / guárdalas / así está bien" guarda. Tras cada cambio dice "Listo, ya lo cambié. ¿Algo más?" (`captura-cambiado`) y vuelve a escuchar. Lo que no entiende va a Haiku con la frase original y el cambio (la misma vía que la aclaración). Si no habla en 9 s, deja de escuchar.

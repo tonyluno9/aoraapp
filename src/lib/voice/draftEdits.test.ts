@@ -94,3 +94,29 @@ describe('salir de la revisión para hacer otra cosa', () => {
     expect(parseRedirect('no, mejor la segunda a las 5')).toBeNull()
   })
 })
+
+describe('lo que platicas de la tarea va a su descripción', () => {
+  const one = [{ id: 'e', title: 'Automatizar el envío de etiquetas' }]
+  const single = (text: string) => parseDraftEdit(text, one, NOW)
+
+  it('con una sola tarea, lo que cuentas sin pedir un cambio es la descripción', () => {
+    expect(single('tengo que sumarle las etiquetas para que se envíen solas')).toEqual({
+      kind: 'notes',
+      id: 'e',
+      text: 'Tengo que sumarle las etiquetas para que se envíen solas',
+    })
+    expect(single('en la descripción pon que es con Zapier')).toEqual({ kind: 'notes', id: 'e', text: 'Es con Zapier' })
+  })
+
+  it('un cambio, una pregunta o un "listo" no son descripción', () => {
+    expect(single('ponla a las 5').kind).toBe('move')
+    expect(single('mejor mañana en la tarde').kind).not.toBe('notes')
+    expect(single('cuánto tiempo tengo libre hoy').kind).not.toBe('notes')
+    expect(single('listo').kind).toBe('confirm')
+    expect(single('muéstrame mi semana').kind).not.toBe('notes')
+  })
+
+  it('con varias tareas no adivina de cuál es', () => {
+    expect(edit('tengo que sumarle las etiquetas para que se envíen solas').kind).toBe('unknown')
+  })
+})

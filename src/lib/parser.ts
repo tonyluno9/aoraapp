@@ -1346,6 +1346,11 @@ const LIST_TARGET =
 const LIST_PREFIX =
   /^(?:(?:oye|aura)[,\s]+)*(?:agr[eé]g\w*|a[nñ]ad\w*|an[oó]t\w*|ap[uú]nt\w*|p[oó]n\w*|m[eé]t\w*|gu[aá]rd\w*)\s+(?:a|en)\s+(?:mis\s+|los\s+|mi\s+|la\s+)?(?:pendientes|lista(?:\s+de\s+(?:pendientes|tareas|cosas))?|tareas)[,:\s]+(?:que\s+)?/i
 
+/** ¿La frase manda la tarea a sus pendientes ("agrega a pendientes que…")? */
+export function isListPhrase(text: string): boolean {
+  return LIST_TARGET.test(normalize(text.trim().replace(/^(?:(?:oye|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,.\s]+)+/i, '')))
+}
+
 export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseContext = {}): PhraseAnalysis {
   // Las muletillas del dictado al inicio ("oye, …", "ahora, …") no son una tarea aparte.
   let clean = text
