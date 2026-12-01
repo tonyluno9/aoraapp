@@ -157,7 +157,33 @@ export function travelBetween(
   if (!fromId || !toId || fromId === toId) return null
   const find = (id: string): Place =>
     options.places?.find((place) => place.id === id) ?? { id, name: id, kind: 'otro', radiusM: 150 }
-  const mode = bestMode(options.transport ?? DEFAULT_TRANSPORT, date)
-  const minutes = travelMinutes(find(fromId), find(toId), mode, options.lookup, options.bufferMin)
+  const from = find(fromId)
+  const to = find(toId)
+  const transport = options.transport ?? DEFAULT_TRANSPORT
+  const mode = modeFor(from, to, transport, date)
+  // De casa a un lugar (o de regreso) con el medio de ese lugar: el tiempo que confirmaste.
+  const own = ownTravelMin(from, to, mode)
+  const minutes = own ?? travelMinutes(from, to, mode, options.lookup, options.bufferMin)
   return minutes > 0 ? { minutes, mode } : null
+}
+
+/**
+ * En qué vas: el medio que elegiste para ese lugar (si ese día lo tienes); si no, el mejor
+ * disponible. De regreso a casa, el del lugar del que vienes.
+ */
+export function modeFor(from: Place, to: Place, transport: TransportMode[], date: Date): TransportModeId {
+  const chosen = to.kind === 'casa' ? from.mode : to.mode
+  if (chosen) {
+    const entry = transport.find((item) => item.mode === chosen)
+    // Caminar siempre se puede; un medio que no está en tu lista o está en el taller, no.
+    if (chosen === 'pie' || (entry && isModeAvailable(entry, date))) return chosen
+  }
+  return bestMode(transport, date)
+}
+
+/** El tiempo de casa a ese lugar que guardaste, si es con el mismo medio. */
+export function ownTravelMin(from: Place, to: Place, mode: TransportModeId): number | null {
+  const place = from.kind === 'casa' ? to : to.kind === 'casa' ? from : null
+  if (!place || place.kind === 'casa' || !place.travelMin || place.mode !== mode) return null
+  return Math.max(MIN_TRAVEL_MIN, Math.round(place.travelMin))
 }

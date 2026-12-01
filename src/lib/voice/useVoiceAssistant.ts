@@ -25,6 +25,9 @@ import { scienceWarning } from '../science'
 import { recommendSlots } from '../recommend'
 import { describeGoal, goalProgress, parseGoal } from '../goals'
 import { createGoal } from '../goalEngine'
+import { TRIP_OPTIONS, needsTripMode, placeForActivity, saveTripMode, toPlace, tripSavedLine } from '../trips'
+import { transportIn } from '../placesVoice'
+import type { Place } from '../types'
 
 /** Tras «Aura» sin pedido, cuánto espera antes de volver a esperar su nombre. */
 const AWAKE_MS = 8000
@@ -126,6 +129,33 @@ export function useVoiceAssistant(): void {
     voice().setStatus('atento')
     window.clearTimeout(awakeTimer.current)
     awakeTimer.current = window.setTimeout(sleep, AWAKE_MS)
+  }
+
+  /** Deja la pregunta abierta: opciones en la pastilla y el micrófono atento sin decir «Aura». */
+  const holdChoice = (options: Array<{ label: string; intent: VoiceIntent }>) => {
+    pendingChoice.current = { options, at: Date.now() }
+    voice().setChoices(options.map((option) => option.label))
+    beAwake(null, false)
+    window.clearTimeout(awakeTimer.current)
+    awakeTimer.current = window.setTimeout(() => {
+      pendingChoice.current = null
+      voice().setChoices(null)
+      sleep()
+    }, CHOICE_MS)
+  }
+
+  /**
+   * Tras agendar algo en un lugar al que no sabe en qué vas, pregunta (docs/06 §1b): la respuesta
+   * guarda el medio y calcula una vez cuánto tardas desde casa.
+   */
+  const withTripQuestion = (
+    reply: { text: string; undo?: boolean },
+    place: Place | undefined,
+  ): { text: string; undo?: boolean; fallbackLine?: string } => {
+    if (!needsTripMode(place)) return reply
+    holdChoice(TRIP_OPTIONS.map((option) => ({ label: option.label, intent: { kind: 'trip-mode', placeId: place.id, mode: option.mode } })))
+    const line = place.kind === 'escuela' || place.kind === 'trabajo' || place.kind === 'gimnasio' ? `viaje-${place.kind}` : 'viaje-otro'
+    return { ...reply, text: `${reply.text} ¿En qué vas a ir ${toPlace(place)}?`, fallbackLine: line }
   }
 
   /** Hace un pedido y devuelve qué decir (o null si no hay nada que decir). */
@@ -340,6 +370,8 @@ export function useVoiceAssistant(): void {
           ...(intent.days?.length ? { days: intent.days, perWeek: intent.days.length } : {}),
           ...(intent.preferredMin !== undefined ? { preferredMin: intent.preferredMin } : {}),
         }
+        const goalPlace = placeForActivity(`${draft.title} ${draft.sessionTitle}`, store.places)
+        if (goalPlace) Object.assign(draft, { placeId: goalPlace.id })
         const created = createGoal(draft)
         rememberUndo(() => {
           created.undo()
@@ -357,13 +389,14 @@ export function useVoiceAssistant(): void {
             : sessions.length > 1
               ? `${sessions.slice(0, -1).join(', ')} y ${sessions[sessions.length - 1]}`
               : sessions[0]
-        return {
+        const reply = {
           text: `Listo, tu meta: ${describeGoal(created.goal)}. ${
             placed ? `Ya te agendé ${placed === 1 ? 'una sesión' : `${placed} sesiones`}: ${list}.` : 'Esta semana ya no hay huecos; la empiezo la que viene.'
           } Cada semana acomodo las que falten.`,
           undo: true,
           fallbackLine: 'respuesta-en-pantalla',
         }
+        return needsTripMode(goalPlace) ? withTripQuestion(reply, goalPlace) : reply
       }
       case 'recommend': {
         // La mejor hora según la ciencia y tu agenda, sin IA (docs/18); luego pregunta si la deja.
@@ -399,11 +432,13 @@ export function useVoiceAssistant(): void {
         })
       }
       case 'add-sessions': {
+        const sessionPlace = placeForActivity(intent.title, store.places)
         const created = intent.slots.map(
           (slot) =>
             store.addTask({
               title: intent.title, category: intent.category, priority: 'media', status: 'programada', durationMin: intent.durationMin,
               scheduledAt: slot, deadline: null, locked: false, source: 'voz',
+              ...(sessionPlace ? { placeId: sessionPlace.id } : {}),
             }).id,
         )
         rememberUndo(() => {
@@ -413,10 +448,21 @@ export function useVoiceAssistant(): void {
         })
         navigate('/semana')
         playCue('listo')
-        return {
-          text: `Listo, te agendé «${intent.title}» ${intent.slots.length === 1 ? 'una vez' : `${intent.slots.length} veces`} esta semana.`,
-          undo: true,
-        }
+        return withTripQuestion(
+          {
+            text: `Listo, te agendé «${intent.title}» ${intent.slots.length === 1 ? 'una vez' : `${intent.slots.length} veces`} esta semana.`,
+            undo: true,
+          },
+          sessionPlace,
+        )
+      }
+      case 'trip-mode': {
+        const place = store.places.find((item) => item.id === intent.placeId)
+        if (!place) return { text: 'Ya no encuentro ese lugar.' }
+        playCue('listo')
+        voice().setFeedback('Calculando cuánto tardas…')
+        void saveTripMode(place.id, intent.mode).then((result) => say(tripSavedLine(place, intent.mode, result), { fallbackLine: 'viaje-listo' }))
+        return null
       }
       case 'nudges': {
         // Qué tanto avisa Aura por su cuenta (docs/17 §3.4).
@@ -524,16 +570,8 @@ export function useVoiceAssistant(): void {
         return { text: `Recorrí ${moved.length === 1 ? 'una tarea' : `${moved.length} tareas`} ${amount} más tarde`, undo: true }
       }
       case 'clarify':
-        pendingChoice.current = { options: intent.options, at: Date.now() }
-        voice().setChoices(intent.options.map((option) => option.label))
         // Se queda atenta para que conteste sin volver a decir «Aura».
-        beAwake(null, false)
-        window.clearTimeout(awakeTimer.current)
-        awakeTimer.current = window.setTimeout(() => {
-          pendingChoice.current = null
-          voice().setChoices(null)
-          sleep()
-        }, CHOICE_MS)
+        holdChoice(intent.options)
         return { text: intent.question }
       case 'ask':
         askAssistant(intent.text)
@@ -657,7 +695,10 @@ export function useVoiceAssistant(): void {
     // ¿Contesta una pregunta de Aura? ("la primera", "tarea", "cambiar la app").
     const choice = pendingChoice.current
     if (choice && Date.now() - choice.at < CHOICE_MS) {
-      const index = matchChoice(text, choice.options.map((option) => option.label))
+      // "¿En qué vas a ir?": "en camión", "en metro", "en Uber" también cuentan.
+      const mode = choice.options.every((option) => option.intent.kind === 'trip-mode') ? transportIn(text)[0] : undefined
+      const byMode = mode ? choice.options.findIndex((option) => option.intent.kind === 'trip-mode' && option.intent.mode === mode) : -1
+      const index = byMode >= 0 ? byMode : matchChoice(text, choice.options.map((option) => option.label))
       if (index !== null) {
         actOn([choice.options[index].intent])
         return

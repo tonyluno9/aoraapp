@@ -73,6 +73,8 @@ export interface Goal {
   days?: number[]
   /** Hora que prefiere (minutos del día), la del recomendador: se usa si cabe ese día. */
   preferredMin?: number
+  /** Dónde se hace ("tu Gimnasio"): sus sesiones llevan el viaje desde casa. */
+  placeId?: string
   status: 'activa' | 'pausada' | 'cumplida'
   createdAt: string
 }
@@ -100,6 +102,12 @@ export interface Place {
   lng?: number
   /** Radio para "llegaste" y recordatorios por lugar, en metros. */
   radiusM: number
+  /** Otros nombres con los que hablas de él ("la facu", "Facultad de Ingeniería", "CU"). */
+  aliases?: string[]
+  /** En qué vas a este lugar (lo preguntó Aura la primera vez). */
+  mode?: TransportModeId
+  /** Lo que te toma llegar desde casa con `mode`, en minutos (Maps lo calculó y tú lo confirmaste). */
+  travelMin?: number
 }
 
 export type TransportModeId = 'coche' | 'moto' | 'transporte' | 'bici' | 'pie'

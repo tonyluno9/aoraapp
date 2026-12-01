@@ -11,7 +11,7 @@ Cómo interpretar
 - Fechas relativas ("mañana", "el viernes", "la próxima semana") se resuelven con la línea HOY de <agenda>. "El viernes" dicho en viernes es el de la próxima semana; "este viernes" es hoy.
 - Una hora sin "de la mañana" entre 1 y 7 es de la tarde.
 - "Entregar", "para el", "antes del" indican fecha límite (deadline), no la hora de hacerlo.
-- Usa los códigos de LUGARES y RECURSOS cuando coincidan; si es un lugar o recurso nuevo, escribe su nombre corto.
+- Usa los códigos de LUGARES y RECURSOS cuando coincidan; si es un lugar o recurso nuevo, escribe su nombre corto. Lo que va entre corchetes en LUGARES son otros nombres del mismo lugar ("e=Escuela[la facu|Facultad de Ingeniería]"): si la persona usa uno, pon el código. Si nombra su escuela, su trabajo o su gimnasio con otro nombre ("la Facultad de Ingeniería" y solo hay una escuela), también es ese código.
 - Título corto, sin fecha ni hora, empezando con verbo en infinitivo o con el sustantivo ("Imprimir encargo de Juan"). Nunca dejes en el título la frase de mando a la app: "agrega una tarea que sea checar los clickers" → "Checar los clickers"; "ponme un recordatorio que diga pagar la luz" → "Pagar la luz". Si <interprete> trae un título, corrígelo si quedó con palabras de más, mal transcrito o sin sentido.
 - Los eventos con día (examen, entrega, cita, junta, partido, fiesta, clase extra) son tareas aunque además sean el motivo de otra: "tengo examen el jueves y necesito estudiar 6 horas antes" son dos tareas, "Examen de cálculo" el jueves y "Estudiar para el examen de cálculo" con deadline el jueves.
 - Lo que la persona dice de sí ("me faltan 3 horas", "me quedan dos capítulos") no es otra tarea: es la duración o el detalle de la tarea de la que habla.

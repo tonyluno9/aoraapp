@@ -18,6 +18,28 @@ AORA sabe que no puedes estar en la escuela a la 1 y en el gimnasio a la 1:05. G
 
 Una tarea tiene `place_id` (opcional). El intérprete lo asigna si la frase menciona un lugar guardado ("en el gimnasio", "en la escuela", "en casa") por nombre o tipo; la IA puede devolver un código de lugar o un nombre nuevo, que se propone crear en la vista previa. Las categorías sugieren lugar por defecto (escuela → lugar `escuela`, deporte → `gimnasio`) solo si la persona lo confirma una vez ("¿Tus tareas de escuela suelen ser en FES Acatlán?").
 
+## 1b. Lugares que se relacionan solos y traslados que se calculan una vez (1 dic 2026)
+
+**Apodos.** Un lugar puede tener otros nombres (`aliases`, hasta 12), como "la facu", "CU" o "Facultad de Ingeniería".
+
+- **Al dictar:**
+  - El intérprete reconoce el nombre o cualquier apodo, empezando por el más largo.
+  - Si dices un lugar por su tipo con un nombre propio ("a la Facultad de Ingeniería" teniendo tu Escuela), lo liga a tu lugar de ese tipo y guarda ese nombre como apodo al confirmar la tarea. Lo mismo con "al gimnasio Smart Fit".
+- **Haiku:**
+  - Ve los apodos en LUGARES (`e=Escuela[la facu|CU]`) y usa el código.
+  - Si escribe otro nombre de una escuela, trabajo o gimnasio y solo hay uno de ese tipo, la app lo liga a ese lugar en vez de crear uno repetido.
+- **En Ajustes → Lugares** se ven y se editan.
+
+**En qué vas.** Un lugar guarda su medio (`mode`) y lo que tardas desde casa con ese medio (`travelMin`).
+
+1. **Se pregunta una vez.** La primera vez que una tarea, una meta o unas sesiones van a un lugar sin medio, Aura pregunta "¿En qué vas a ir a la escuela?". Hay voz grabada por tipo (`viaje-escuela`, `viaje-trabajo`, `viaje-gimnasio`, `viaje-otro`). Se contesta tocando o hablando, y "camión", "metro" o "Uber" también cuentan.
+2. **Se calcula una vez.** Con la respuesta, `estimateTrip` hace una sola consulta a Maps (función `travel`, un par y un medio) de casa a ese lugar. Sin coordenadas o sin mapa, usa las reglas.
+3. **Se guarda como tuyo.** La hoja muestra los minutos para ajustarlos ±5 y se guardan en el lugar. Lo de Google solo se guarda 24 h en `travel_times`; el tiempo del lugar es el que tú confirmaste.
+4. **Se usa en todo:**
+   - `travelBetween` usa el medio del lugar (si ese día lo tienes) y tus minutos entre casa y ese lugar.
+   - El motor aparta el viaje desde casa antes de lo primero del día fuera de casa (`leavesHomeInTime`).
+   - "Sal a las X" y los avisos `sal_ahora` y `sal_pronto` salen con ese tiempo.
+
 ## 2. Onboarding de lugares
 
 ```mermaid

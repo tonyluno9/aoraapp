@@ -1,6 +1,6 @@
 import { addDays, dayKey, startOfDay } from '../dates'
 import { analyzePhrase, dayFromText, timeFromText } from '../parser'
-import type { Category, NudgeLevel, ProfileUpdate } from '../types'
+import type { Category, NudgeLevel, ProfileUpdate, TransportModeId } from '../types'
 import { isQuestion } from '../ai/askRules'
 import { REARRANGE_EXISTING, isReplanRequest } from '../ai/replanRules'
 import type { PaletteId } from '../palettes'
@@ -67,6 +67,8 @@ export type VoiceIntent =
   | { kind: 'recommend'; activity: string; days?: number[]; count?: number }
   /** "Solo esta semana": agenda las sesiones que recomendó Aura. */
   | { kind: 'add-sessions'; title: string; category: Category; durationMin: number; slots: string[] }
+  /** Respuesta a "¿en qué vas a ir al gimnasio?" (docs/06 §1b). */
+  | { kind: 'trip-mode'; placeId: string; mode: TransportModeId }
   /** "¿Cómo voy con mis metas?". */
   | { kind: 'goals' }
   /** "Avísame menos", "no me avises", "avísame más": qué tanto avisa Aura por su cuenta. */

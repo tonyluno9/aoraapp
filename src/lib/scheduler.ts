@@ -314,6 +314,27 @@ function createPlanner(ctx: PlanContext) {
     return Math.max(gap, leg?.minutes ?? 0)
   }
 
+  /**
+   * El primer lugar fuera de casa del día: hay que llegar desde casa. Si antes no hay nada en
+   * otro lugar ese día, lo de antes (o el inicio del día) se hace en casa y el viaje de casa a
+   * ese lugar tiene que caber antes de empezar. Lo que ya tiene un lugar antes lo cuida
+   * `separation`.
+   */
+  const homeId = ctx.places?.find((place) => place.kind === 'casa')?.id
+  function leavesHomeInTime(segment: Busy, busy: Busy[]): boolean {
+    if (!homeId || !segment.placeId || segment.placeId === homeId) return true
+    const day = dayOf(segment.start)
+    const dayStart = toAbs(day)
+    const before = busy.filter((item) => item.taskId !== segment.taskId && item.end <= segment.start && item.end > dayStart)
+    if (before.some((item) => item.placeId)) return true
+    const leg = travel(homeId, segment.placeId, segment.start)
+    if (!leg) return true
+    const windows = personWindows(day)
+    const wake = windows.length ? windows[0].start : dayStart
+    const ready = Math.max(wake, ...before.map((item) => item.end))
+    return segment.start >= ready + leg.minutes
+  }
+
   function segmentFree(segment: Busy, busy: Busy[]): boolean {
     for (const item of busy) {
       if (item.taskId !== undefined && item.taskId === segment.taskId) continue
@@ -421,6 +442,7 @@ function createPlanner(ctx: PlanContext) {
     fixedBusy,
     travel,
     segmentFree,
+    leavesHomeInTime,
     resource,
     resourceAllows,
     placeOf,
@@ -521,6 +543,7 @@ export function planTasks(toPlace: Task[], existing: Task[], ctx: PlanContext): 
     }
     if (!planner.insideWindows(first.start, first.end)) return null
     if (!planner.segmentFree(first, nearby)) return null
+    if (!planner.leavesHomeInTime(first, nearby)) return null
     const machineBusy = key ? (resourceBusy.get(key) ?? []) : []
     const run = { start, end: start + task.durationMin }
     // Primero lo barato: si la máquina ya está ocupada en ese tramo, ni se busca el retiro.

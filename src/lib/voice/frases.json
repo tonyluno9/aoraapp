@@ -765,6 +765,51 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.05
+    },
+    {
+      "id": "viaje-escuela",
+      "muestra": "[viaje-escuela]",
+      "dice": [
+        "¿En qué vas a ir a la escuela? <#0.2#> ¿En coche, en moto, en transporte, caminando o en bici?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "viaje-trabajo",
+      "muestra": "[viaje-trabajo]",
+      "dice": [
+        "¿En qué vas a ir al trabajo? <#0.2#> ¿En coche, en moto, en transporte, caminando o en bici?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "viaje-gimnasio",
+      "muestra": "[viaje-gimnasio]",
+      "dice": [
+        "¿En qué vas a ir al gimnasio? <#0.2#> ¿En coche, en moto, en transporte, caminando o en bici?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "viaje-otro",
+      "muestra": "[viaje-otro]",
+      "dice": [
+        "¿Y en qué vas a ir? <#0.2#> ¿En coche, en moto, en transporte, caminando o en bici?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "viaje-listo",
+      "muestra": "[viaje-listo]",
+      "dice": [
+        "Listo, ya sé cuánto tardas en llegar. <#0.2#> Te aviso cuándo salir."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
     }
   ]
 }

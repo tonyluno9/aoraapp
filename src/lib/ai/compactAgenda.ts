@@ -183,9 +183,12 @@ export function buildCompactAgenda(input: AgendaInput, action: AIAction = 'inter
         .map((place) => {
           const code = codeOfPlace.get(place.id)
           const name = sanitizeTitle(place.name, 30)
-          if (place.kind === 'otro') return `${code}=${name}`
+          // Apodos: "e=Escuela[la facu|Facultad de Ingeniería]" (para que use el código).
+          const aliases = (place.aliases ?? []).slice(0, 4).map((alias) => sanitizeTitle(alias, 30)).filter(Boolean)
+          const also = aliases.length ? `[${aliases.join('|')}]` : ''
+          if (place.kind === 'otro') return `${code}=${name}${also}`
           const label = PLACE_LABEL[place.kind]
-          return name.toLowerCase() === label.toLowerCase() ? `${code}=${label}` : `${code}=${label}(${name})`
+          return `${name.toLowerCase() === label.toLowerCase() ? `${code}=${label}` : `${code}=${label}(${name})`}${also}`
         })
         .join(' ')}`,
     )

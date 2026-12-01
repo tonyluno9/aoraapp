@@ -59,7 +59,7 @@ const README = {
 
 /** Columnas que import_local acepta por tabla. */
 const IMPORT_COLUMNS: Record<string, string[]> = {
-  places: ['id', 'name', 'kind', 'address', 'lat', 'lng', 'radius_m', 'google_place_id'],
+  places: ['id', 'name', 'kind', 'address', 'lat', 'lng', 'radius_m', 'google_place_id', 'aliases', 'travel_mode', 'travel_min'],
   fixed_blocks: ['id', 'label', 'kind', 'days', 'start_min', 'end_min', 'place_id', 'valid_from', 'valid_until'],
   transport_modes: ['id', 'mode', 'enabled', 'available', 'unavailable_until', 'note', 'rank'],
   resources: ['id', 'name', 'kind', 'place_id', 'concurrency', 'runs_overnight', 'available_windows'],

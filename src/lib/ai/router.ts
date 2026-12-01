@@ -423,6 +423,12 @@ export async function routeCapture(text: string, deps: RouterDeps, options: Capt
     return { ...base, ...local, quota, model: response.model, usedAI: true }
   }
   if (decision.review) converted.clarification = null
+  // El nombre con que dijiste un lugar ya guardado ("la Facultad de Ingeniería" → tu Escuela)
+  // lo vieron las reglas; Haiku devuelve solo el código, así que el apodo se conserva.
+  const spoken = new Map((decision.outcome?.tasks ?? []).flatMap((task) => (task.placeId && task.placeAlias ? [[task.placeId, task.placeAlias] as const] : [])))
+  for (const task of converted.tasks) {
+    if (task.placeId && !task.placeAlias && spoken.has(task.placeId)) task.placeAlias = spoken.get(task.placeId)
+  }
   if (converted.offTopic) {
     return { ...base, blocked: { reason: 'off_topic', message: AI_ERROR_MESSAGES.off_topic }, quota, usedAI: true }
   }

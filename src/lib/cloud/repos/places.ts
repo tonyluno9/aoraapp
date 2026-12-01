@@ -15,6 +15,9 @@ export function placeToRow(place: Place, userId: string): PlaceRow {
     lat: place.lat ?? null,
     lng: place.lng ?? null,
     radius_m: Math.max(50, Math.min(1000, Math.round(place.radiusM))),
+    aliases: (place.aliases ?? []).map((alias) => alias.slice(0, 80)).slice(0, 12),
+    travel_mode: place.mode ? MODE_TO_ROW[place.mode] : null,
+    travel_min: place.travelMin ? Math.max(1, Math.min(600, Math.round(place.travelMin))) : null,
   }
 }
 
@@ -28,6 +31,10 @@ export function placeFromRow(row: PlaceRow): Place {
   if (row.address) place.address = row.address
   if (typeof row.lat === 'number') place.lat = row.lat
   if (typeof row.lng === 'number') place.lng = row.lng
+  if (row.aliases?.length) place.aliases = row.aliases
+  const mode = row.travel_mode ? MODE_FROM_ROW[row.travel_mode as TransportRow['mode']] : undefined
+  if (mode) place.mode = mode
+  if (typeof row.travel_min === 'number') place.travelMin = row.travel_min
   return place
 }
 

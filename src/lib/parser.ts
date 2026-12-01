@@ -30,6 +30,11 @@ export interface ParsedTask {
   raw: string
   /** Lugar guardado que se mencionó ("al gimnasio"). */
   placeId?: string
+  /**
+   * El nombre con que lo dijiste si es otro ("a la Facultad de Ingeniería" → tu Escuela): al
+   * guardar la tarea se queda como apodo del lugar y la próxima vez se reconoce directo.
+   */
+  placeAlias?: string
   /** 'desatendida' cuando una máquina trabaja sola (imprimir, lavadora, render…). */
   attendance?: Attendance
   setupMin?: number
@@ -860,7 +865,7 @@ export interface ParseContext {
 
 const PLACE_KIND_WORDS: Array<[PlaceKind, string[]]> = [
   ['gimnasio', ['gimnasio', 'gym', 'alberca']],
-  ['escuela', ['escuela', 'universidad', 'uni', 'facultad', 'prepa', 'preparatoria', 'colegio', 'biblioteca']],
+  ['escuela', ['escuela', 'universidad', 'uni', 'facultad', 'facu', 'prepa', 'preparatoria', 'colegio', 'biblioteca']],
   ['trabajo', ['trabajo', 'oficina', 'chamba']],
   ['casa', ['casa']],
   [
@@ -892,6 +897,49 @@ function escapeRegExp(value: string): string {
 interface PlaceMatch {
   placeId?: string
   update?: ProfileUpdate
+  alias?: string
+}
+
+/** Palabras que cortan el nombre de un lugar: "a la Facultad de Ingeniería | a las 10". */
+const PLACE_NAME_STOP = new Set([
+  'a', 'al', 'el', 'la', 'las', 'los', 'lo', 'para', 'y', 'e', 'o', 'con', 'en', 'por', 'que', 'hoy', 'manana', 'mi',
+  'mis', 'tu', 'su', 'un', 'una', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo', 'temprano',
+  'tarde', 'noche', 'antes', 'despues', 'como', 'desde', 'hasta', 'cada', 'todos', 'todas', 'este', 'esta', 'ese', 'esa',
+  'porque', 'pero', 'se', 'me', 'te', 'le', 'ahi', 'alla', 'aqui', 'luego', 'ya', 'no', 'si', 'pasado', 'proximo',
+])
+
+/**
+ * El nombre completo con que se nombró un lugar a partir de su palabra ("facultad de ingeniería",
+ * "gimnasio Smart Fit"): hasta 4 palabras más; "de" solo une si sigue un nombre.
+ */
+function spokenPlaceName(raw: string, start: number): string {
+  const words = raw.slice(start).split(/\s+/).filter(Boolean)
+  const clean = (word: string) => normalize(word.toLowerCase()).replace(/[^a-z0-9]/g, '')
+  const taken = [words[0].replace(/[,.;:]+$/, '')]
+  for (let index = 1; index < words.length && taken.length < 5; index++) {
+    if (/[,.;:]$/.test(words[index - 1])) break
+    const word = clean(words[index])
+    if (!word || /^\d/.test(word)) break
+    if (word === 'de' || word === 'del') {
+      const next = clean(words[index + 1] ?? '')
+      if (!next || PLACE_NAME_STOP.has(next) || /^\d/.test(next)) break
+      taken.push(words[index])
+      continue
+    }
+    if (PLACE_NAME_STOP.has(word)) break
+    taken.push(words[index].replace(/[,.;:]+$/, ''))
+  }
+  return taken.join(' ')
+}
+
+/** "facultad de ingeniería" → "Facultad de Ingeniería". */
+function titleCasePlace(name: string): string {
+  return name
+    .split(' ')
+    .map((word, index) =>
+      index > 0 && /^(?:de|del|la|las|los|y)$/i.test(word) ? word.toLowerCase() : word.charAt(0).toUpperCase() + word.slice(1),
+    )
+    .join(' ')
 }
 
 /**
@@ -901,16 +949,27 @@ interface PlaceMatch {
  */
 function detectPlace(raw: string, norm: string, ctx: ParseContext): PlaceMatch {
   const places = ctx.places ?? []
-  for (const place of places) {
-    const name = normalize(place.name).trim()
-    if (!name) continue
+  // Por nombre o por apodo; los más largos primero ("Facultad de Ingeniería" antes que "Facultad").
+  const names = places
+    .flatMap((place) => [place.name, ...(place.aliases ?? [])].map((name) => ({ place, name: normalize(name).trim() })))
+    .filter((item) => item.name)
+    .sort((a, b) => b.name.length - a.name.length)
+  for (const { place, name } of names) {
     // Un nombre de una palabra ("Trabajo") necesita preposición para no confundirse con
     // "entregar el trabajo"; uno de varias ("Smart Fit Coyoacán") se reconoce donde sea.
     const pattern =
       name.split(/\s+/).length >= 2
         ? new RegExp(`\\b${escapeRegExp(name)}\\b`)
         : new RegExp(`\\b${PLACE_PREFIX}\\s+${escapeRegExp(name)}\\b`)
-    if (pattern.test(norm)) return { placeId: place.id }
+    const found = pattern.exec(norm)
+    if (!found) continue
+    // "Al gimnasio Smart Fit" con tu lugar "Gimnasio": el nombre completo se queda de apodo.
+    if (name.split(/\s+/).length === 1) {
+      const spoken = spokenPlaceName(raw, found.index + found[0].length - name.length)
+      const known = [place.name, ...(place.aliases ?? [])].map((item) => normalize(item))
+      if (spoken.split(' ').length >= 2 && !known.includes(normalize(spoken))) return { placeId: place.id, alias: titleCasePlace(spoken) }
+    }
+    return { placeId: place.id }
   }
 
   for (const [kind, words] of PLACE_KIND_WORDS) {
@@ -921,8 +980,14 @@ function detectPlace(raw: string, norm: string, ctx: ParseContext): PlaceMatch {
       // Una tienda cualquiera no es "la panadería": en tiendas solo cuenta el nombre.
       const byKind = kind === 'tienda' ? undefined : places.find((place) => place.kind === kind)
       const known = byName ?? byKind
-      if (known) return { placeId: known.id }
       const start = match.index + match[0].length - word.length
+      if (known) {
+        // "A la Facultad de Ingeniería" con tu Escuela guardada: se relaciona y el nombre que
+        // dijiste se queda como apodo al guardar (solo si es un nombre, no la palabra sola).
+        const spoken = spokenPlaceName(raw, start)
+        const alias = spoken.split(' ').length >= 2 ? titleCasePlace(spoken) : undefined
+        return alias && normalize(alias) !== normalize(known.name) ? { placeId: known.id, alias } : { placeId: known.id }
+      }
       const original = raw.slice(start, start + word.length)
       const name = original.charAt(0).toUpperCase() + original.slice(1)
       return { update: { kind: 'lugar', name, placeKind: kind, known: false } }
@@ -1225,6 +1290,7 @@ function parseTaskFragment(
   }
   const placeId = place.placeId ?? resource?.placeId
   if (placeId) task.placeId = placeId
+  if (place.placeId && place.alias) task.placeAlias = place.alias
   if (resource) task.resourceId = resource.id
   if (unattended) {
     task.attendance = 'desatendida'

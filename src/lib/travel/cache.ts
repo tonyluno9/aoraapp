@@ -163,3 +163,40 @@ export async function computePlaceDistances(
 
   return { pairs: summaries, source, lines: summaries.map(summaryLine), message }
 }
+
+export interface TripEstimate {
+  minutes: number
+  /** 'google' si lo calculó Maps; 'reglas' si fue un estimado (sin mapa, sin coordenadas o falló). */
+  source: 'google' | 'reglas'
+}
+
+/**
+ * Lo que toma ir de casa a un lugar con un medio (docs/06 §1b): una sola consulta a Maps la
+ * primera vez que vas ahí. El resultado se le muestra a la persona para que lo confirme y se
+ * guarda como suyo en el lugar (`travelMin`). Sin mapa, un estimado con las reglas.
+ */
+export async function estimateTrip(
+  home: Place,
+  place: Place,
+  mode: TransportModeId,
+  options: { userId?: string | null; defaultBufferMin?: number; call?: typeof callFunction } = {},
+): Promise<TripEstimate> {
+  const call = options.call ?? callFunction
+  const userId = options.userId ?? null
+  const hasCoords = (item: Place) => typeof item.lat === 'number' && typeof item.lng === 'number'
+  if ((CLOUD_ENABLED || options.call) && userId && hasCoords(home) && hasCoords(place)) {
+    const request: TravelRequest = {
+      pairs: [{ from_place_id: rowId(userId, home.id), to_place_id: rowId(userId, place.id) }],
+      modes: [mode as TravelModeId],
+    }
+    const response = await call<TravelResponse>('travel', { body: request, timeoutMs: 15000 })
+    if (response.ok) {
+      const time = response.times.find((item) => item.mode === mode)
+      if (time) {
+        writeTravel(home.id, place.id, mode, { minutes: time.duration_min, distanceM: time.distance_m, source: time.source })
+        return { minutes: Math.max(1, Math.round(time.duration_min)), source: time.source === 'google' ? 'google' : 'reglas' }
+      }
+    }
+  }
+  return { minutes: travelMinutes(home, place, mode, undefined, options.defaultBufferMin), source: 'reglas' }
+}

@@ -69,6 +69,9 @@ export interface PlaceRow {
   lng: number | null
   radius_m: number
   google_place_id?: string | null
+  aliases?: string[]
+  travel_mode?: string | null
+  travel_min?: number | null
 }
 
 export interface TransportRow {

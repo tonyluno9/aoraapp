@@ -191,18 +191,28 @@ export function constraintToUpdates(constraint: InterpretConstraint, now: Date):
   }
 }
 
-/** Lugar de una tarea de la IA: código, nombre guardado o lugar nuevo. */
+/**
+ * Lugar de una tarea de la IA: código, nombre guardado, apodo, el único lugar de ese tipo
+ * ("Facultad de Ingeniería" con tu Escuela guardada: se relaciona y queda de apodo) o lugar nuevo.
+ */
 function resolvePlace(
   value: string | null,
   ctx: ConvertContext,
   created: Map<string, string>,
   updates: ProfileUpdate[],
+  aliases: Map<string, string>,
 ): string | undefined {
   if (!value) return undefined
   const code = value.trim()
   if (ctx.codes.placeCodes[code]) return ctx.codes.placeCodes[code]
-  const existing = ctx.places.find((place) => sameName(place.name, code))
+  const existing = ctx.places.find((place) => sameName(place.name, code) || (place.aliases ?? []).some((alias) => sameName(alias, code)))
   if (existing) return existing.id
+  const kind = placeKindOf(code)
+  const sameKind = ctx.places.filter((place) => place.kind === kind)
+  if ((kind === 'escuela' || kind === 'trabajo' || kind === 'gimnasio') && sameKind.length === 1) {
+    aliases.set(sameKind[0].id, code.charAt(0).toUpperCase() + code.slice(1))
+    return sameKind[0].id
+  }
   const key = normalizeText(code)
   if (created.has(key)) return created.get(key)
   const id = uid('place')
@@ -254,7 +264,8 @@ export function interpretToCapture(result: InterpretResult, ctx: ConvertContext)
 
   result.tasks.forEach((item, index) => {
     const category: Category = (CATEGORIES as string[]).includes(item.category) ? item.category : 'personal'
-    const placeId = resolvePlace(item.place, ctx, createdPlaces, profileUpdates)
+    const aliases = new Map<string, string>()
+    const placeId = resolvePlace(item.place, ctx, createdPlaces, profileUpdates, aliases)
     const resourceId = resolveResource(item.resource, placeId, ctx, createdResources, profileUpdates)
     const unattended = item.attendance === 'desatendida'
     const fields: ReviewField[] = []
@@ -306,6 +317,8 @@ export function interpretToCapture(result: InterpretResult, ctx: ConvertContext)
       raw: ctx.raw ?? item.title,
     }
     if (placeId) base.placeId = placeId
+    const alias = placeId ? aliases.get(placeId) : undefined
+    if (alias) base.placeAlias = alias
     if (resourceId) base.resourceId = resourceId
     if (unattended) {
       base.attendance = 'desatendida'

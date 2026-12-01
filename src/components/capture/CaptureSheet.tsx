@@ -35,6 +35,10 @@ import { applyDayChange } from '@/lib/dayChange'
 import { splitLongTasks } from '@/lib/sessions'
 import { ParsedTaskCard, type CaptureDraft } from './ParsedTaskCard'
 import { VoiceWave } from './VoiceWave'
+import { TripQuestion, tripLineId, type TripState } from './TripQuestion'
+import { transportIn } from '@/lib/placesVoice'
+import { saveTripMode } from '@/lib/trips'
+import type { TransportModeId } from '@/lib/types'
 
 type Phase = 'idle' | 'dictando' | 'procesando' | 'revision'
 
@@ -54,11 +58,12 @@ type Mode = 'texto' | 'voz'
 type DraftExtras = Pick<
   Task,
   'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId' | 'recurrenceRule' | 'notes'
->
+> & { placeAlias?: string }
 
 function extrasOf(item: ParsedTask): DraftExtras {
   const extras: DraftExtras = {}
   if (item.placeId) extras.placeId = item.placeId
+  if (item.placeId && item.placeAlias) extras.placeAlias = item.placeAlias
   if (item.attendance) extras.attendance = item.attendance
   if (item.setupMin !== undefined) extras.setupMin = item.setupMin
   if (item.teardownMin !== undefined) extras.teardownMin = item.teardownMin
@@ -98,6 +103,11 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const availability = useAppStore((state) => state.availability)
   const addTask = useAppStore((state) => state.addTask)
   const applyProfileUpdates = useAppStore((state) => state.applyProfileUpdates)
+  const updatePlace = useAppStore((state) => state.updatePlace)
+  /** "¿En qué vas a ir a la escuela?": la primera vez que una tarea va a un lugar sin medio. */
+  const [trip, setTrip] = useState<TripState | null>(null)
+  const tripRef = useRef<TripState | null>(null)
+  tripRef.current = trip
 
   const [mode, setMode] = useState<Mode>('texto')
   const [phase, setPhase] = useState<Phase>('idle')
@@ -132,6 +142,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const [reviewing, setReviewing] = useState(false)
   // Lo último que se mostró y lo que hay ahora: si la persona ya lo cambió, la revisión no lo pisa.
   const presented = useRef<Draft[] | null>(null)
+  /** La propuesta que se ve ahora y su frase (para re-acomodarla sin volver a preguntar). */
+  const shownOutcome = useRef<{ routed: CaptureOutcome; said: string } | null>(null)
   const draftsRef = useRef<Draft[]>([])
   draftsRef.current = drafts
   const editSession = useRef<SpeechSession | null>(null)
@@ -147,6 +159,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setOutcome(null)
     setLastPhrase('')
     setReviewing(false)
+    setTrip(null)
     aiController.current?.abort()
     setAdjusting(false)
     setVoiceError(null)
@@ -269,12 +282,11 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     // hora, duración). Si lo corrige, la propuesta se cambia, salvo que ya la hayas tocado.
     if (decision.kind === 'capture' && decision.review) {
       present(await routeCapture(phrase, deps, { clarification, localOnly: true }), fromVoice, clarification?.original ?? phrase)
-      const shown = presented.current
       setReviewing(true)
       const reviewed = await routeCapture(phrase, deps, { clarification })
       if (id !== runId.current) return
       setReviewing(false)
-      if (reviewed.usedAI && draftsRef.current === shown) present(reviewed, fromVoice, clarification?.original ?? phrase, { quiet: true })
+      if (reviewed.usedAI && draftsRef.current === presented.current) present(reviewed, fromVoice, clarification?.original ?? phrase, { quiet: true })
       return
     }
     if (needsAI(decision)) setStage('revisando')
@@ -292,6 +304,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   ) => {
     setOutcome(routed)
     setLastPhrase(said)
+    shownOutcome.current = { routed, said }
     const analyzed = routed.analysis
     setAnalysis(analyzed)
     // Lo largo (estudiar 6 horas) va en sesiones repartidas antes de la fecha límite.
@@ -378,6 +391,17 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     draftsRef.current = next
     setDrafts(next)
     setPhase('revision')
+    // Una tarea en un lugar al que todavía no sabes en qué vas: se pregunta una vez.
+    if (!tripRef.current || tripRef.current.step === 'pregunta') {
+      const known = useAppStore.getState().places
+      const home = known.find((place) => place.kind === 'casa')
+      const pending = next
+        .map((draft) => known.find((place) => place.id === draft.placeId))
+        .find((place) => place && place.kind !== 'casa' && !place.mode && (home || place.kind !== 'otro'))
+      const ask: TripState | null = pending ? { step: 'pregunta', place: pending, listening: false } : null
+      tripRef.current = ask
+      setTrip(ask)
+    }
     // La corrección de Haiku cambia la propuesta sin volver a presentarla en voz alta.
     if (quiet) return
     setEditStatus('idle')
@@ -515,6 +539,38 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     }, 130)
   }
 
+  /** Vuelve a acomodar la propuesta con lo que cambió del lugar, si no la has tocado. */
+  const replanQuietly = () => {
+    const shown = shownOutcome.current
+    if (shown && draftsRef.current === presented.current) present(shown.routed, mode === 'voz', shown.said, { quiet: true })
+  }
+
+  /** Eligió en qué va: se guarda en el lugar y se calcula una vez cuánto tarda desde casa. */
+  const chooseTrip = async (chosen: TransportModeId) => {
+    const current = tripRef.current
+    if (!current || current.step !== 'pregunta') return
+    const place = current.place
+    const id = runId.current
+    stopEditListening()
+    setTrip({ step: 'calculando', place, mode: chosen })
+    const result = await saveTripMode(place.id, chosen)
+    if (id !== runId.current) return
+    setTrip({ step: 'listo', place, mode: chosen, minutes: result.minutes, source: result.source })
+    replanQuietly()
+  }
+  const chooseTripRef = useRef(chooseTrip)
+  chooseTripRef.current = chooseTrip
+
+  /** "Me toma más": ±5 minutos sobre lo que se guardó. */
+  const adjustTrip = (delta: number) => {
+    const current = tripRef.current
+    if (!current || current.step !== 'listo' || current.minutes === null) return
+    const minutes = Math.max(5, Math.min(240, current.minutes + delta))
+    updatePlace(current.place.id, { travelMin: minutes })
+    setTrip({ ...current, minutes })
+    replanQuietly()
+  }
+
   const confirm = () => {
     // Lo de antes, para poder deshacer exactamente lo que se guardó.
     const before = useAppStore.getState()
@@ -534,6 +590,15 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     const changesDay = updates.some((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')
     const dayChange = changesDay ? applyDayChange(updates) : null
     if (!changesDay && updates.length > 0) applyProfileUpdates(updates)
+    // "A la Facultad de Ingeniería" con tu Escuela: ese nombre se queda de apodo del lugar.
+    for (const draft of drafts) {
+      if (!draft.placeId || !draft.placeAlias) continue
+      const place = useAppStore.getState().places.find((item) => item.id === draft.placeId)
+      if (!place) continue
+      const aliases = place.aliases ?? []
+      if (aliases.some((alias) => alias.toLowerCase() === draft.placeAlias!.toLowerCase())) continue
+      updatePlace(place.id, { aliases: [...aliases, draft.placeAlias].slice(-12) })
+    }
     const created: string[] = []
     for (const draft of drafts) {
       const task = addTask({
@@ -802,12 +867,73 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const listenForEditRef = useRef(listenForEdit)
   listenForEditRef.current = listenForEdit
 
+  /** Escucha la respuesta a "¿en qué vas a ir?"; si dice otra cosa, se toma como un cambio. */
+  const listenForTrip = () => {
+    stopEditListening()
+    if (!speechSupported()) return
+    let heard = ''
+    let silence: number | undefined
+    const listening = (on: boolean) => {
+      const current = tripRef.current
+      if (current?.step === 'pregunta') setTrip({ ...current, listening: on })
+    }
+    const finish = () => {
+      const text = heard.trim()
+      stopEditListening()
+      listening(false)
+      const chosen = text ? transportIn(text)[0] : undefined
+      if (chosen) {
+        void chooseTripRef.current(chosen).then(() => {
+          if (voiceOn()) speakLine('viaje-listo', () => listenForEditRef.current())
+          else listenForEditRef.current()
+        })
+      } else if (text) void handleEditRef.current(text)
+      else setEditStatus('idle')
+    }
+    const session = startSpeech({
+      onText: (value) => {
+        heard = value
+        window.clearTimeout(silence)
+        silence = window.setTimeout(finish, EDIT_PAUSE_MS)
+        editTimers.current.push(silence)
+      },
+      onError: () => {
+        stopEditListening()
+        listening(false)
+      },
+      onEnd: () => {
+        if (editSession.current !== session) return
+        editSession.current = null
+        finish()
+      },
+    })
+    if (!session) return
+    editSession.current = session
+    listening(true)
+    playCue('escucha')
+    editTimers.current.push(
+      window.setTimeout(() => {
+        if (!heard && editSession.current === session) {
+          stopEditListening()
+          listening(false)
+        }
+      }, EDIT_WAIT_MS),
+    )
+  }
+  const listenForTripRef = useRef(listenForTrip)
+  listenForTripRef.current = listenForTrip
+
   // Al mostrar la propuesta de algo dictado, Aura la presenta y se queda escuchando cambios.
   useEffect(() => {
     if (!open || phase !== 'revision' || reviewTick === 0) return
     if (outcome?.assistant || outcome?.blocked || outcome?.clarification || drafts.length === 0) return
     if (mode !== 'voz' && !fromAssistant.current) return
-    if (voiceOn()) speakLine('captura-revisa', () => listenForEditRef.current())
+    // Primero "¿en qué vas a ir a la escuela?" si hace falta; luego, los cambios.
+    const asking = tripRef.current?.step === 'pregunta' ? tripRef.current.place : null
+    if (asking) {
+      if (voiceOn()) speakLine(tripLineId(asking), () => listenForTripRef.current())
+      else listenForTripRef.current()
+    } else if (voiceOn()) speakLine('captura-revisa', () => listenForEditRef.current())
     else listenForEditRef.current()
     return () => stopEditListening()
     // Solo una vez por propuesta nueva.
@@ -1042,6 +1168,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 {outcome.notice}
               </p>
             )}
+            {trip && <TripQuestion trip={trip} onChoose={(chosen) => void chooseTrip(chosen)} onAdjust={adjustTrip} />}
             {outcome?.clarification && (
               <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
                 <p className="text-aux text-text">{outcome.clarification.question}</p>

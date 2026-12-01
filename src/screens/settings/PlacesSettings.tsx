@@ -144,6 +144,7 @@ export function PlacesSettings() {
                     <span className="truncate text-body text-text">{place.name}</span>
                     <span className="truncate text-micro text-muted">
                       {place.address ?? KIND_LABEL[place.kind]} · {located ? `radio ${place.radiusM} m` : 'sin ubicación: traslado estimado'}
+                      {place.mode && ` · ${place.mode === 'pie' ? 'caminando' : `en ${MODE_LABEL[place.mode]}`}${place.travelMin ? `, ${place.travelMin} min` : ''}`}
                     </span>
                   </span>
                   <Button size="sm" variant="ghost" iconOnly aria-label={`Editar ${place.name}`} onClick={() => setEditing(place)}>
@@ -256,6 +257,10 @@ export function PlaceForm({
   const [radius, setRadius] = useState(initial?.radiusM ?? DEFAULT_RADIUS[initial?.kind ?? fixedKind ?? 'otro'])
   const [locating, setLocating] = useState(false)
   const [error, setError] = useState<string | undefined>()
+  // Otros nombres, en qué vas y cuánto tardas desde casa (docs/06 §1b).
+  const [aliases, setAliases] = useState((initial?.aliases ?? []).join(', '))
+  const [mode, setMode] = useState<TransportModeId | ''>(initial?.mode ?? '')
+  const [travelMin, setTravelMin] = useState(initial?.travelMin ? String(initial.travelMin) : '')
 
   const save = () => {
     if (name.trim().length === 0) {
@@ -269,6 +274,14 @@ export function PlaceForm({
       lat: coords?.lat,
       lng: coords?.lng,
       radiusM: radius,
+      aliases: aliases
+        .split(',')
+        .map((alias) => alias.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+      mode: kind === 'casa' || !mode ? undefined : mode,
+      // Los minutos son con ese medio: sin medio no sirven.
+      travelMin: kind === 'casa' || !mode || !Number(travelMin) ? undefined : Math.max(1, Math.min(600, Math.round(Number(travelMin)))),
     })
   }
 
@@ -322,6 +335,32 @@ export function PlaceForm({
             if (!name.trim()) setName(details.name)
           }}
         />
+        <Field label="Otros nombres" hint="Separados por coma: «la facu, CU». Así lo reconozco cuando lo digas.">
+          {(props) => <Input {...props} value={aliases} placeholder="la facu, Facultad de Ingeniería" onChange={(event) => setAliases(event.target.value)} />}
+        </Field>
+        {kind !== 'casa' && (
+          <>
+            <Field label="En qué vas">
+              {(props) => (
+                <Select {...props} value={mode} onChange={(event) => setMode(event.target.value as TransportModeId | '')}>
+                  <option value="">Que lo decida AORA</option>
+                  {(Object.keys(MODE_LABEL) as TransportModeId[]).map((value) => (
+                    <option key={value} value={value}>
+                      {value === 'pie' ? 'Caminando' : MODE_LABEL[value].charAt(0).toUpperCase() + MODE_LABEL[value].slice(1)}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            {mode && (
+              <Field label="Minutos desde tu casa" hint="Lo calculo con Maps la primera vez; cámbialo si te toma otro tiempo.">
+                {(props) => (
+                  <Input {...props} type="number" inputMode="numeric" min={1} max={600} value={travelMin} onChange={(event) => setTravelMin(event.target.value)} />
+                )}
+              </Field>
+            )}
+          </>
+        )}
         <Field label="Radio para avisar al llegar">
           {(props) => (
             <Select {...props} value={String(radius)} onChange={(event) => setRadius(Number(event.target.value))}>

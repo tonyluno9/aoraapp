@@ -149,6 +149,7 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
           locked: false,
           source: 'manual',
           goalId: goal.id,
+          ...(goal.placeId ? { placeId: goal.placeId } : {}),
         }
       })
       // A la hora que prefiere (la que recomendó Aura), si ese día cabe; si no, el primer hueco.
