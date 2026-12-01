@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import type { Availability, Place, Task } from '@/lib/types'
 import {
   DAY_INITIAL,
@@ -63,6 +64,8 @@ export function WeekGrid({
   const navigate = useNavigate()
   const [now, setNow] = useState(() => new Date())
   const [drag, setDrag] = useState<DragState | null>(null)
+  // Un día solo (vista Día, móvil): lo que ya pasó hoy se esconde; se abre con "Ver todo el día".
+  const [showPast, setShowPast] = useState(false)
   const movedRef = useRef(false)
   const pendingRef = useRef<(() => void) | null>(null)
 
@@ -92,8 +95,15 @@ export function WeekGrid({
     for (const leg of plan.travel) earliest = Math.min(earliest, leg.departMin)
   }
 
-  const rangeStartMin = Math.max(0, Math.floor(earliest / 60) * 60)
-  const rangeEndMin = Math.min(24 * 60, Math.ceil(latest / 60) * 60)
+  // Un día solo va de 0:00 a 24:00. Si es hoy, empieza en la hora actual (lo de antes ya pasó)
+  // salvo que pidas verlo todo. La semana sigue ajustándose a tu horario.
+  const singleToday = single && days.length === 1 && isSameDate(days[0], now)
+  const pastCut = singleToday ? Math.floor(minutesOfDay(now) / 60) * 60 : 0
+  const hidingPast = singleToday && !showPast && pastCut > 0
+  const rangeStartMin = single ? (hidingPast ? pastCut : 0) : Math.max(0, Math.floor(earliest / 60) * 60)
+  const rangeEndMin = single ? 24 * 60 : Math.min(24 * 60, Math.ceil(latest / 60) * 60)
+  /** Lo de hoy que quedó escondido (empezó antes de la hora actual). */
+  const pastTasks = singleToday ? tasksOfDay(days[0], tasks).filter((task) => task.scheduledAt && minutesOfDay(task.scheduledAt) < pastCut) : []
 
   useEffect(() => {
     if (!drag) return
@@ -243,6 +253,20 @@ export function WeekGrid({
               )
             })}
           </div>
+        )}
+
+        {singleToday && pastCut > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowPast((value) => !value)}
+            aria-expanded={showPast}
+            className="flex w-full items-center justify-center gap-1.5 border-b border-line px-3 py-2.5 text-aux text-muted transition-colors duration-150 ease-out hover:bg-surface hover:text-text"
+          >
+            {showPast ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+            {showPast
+              ? 'Ocultar lo que ya pasó'
+              : `Ver todo el día desde las 0:00${pastTasks.length ? ` (${pastTasks.length} ${pastTasks.length === 1 ? 'tarea' : 'tareas'} antes)` : ''}`}
+          </button>
         )}
 
         <div className="flex">

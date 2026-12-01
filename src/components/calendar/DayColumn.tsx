@@ -119,14 +119,17 @@ export function DayColumn({
   const laneWidth = narrowLane ? 4 : 8
 
   // Las desatendidas se dibujan como dos bloques de la persona (arrancar y retirar).
+  // Lo que cae fuera de lo que se ve (lo que ya pasó hoy, si está escondido) no se dibuja.
   const items: RenderItem[] = tasks.flatMap((task) =>
-    taskSegments(task).map((segment) => ({
-      key: `${task.id}-${segment.kind}`,
-      task,
-      segment,
-      startMin: segment.startMin,
-      endMin: segment.endMin,
-    })),
+    taskSegments(task)
+      .filter((segment) => segment.endMin > rangeStartMin && segment.startMin < rangeEndMin)
+      .map((segment) => ({
+        key: `${task.id}-${segment.kind}`,
+        task,
+        segment,
+        startMin: segment.startMin,
+        endMin: segment.endMin,
+      })),
   )
   const laidOut = layoutItems(items)
 
@@ -213,7 +216,7 @@ export function DayColumn({
         ))}
 
       {/* Traslados: borde punteado neutro; en ámbar si no alcanzas. */}
-      {plan.travel.map((leg) => {
+      {plan.travel.filter((leg) => leg.arriveMin > rangeStartMin && leg.departMin < rangeEndMin).map((leg) => {
         const short = leg.shortByMin > 0
         const label = `Traslado ${formatDuration(leg.minutes)} en ${MODE_LABEL[leg.mode]}, de ${placeName(
           leg.fromPlaceId,
@@ -250,7 +253,7 @@ export function DayColumn({
       })}
 
       {/* Carril de máquina: trama en acento; no bloquea otras tareas. */}
-      {plan.machines.map((lane) => {
+      {plan.machines.filter((lane) => lane.endMin > rangeStartMin && lane.startMin < rangeEndMin).map((lane) => {
         const label = `${lane.resourceName ?? 'Máquina'} trabajando: ${lane.title}, de ${minutesToClock(
           lane.startMin,
         )} a ${minutesToClock(lane.endMin)}. No necesitas estar.`

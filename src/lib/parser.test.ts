@@ -251,3 +251,13 @@ describe('isListPhrase', () => {
     expect(isListPhrase('mañana tengo que ir al dentista')).toBe(false)
   })
 })
+
+describe('"de la mañana" es la hora, no el día de la tarea que sigue', () => {
+  it('"hoy a las 9 de la mañana revisar correo" es una sola tarea', () => {
+    const now = new Date(2026, 11, 1, 6, 0)
+    expect(parsePhrase('hoy a las 9 de la mañana revisar correo y hoy a las 9 de la noche llamar a mamá', now).map((task) => task.title)).toEqual([
+      'Revisar correo',
+      'Llamar a mamá',
+    ])
+  })
+})

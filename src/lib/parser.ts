@@ -682,7 +682,9 @@ function splitRunOn(piece: string): string[] {
     // que queda al final es de la tarea que empieza. Si no ("el reporte el viernes tengo que…"),
     // es de la anterior.
     const ownDay = norms.slice(start, index - 1).some((word) => DAY_BEFORE.has(word))
-    const cut = ownDay && DAY_BEFORE.has(norms[index - 1]) && index - 1 - start >= 2 ? index - 1 : index
+    // "a las 9 de la mañana revisar…": ese "mañana" es la hora del día, no el día de la que sigue.
+    const partOfDay = norms[index - 1] === 'manana' && norms[index - 2] === 'la'
+    const cut = ownDay && DAY_BEFORE.has(norms[index - 1]) && !partOfDay && index - 1 - start >= 2 ? index - 1 : index
     result.push(words.slice(start, cut).join(' '))
     start = cut
   }
