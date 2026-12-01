@@ -37,5 +37,6 @@ export function wipeLocalData(): void {
   } catch {
     // Sin almacenamiento: no hay nada que borrar.
   }
-  window.location.assign('/bienvenida')
+  // Con la ruta de la app (en GitHub Pages vive en /aoraapp/, no en la raíz).
+  window.location.assign(`${import.meta.env.BASE_URL}bienvenida`)
 }
