@@ -936,6 +936,15 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.0
+    },
+    {
+      "id": "preset-repite",
+      "muestra": "[preset-repite]",
+      "dice": [
+        "Perdón, no te entendí. <#0.15#> Elige una de las opciones, o dímelo de otra forma."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
     }
   ]
 }

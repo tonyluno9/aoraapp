@@ -49,7 +49,7 @@ Estado: ✅ hecho · ⏳ siguiente · 💡 idea.
 5. **Aura:** la recomendación de días según el tipo ("Para hipertrofia te recomiendo cuatro días…"). ¿Te lo dejo así? · 2, 3, 4 o 5 días, o los días que digas ("lunes, miércoles y viernes").
 6. **Aura:** crea la meta, agenda las sesiones de esta semana, guarda en qué vas y cuánto tardas (Maps, una vez), y cierra con el consejo del tipo de entrenamiento.
 
-La hora que tú dices se respeta aunque caiga fuera de tu horario libre (sin encimarse con otra tarea). Si la hora que diste termina muy cerca de tu hora de dormir, Aura la respeta pero avisa ("Ojo: a esa hora terminas muy cerca de tu hora de dormir…").
+Las opciones no se quitan solas mientras piensas (duran 3 minutos o hasta que contestes o digas "cancela"), y lo que Aura oye de su propia voz por la bocina no cuenta como respuesta. Si contestas algo que no entiende, vuelve a preguntar en vez de anotarlo como tarea. La hora que tú dices se respeta aunque caiga fuera de tu horario libre (sin encimarse con otra tarea). Si la hora que diste termina muy cerca de tu hora de dormir, Aura la respeta pero avisa ("Ojo: a esa hora terminas muy cerca de tu hora de dormir…").
 
 ### Qué rutina arma
 

@@ -57,8 +57,13 @@ function isQuickRequest(text: string, answeringChoice: boolean): boolean {
 
 /** Cuánto espera la respuesta a una pregunta suya. */
 const CHOICE_MS = 12000
-/** Las preguntas de un preset (docs/19) son más largas: más tiempo para leer y contestar. */
-const PRESET_CHOICE_MS = 40000
+/**
+ * Las preguntas de un preset (docs/19) no se quitan solas mientras piensas: duran 3 minutos o
+ * hasta que contestas o dices "cancela".
+ */
+const PRESET_CHOICE_MS = 180_000
+/** Lo que se oye hasta este tiempo después de que Aura dejó de hablar es el eco de su voz. */
+const ECHO_TAIL_MS = 700
 const FEEDBACK_MS = 2600
 /** Tras borrar, la pastilla con Deshacer se queda más. */
 const UNDO_MS = 8000
@@ -141,10 +146,21 @@ export function useVoiceAssistant(): void {
     ms: number
     /** Respuesta que no es una opción ("a las 7", "lunes y jueves"). */
     free?: (text: string) => VoiceIntent | null
+    /** La pregunta, para repetirla si no se entendió la respuesta (presets). */
+    prompt?: string
   } | null>(null)
 
   const statusBeforeAwake = useRef<ReturnType<typeof voice>['status'] | null>(null)
   const sleep = () => {
+    // Con una pregunta de preset abierta sigue atenta (contestas sin decir "Aura") hasta que
+    // contestes o se acabe su tiempo.
+    const open = pendingChoice.current
+    if (open?.free && Date.now() - open.at < open.ms) {
+      voice().setTranscript('')
+      window.clearTimeout(awakeTimer.current)
+      awakeTimer.current = window.setTimeout(sleep, open.ms - (Date.now() - open.at))
+      return
+    }
     awakeRef.current = null
     window.clearTimeout(awakeTimer.current)
     voice().setTranscript('')
@@ -166,8 +182,13 @@ export function useVoiceAssistant(): void {
   }
 
   /** Deja la pregunta abierta: opciones en la pastilla y el micrófono atento sin decir «Aura». */
-  const holdChoice = (options: Array<{ label: string; intent: VoiceIntent }>, free?: (text: string) => VoiceIntent | null, ms = CHOICE_MS) => {
-    pendingChoice.current = { options, at: Date.now(), free, ms }
+  const holdChoice = (
+    options: Array<{ label: string; intent: VoiceIntent }>,
+    free?: (text: string) => VoiceIntent | null,
+    ms = CHOICE_MS,
+    prompt?: string,
+  ) => {
+    pendingChoice.current = { options, at: Date.now(), free, ms, prompt }
     voice().setChoices(options.map((option) => option.label))
     beAwake(null, false)
     window.clearTimeout(awakeTimer.current)
@@ -556,6 +577,7 @@ export function useVoiceAssistant(): void {
             return patch ? toIntent(patch) : null
           },
           PRESET_CHOICE_MS,
+          question.text,
         )
         return { text: question.text, lines: [question.line], hold: true }
       }
@@ -812,6 +834,18 @@ export function useVoiceAssistant(): void {
         actOn([choice.options[index].intent])
         return
       }
+      // En un preset no se pierde el hilo: lo que no se entiende se vuelve a preguntar, en vez de
+      // anotarlo como tarea. Solo "cancela" o una orden clara a otra cosa ("muéstrame mi semana")
+      // salen de la conversación.
+      if (choice.free && choice.prompt) {
+        const elsewhere = parseVoiceCommands(text).some((intent) => !['capture', 'ai', 'unknown', 'empty', 'preset'].includes(intent.kind))
+        if (!elsewhere) {
+          holdChoice(choice.options, choice.free, choice.ms, choice.prompt)
+          playCue('duda')
+          say(`No te entendí. ${choice.prompt}`, { lines: ['preset-repite'], ms: choice.ms })
+          return
+        }
+      }
     }
     // Lo que cambia tareas lo revisa Haiku antes de hacerlo (sin IA, las reglas).
     actOn(withAIReview(parseVoiceCommands(text), text, CLOUD_ENABLED))
@@ -891,6 +925,7 @@ export function useVoiceAssistant(): void {
 
     // El tramo que va oyendo y cuántas de sus palabras ya se atendieron (src/lib/voice/wake.ts).
     let tramo = { index: -1, consumed: 0 }
+    let lastSpokeAt = 0
     // Cuándo actuar: órdenes al instante; tareas tras PATIENT_MS de silencio (src/lib/voice/wake.ts).
     const gate = new RequestGate({
       act: (text) => actRef.current(text),
@@ -909,6 +944,13 @@ export function useVoiceAssistant(): void {
             failures = 0
             if (segment.index !== tramo.index) tramo = { index: segment.index, consumed: 0 }
             const split = splitWakes(segment.text, tramo.consumed, awakeRef.current !== null)
+            // Lo que se oye mientras Aura habla (o justo después) es su propia voz por la bocina:
+            // no cuenta como respuesta, salvo que la llamen ("Aura, …") para interrumpirla.
+            if (isSpeaking()) lastSpokeAt = Date.now()
+            if (!split.woke && Date.now() - lastSpokeAt < ECHO_TAIL_MS) {
+              tramo.consumed = split.total
+              return
+            }
             // Su propia voz: al decir "si fue un error, di: Aura, deshaz" no se despierta sola.
             if (split.woke && isSpeaking() && /^(?:deshaz|deshacer)$/i.test(foldSpeech(split.tail ?? ''))) {
               tramo.consumed = split.total
