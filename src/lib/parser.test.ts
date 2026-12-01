@@ -134,6 +134,13 @@ describe('parsePhrase: títulos limpios al dictar', () => {
     expect(title('oye, agrega en mi calendario ir al dentista el jueves')).toBe('Ir al dentista')
   })
 
+  it('"una tarea que sea / que se llame / llamada…" deja solo el nombre, en una sola tarea', () => {
+    expect(parsePhrase('agrega una tarea que sea checar stand clickers', NOW).map((task) => task.title)).toEqual(['Checar stand clickers'])
+    expect(parsePhrase('agrégame una tarea que se llame comprar pan', NOW).map((task) => task.title)).toEqual(['Comprar pan'])
+    expect(parsePhrase('crea una tarea llamada revisar correo', NOW).map((task) => task.title)).toEqual(['Revisar correo'])
+    expect(parsePhrase('pon un recordatorio que diga pagar la luz', NOW).map((task) => task.title)).toEqual(['Pagar la luz'])
+  })
+
   it('el mando "agéndame una tarea de…" no vuelve escolar la tarea', () => {
     expect(parsePhrase('ahora agéndame una tarea de una cita en el consultorio a las 3 de la tarde', NOW)[0].category).toBe('salud')
     expect(parsePhrase('tengo la tarea de matemáticas para el lunes', NOW)[0].category).toBe('escuela')

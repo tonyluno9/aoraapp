@@ -105,6 +105,12 @@ describe('parseVoiceCommand', () => {
       ['apunta que el lunes pago la renta', 'El lunes pago la renta'],
       ['no se me olvide pagar la luz', 'Pagar la luz'],
       ['tengo cita con el doctor el jueves', 'Tengo cita con el doctor el jueves'],
+      // El enlace al nombre tampoco es parte del título.
+      ['agrega una tarea que sea checar stand clickers', 'Checar stand clickers'],
+      ['agrégame una tarea que se llame comprar pan', 'Comprar pan'],
+      ['pon un recordatorio que diga pagar la luz', 'Pagar la luz'],
+      ['crea una tarea llamada revisar correo', 'Revisar correo'],
+      ['agrega una tarea con el nombre de llamar a Ana', 'Llamar a Ana'],
     ]
     for (const [said, task] of cases) expect(parseVoiceCommand(said, NOW)).toEqual({ kind: 'capture', text: task })
     expect(parseVoiceCommand('llamar a mamá', NOW)).toEqual({ kind: 'capture', text: 'llamar a mamá' })

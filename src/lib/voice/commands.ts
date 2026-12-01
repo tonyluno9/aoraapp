@@ -424,14 +424,22 @@ const CAPTURE_INTENT =
  * inventario de Nova" → "Hacer el inventario de Nova". Se repite porque se encadenan.
  */
 const COMMAND_PREFIX =
-  /^(?:(?:oye|porfa|por favor)[,\s]+)?(?:recu[eé]rdame(?:\s+que)?|recordarme(?:\s+que)?|acu[eé]rdame(?:\s+que)?|(?:que\s+)?no\s+se\s+me\s+olvide(?:\s+que)?|no\s+olvides(?:\s+que)?|an[oó]ta(?:me|lo)?(?:\s+que)?|ap[uú]nta(?:me|lo)?(?:\s+que)?|agr[eé]ga(?:me)?(?:\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio))?(?:\s+(?:de|para|que))?|a[nñ]ade(?:\s+(?:una|un)\s+(?:tarea|pendiente))?(?:\s+(?:de|para|que))?|(?:pon|ponme|ponle)\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio)(?:\s+(?:de|para|que))?|(?:cr[eé]a(?:me)?\s+)?(?:una\s+)?nueva\s+tarea(?:\s+(?:de|para|que))?|tengo\s+que|hay\s+que|debo|necesito)[,:\s]+/i
+  /^(?:(?:oye|porfa|por favor)[,\s]+)?(?:recu[eé]rdame(?:\s+que)?|recordarme(?:\s+que)?|acu[eé]rdame(?:\s+que)?|(?:que\s+)?no\s+se\s+me\s+olvide(?:\s+que)?|no\s+olvides(?:\s+que)?|an[oó]ta(?:me|lo)?(?:\s+que)?|ap[uú]nta(?:me|lo)?(?:\s+que)?|agr[eé]ga(?:me)?(?:\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio))?(?:\s+(?:de|para|que))?|a[nñ]ade(?:\s+(?:una|un)\s+(?:tarea|pendiente))?(?:\s+(?:de|para|que))?|(?:pon|ponme|ponle)\s+(?:una|un)\s+(?:tarea|pendiente|recordatorio)(?:\s+(?:de|para|que))?|cr[eé]a(?:me)?\s+(?:una|un)\s+(?:nueva\s+|nuevo\s+)?(?:tarea|pendiente|recordatorio)(?:\s+(?:de|para|que))?|(?:cr[eé]a(?:me)?\s+)?(?:una\s+)?nueva\s+tarea(?:\s+(?:de|para|que))?|tengo\s+que|hay\s+que|debo|necesito)[,:\s]+/i
+
+/**
+ * Lo que une el mando con el nombre de la tarea: "agrega una tarea que sea checar los
+ * clickers", "…que se llame…", "…que diga…", "…llamada…", "…con el nombre de…".
+ */
+const NAME_LINK =
+  /^(?:que\s+)?(?:sea|diga|dice|se\s+llame|se\s+titule|llamad[ao]|titulad[ao]|con\s+(?:el\s+)?(?:nombre|t[ií]tulo)(?:\s+de)?|de\s+nombre)[,:\s]+/i
 
 export function captureText(text: string): string {
   let out = text.trim()
   for (let i = 0; i < 3; i += 1) {
     const next = out.replace(COMMAND_PREFIX, '')
     if (next === out || !next.trim()) break
-    out = next
+    const linked = next.replace(NAME_LINK, '')
+    out = linked.trim() ? linked : next
   }
   // Una tarea que queda sin verbo de hacer ("el inventario de Nova") se deja como la dijo.
   return out.charAt(0).toLocaleUpperCase('es-MX') + out.slice(1)

@@ -527,8 +527,9 @@ const FILLERS = [
   // Verbos de mando a la app: "agéndame", "anota", "apúntame", "ponme", "agrega", "crea"…
   /^(?:me\s+)?(?:ag[eé]nd(?:a|ame|ar|es|e|eme)|an[oó]t(?:a|ame|ar|es|e)|ap[uú]nt(?:a|ame|ar|es|e)|p[oó]n(?:me|ga|gas)?|pr[oó]gram(?:a|ame|ar|es|e)|cr[eé](?:a|ame|ar|es)|agr[eé]g(?:a|ame|ar|ues|ue)|a[nñ]ad(?:e|eme|ir|as)|registr(?:a|ame|ar|es)|guard(?:a|ame|ar|es)|mete(?:me)?)\s+/i,
   /^en\s+(?:el|mi)\s+(?:calendario|agenda)\s+/i,
-  // "una tarea de…", "un recordatorio para…", "un evento que diga…".
-  /^(?:una?|el|la)\s+(?:tarea|recordatorio|evento|pendiente|actividad|nota)\s+(?:de|para|que\s+diga|sobre)\s+/i,
+  // "una tarea de…", "un recordatorio para…", "un evento que diga…", "una tarea que sea…",
+  // "una tarea llamada…", "una tarea con el nombre de…".
+  /^(?:una?|el|la)\s+(?:nuev[ao]\s+)?(?:tarea|recordatorio|evento|pendiente|actividad|nota)\s+(?:de|para|sobre|que\s+(?:diga|dice|sea|se\s+llame|se\s+titule)|llamad[ao]|titulad[ao]|con\s+(?:el\s+)?(?:nombre|t[ií]tulo)(?:\s+de)?)\s+/i,
   // Artículo suelto al inicio: "una cita de trabajo" → "cita de trabajo".
   /^(?:una?)\s+/i,
   /^tengo que\s+/i,
@@ -643,6 +644,8 @@ const BINDS_NEXT = new Set([
   'la', 'el', 'los', 'las', 'un', 'una', 'mi', 'mis', 'tu', 'su', 'voy', 'vas', 'va', 'vamos', 'van', 'ir', 'tengo',
   'tienes', 'tiene', 'debo', 'necesito', 'quiero', 'puedo', 'hay', 'antes', 'despues', 'luego', 'hasta', 'como',
   'ademas', 'tambien', 'pues', 'ya', 'no',
+  // "Una tarea que sea / que diga / que se llame / llamada… revisar el correo": es su nombre.
+  'sea', 'diga', 'dice', 'llame', 'titule', 'llamada', 'llamado', 'titulada', 'titulado', 'nombre', 'titulo',
 ])
 
 /** Días dichos justo antes de una tarea nueva ("…mañana tengo que…"). */
