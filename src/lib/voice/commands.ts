@@ -1,6 +1,6 @@
 import { addDays, dayKey, startOfDay } from '../dates'
 import { analyzePhrase, dayFromText, timeFromText } from '../parser'
-import type { NudgeLevel, ProfileUpdate } from '../types'
+import type { Category, NudgeLevel, ProfileUpdate } from '../types'
 import { isQuestion } from '../ai/askRules'
 import { REARRANGE_EXISTING, isReplanRequest } from '../ai/replanRules'
 import type { PaletteId } from '../palettes'
@@ -62,7 +62,11 @@ export type VoiceIntent =
   /** "Acomódame hoy": lo de ese día que ya pasó o se encima va a sus horas libres. */
   | { kind: 'tidy-day'; dateISO: string }
   /** "Quiero ir al gym 3 veces por semana": una meta que avanza sola (src/lib/goals.ts). */
-  | { kind: 'goal'; text: string }
+  | { kind: 'goal'; text: string; days?: number[]; preferredMin?: number }
+  /** "Recomiéndame una hora para ir al gimnasio" (src/lib/recommend.ts, docs/18). */
+  | { kind: 'recommend'; activity: string; days?: number[]; count?: number }
+  /** "Solo esta semana": agenda las sesiones que recomendó Aura. */
+  | { kind: 'add-sessions'; title: string; category: Category; durationMin: number; slots: string[] }
   /** "¿Cómo voy con mis metas?". */
   | { kind: 'goals' }
   /** "Avísame menos", "no me avises", "avísame más": qué tanto avisa Aura por su cuenta. */
@@ -276,6 +280,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   // Metas (docs/17 §3.3): "quiero ir al gym 3 veces por semana", "mi meta es leer diario",
   // "meta: aprobar cálculo para el 12 de diciembre". Y "¿cómo voy con mis metas?".
   if (GOALS_STATUS.test(folded)) return { kind: 'goals' }
+  // "Recomiéndame una hora para ir al gimnasio", "¿a qué hora me conviene correr?" (docs/18).
+  const recommend = recommendIntent(folded)
+  if (recommend) return recommend
   // "¿Qué hiciste?", "lo que cambiaste": el registro de Aura (docs/17 §3.4).
   if (WHAT_DID_YOU_DO.test(folded)) return { kind: 'navigate', to: '/aura', say: 'Aquí está todo lo que hice' }
   const nudges = NUDGE_WORDS.find((item) => item.pattern.test(folded))
@@ -346,6 +353,38 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
  */
 const ORDER_START =
   /^(?:(?:oye|aura|porfa|por favor|bueno|a ver|ahora)\s+)*(?:(?:acomoda|reacomoda|organiza|reorganiza|ordena|arregla|mueve|borra|elimina|cancela|reprograma|reagenda|pospon|aplaza|recorre|despeja|libera|vacia|regresa|devuelve|adelanta|atrasa)(?:me|te|la|las|lo|los|le|les|mel[ao]s?)?|pasa(?:me|las|los)?\s+(?:todo|todas|todos|las|los|mis)|cambia(?:me|las|los)?\s+(?:todo|todas|todos|mis))\b/
+
+/** Pedir una hora recomendada: "recomiéndame una hora para…", "¿a qué hora me conviene…?". */
+const RECOMMEND =
+  /\b(?:recomiendame|recomienda(?:me)?|sugiereme|sugiere(?:me)?|aconsejame)\b.*\b(?:hora|horario|horarios|momento|dias?)\b|\b(?:a que hora|que hora|que horario|que dias?)\s+(?:me conviene|es mejor|seria mejor|puedo|podria|deberia|me queda|me recomiendas|me sugieres)\b/
+const RECOMMEND_DAYS: Record<string, number> = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 }
+
+function recommendIntent(folded: string): VoiceIntent | null {
+  if (!RECOMMEND.test(folded)) return null
+  const days = Array.from(
+    new Set([...folded.matchAll(/\b(lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)\b/g)].map((match) => RECOMMEND_DAYS[match[1].replace(/s$/, '')] ?? RECOMMEND_DAYS[match[1]])),
+  ).filter((day) => day !== undefined)
+  const countMatch = /\b(\d+|una|dos|tres|cuatro|cinco|seis)\s+(?:veces|dias)\b/.exec(folded)
+  const words: Record<string, number> = { una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6 }
+  const count = countMatch ? (/^\d+$/.test(countMatch[1]) ? Number(countMatch[1]) : words[countMatch[1]]) : undefined
+  const activity = folded
+    .replace(/^(?:(?:oye|aura|bueno|porfa)\s+)*/, '')
+    .replace(/\b(?:recomiendame|recomienda(?:me)?|sugiereme|sugiere(?:me)?|aconsejame|dime)\s+(?:una |un |la mejor |el mejor |que |a que |los mejores |las mejores )?(?:horarios|horario|horas|hora|momentos|momento|dias|dia)\b(?:\s+(?:para|de|en que|en))?/g, ' ')
+    .replace(/\b(?:a que hora|que hora|que horario|que dias?)\s+(?:me conviene|es mejor|seria mejor|puedo|podria|deberia|me queda bien|me queda|me recomiendas|me sugieres)\b/g, ' ')
+    .replace(/\b(?:quiero|quisiera|me gustaria|voy a)\s+(?:empezar a |comenzar a |ponerme a )?/g, ' ')
+    .replace(/\b(?:el |los |las )?(?:lunes|martes|miercoles|jueves|viernes|sabados?|domingos?)\b/g, ' ')
+    .replace(/\b(?:\d+|una|dos|tres|cuatro|cinco|seis)\s+(?:veces|dias)(?:\s+(?:a la|por|cada|en la|a|x|de la)\s+semana)?\b/g, ' ')
+    .replace(/\b(?:estos dias|esta semana|en la semana|para ir|por favor|porfa)\b/g, ' ')
+    .replace(/\b(?:y|para|de)\s*$/g, ' ')
+    .replace(/^\s*(?:y|para|de|a)\b/, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s+(?:y|para|de|a)$/, '')
+    // "…ir al gimnasio, recomiéndame una hora para ir": el "ir" del final sobra.
+    .replace(/\s+(?:ir|hacerlo|ir a hacerlo)$/, '')
+  if (activity.length < 3) return null
+  return { kind: 'recommend', activity, ...(days.length ? { days } : {}), ...(count ? { count } : {}) }
+}
 
 const WHAT_DID_YOU_DO =
   /^(?:(?:oye|aura)\s+)*(?:que (?:hiciste|has hecho|cambiaste|moviste)|(?:muestrame |dime |ensename )?lo que (?:hiciste|has hecho|cambiaste|moviste)|(?:muestrame |abre )?tu (?:registro|actividad))\b/
@@ -741,7 +780,9 @@ function everydayIntent(text: string, folded: string, now: Date): VoiceIntent | 
   if (/^(?:que hago primero|por donde empiezo|que hago ahorita|que hago ahora|con que empiezo)\b/.test(folded)) {
     return { kind: 'answer', topic: 'siguiente', text }
   }
-  if (/^(?:cuando es|a que hora es|a que hora tengo|cuando tengo|a que hora me toca|cuando me toca)\b/.test(folded)) {
+  if (
+    /^(?:(?:oye|aura|revisame|revisa|dime|checame|checa|fijate)\s+)*(?:cuando es|a que hora es|a que hora tengo|cuando tengo|a que hora me toca|cuando me toca|que dias? (?:de la semana )?(?:tengo|me toca|voy a|voy al?))\b/.test(folded)
+  ) {
     return { kind: 'answer', topic: 'cuando', text }
   }
   if (/^(?:que dia es hoy|que fecha es hoy|que fecha es|a cuanto estamos|que dia es)$/.test(folded)) {

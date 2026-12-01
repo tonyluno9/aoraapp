@@ -10,6 +10,7 @@ import { QuotaMeter } from '@/components/ui/QuotaMeter'
 import { usePlanContext } from '@/lib/usePlanContext'
 import { analyzePhrase, hasExplicitDuration } from '@/lib/parser'
 import { applyLearnedDurations } from '@/lib/learning'
+import { applyScienceDefaults, scienceWarning } from '@/lib/science'
 import { WeekImpact } from './WeekImpact'
 import { DEMO_DICTATION, STAGE_LABEL, type AIStage } from '@/lib/fakeAI'
 import type { ParsedTask, PhraseAnalysis } from '@/lib/parser'
@@ -267,7 +268,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     // Con lo que AORA aprendió de tus tiempos reales (src/lib/learning.ts): lo que siempre te toma
     // más (o menos) de lo que calculas se agenda con el tiempo de verdad, si no dijiste cuánto dura.
     const profileNow = useAppStore.getState().profile
-    const learned = applyLearnedDurations(analyzed.tasks, profileNow.learnedDurations, hasExplicitDuration).tasks
+    const learned = applyScienceDefaults(applyLearnedDurations(analyzed.tasks, profileNow.learnedDurations, hasExplicitDuration).tasks, hasExplicitDuration)
     const parsed = splitLongTasks(learned, new Date(), profileNow.focusBlockMin)
     const state = useAppStore.getState()
 
@@ -333,7 +334,11 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
             item.scheduledAt
               ? `Respetamos la hora que dijiste: ${formatTime(item.scheduledAt)}.`
               : (placement?.explanation ?? 'Sin hueco disponible; queda en pendientes.')
-          }${item.notes ? ` ${item.notes}` : ''}`,
+          }${item.notes ? ` ${item.notes}` : ''}${(() => {
+            // Una hora que pusiste y va contra lo que dice la ciencia del sueño: se avisa (docs/18).
+            const warning = item.scheduledAt ? scienceWarning({ ...item, scheduledAt: item.scheduledAt }, profileNow.bedtimeMin) : null
+            return warning ? ` ${warning}` : ''
+          })()}`,
           conflict: conflict?.reason,
           review: routed.review[item.id],
           ...extrasOf(item),

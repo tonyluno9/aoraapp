@@ -71,6 +71,8 @@ export interface Goal {
   deadline?: string
   /** Días de la semana que prefiere (0 = domingo). Vacío = cualquiera. */
   days?: number[]
+  /** Hora que prefiere (minutos del día), la del recomendador: se usa si cabe ese día. */
+  preferredMin?: number
   status: 'activa' | 'pausada' | 'cumplida'
   createdAt: string
 }

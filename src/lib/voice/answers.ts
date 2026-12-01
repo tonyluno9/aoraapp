@@ -186,7 +186,32 @@ export function answerFor(intent: Extract<VoiceIntent, { kind: 'answer' }>, stat
     }
     case 'cuando': {
       // "¿Cuándo es el examen de física?", "¿a qué hora es mi cita con el doctor?".
-      const query = foldText(intent.text).replace(/^(?:cuando es|a que hora es|a que hora tengo|cuando tengo|a que hora me toca|cuando me toca)\s+(?:mi |el |la |los |las )?/, '')
+      // "¿Qué día tengo gimnasio?", "revísame qué días de la semana tengo clases".
+      const query = foldText(intent.text)
+        .replace(/^(?:(?:oye|aura|revisame|revisa|dime|checame|checa|fijate)\s+)*/, '')
+        .replace(/^(?:cuando es|a que hora es|a que hora tengo|cuando tengo|a que hora me toca|cuando me toca|que dias? (?:de la semana )?(?:tengo|me toca|voy a|voy al?))\s+(?:mi |el |la |los |las |al |a )?/, '')
+        .replace(/\s+(?:esta semana|en la semana)$/, '')
+      // Si se repite en la semana (gimnasio martes y jueves), todos los días que vienen.
+      const words = query.split(' ').filter((word) => word.length >= 3)
+      const upcoming = state.tasks
+        .filter((task) => task.status !== 'completada' && task.scheduledAt && toDate(task.scheduledAt).getTime() >= now.getTime() - 3_600_000)
+        .filter((task) => toDate(task.scheduledAt as string).getTime() < now.getTime() + 7 * 86_400_000)
+        .filter((task) => words.length > 0 && words.every((word) => foldText(task.title).includes(word.replace(/e?s$/, ''))))
+        .sort((a, b) => (a.scheduledAt as string).localeCompare(b.scheduledAt as string))
+      const blocks = (state.availability?.fixedBlocks ?? []).filter(
+        (block) => words.length > 0 && words.some((word) => foldText(block.label).includes(word.replace(/e?s$/, ''))),
+      )
+      if (upcoming.length > 1 || (upcoming.length === 0 && blocks.length > 0)) {
+        const parts = upcoming.slice(0, 5).map((task) => `${dayLabel(toDate(task.scheduledAt as string), now).toLowerCase()} a las ${formatTime(task.scheduledAt as string)}`)
+        const fixed = blocks.map((block) => {
+          const days = block.days.map((day) => ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][day])
+          const list = days.length > 1 ? `${days.slice(0, -1).join(', ')} y ${days[days.length - 1]}` : days[0]
+          const clock = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+          return `«${block.label}» es ${list} de ${clock(block.startMin)} a ${clock(block.endMin)} (horario fijo)`
+        })
+        const listed = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} y ${parts[parts.length - 1]}` : parts[0]
+        return [upcoming.length ? `Esta semana tienes «${upcoming[0].title}» ${listed}.` : '', fixed.join('. ')].filter(Boolean).join(' ').trim()
+      }
       const found = findTask(state.tasks.filter((task) => task.status !== 'completada'), query)
       if (!found) return `No encontré «${query}» en tu agenda.`
       if (!found.scheduledAt) return `«${found.title}» está en Pendientes, sin hora todavía.`

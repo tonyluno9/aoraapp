@@ -25,6 +25,7 @@ import {
 } from './dates'
 import { travelBetween, type TravelLeg, type TravelLookup } from './travel'
 import { sleepWindow } from './profile'
+import { bedtimeBufferMin } from './science'
 
 /** Holgura mínima entre dos tareas, en minutos. */
 export const GAP_MIN = 10
@@ -437,11 +438,15 @@ export function isHeavy(task: Pick<Task, 'category' | 'durationMin' | 'attendanc
   return task.attendance !== 'desatendida' && (task.category === 'escuela' || task.category === 'trabajo') && task.durationMin >= 30
 }
 
-/** Cuándo empieza la calma de ese día (minutos absolutos): la hora de dormir menos WIND_DOWN_MIN. */
-function windDownStart(dayStart: number, bedtimeMin: number): number {
+/**
+ * Hasta cuándo puede terminar esa tarea ese día (minutos absolutos), según lo que dice la ciencia
+ * del sueño (src/lib/science.ts, docs/18): ejercicio intenso 2 h antes de dormir, cena 3 h, café
+ * 9 h, siesta 8 h, lo pesado de escuela o trabajo 2 h… null si no hay regla.
+ */
+function windDownStart(dayStart: number, bedtimeMin: number, bufferMin: number): number {
   // Dormir a la 1:00 es de la noche de este día, no de la madrugada.
   const bed = bedtimeMin < 6 * 60 ? bedtimeMin + DAY_MIN : bedtimeMin
-  return dayStart + bed - WIND_DOWN_MIN
+  return dayStart + bed - bufferMin
 }
 
 function overlaps(a: Interval, b: Interval): boolean {
@@ -545,10 +550,10 @@ export function planTasks(toPlace: Task[], existing: Task[], ctx: PlanContext): 
         (item) => item.end > dayStart - DAY_MIN && item.start < dayStart + 3 * DAY_MIN,
       )
 
-      // Antes de dormir, nada pesado (docs/09 §4.5): lo de escuela o trabajo termina
-      // WIND_DOWN_MIN antes de la hora de dormir, para ir bajando el ritmo.
-      const heavy = isHeavy(task)
-      const windDown = heavy && ctx.profile ? windDownStart(dayStart, ctx.profile.bedtimeMin) : null
+      // Antes de dormir, lo que dice la ciencia (docs/18): lo pesado de escuela o trabajo y el
+      // ejercicio intenso terminan 2 h antes, la cena 3 h, el café 9 h, la siesta 8 h…
+      const buffer = Math.max(isHeavy(task) ? WIND_DOWN_MIN : 0, bedtimeBufferMin(task))
+      const windDown = buffer > 0 && ctx.profile ? windDownStart(dayStart, ctx.profile.bedtimeMin, buffer) : null
       const calm = (list: Interval[]) =>
         windDown === null
           ? list

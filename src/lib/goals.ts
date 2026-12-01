@@ -1,7 +1,7 @@
 import type { Goal, Task } from './types'
 import { addDays, dayKey, startOfDay, toDate } from './dates'
 import { analyzePhrase, hasKnownDuration } from './parser'
-import { planCaptured, type PlanContext } from './scheduler'
+import { findPresenceClash, planCaptured, type PlanContext } from './scheduler'
 import { uid } from './id'
 
 /**
@@ -151,13 +151,24 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
           goalId: goal.id,
         }
       })
+      // A la hora que prefiere (la que recomendó Aura), si ese día cabe; si no, el primer hueco.
+      const exact = new Map<string, string>()
+      if (goal.preferredMin !== undefined) {
+        fresh.forEach((task, index) => {
+          const day = picks[index]
+          const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor((goal.preferredMin as number) / 60), (goal.preferredMin as number) % 60)
+          if (at.getTime() <= now.getTime()) return
+          const clash = findPresenceClash({ scheduledAt: at.toISOString(), durationMin: task.durationMin, attendance: task.attendance }, [...existing, ...fresh.filter((other) => exact.has(other.id)).map((other) => ({ ...other, scheduledAt: exact.get(other.id) as string }))], ctx.availability)
+          if (!clash) exact.set(task.id, at.toISOString())
+        })
+      }
       const plan = planCaptured(
-        fresh.map((task, index) => ({ task, preferredDay: picks[index].toISOString() })),
-        existing,
+        fresh.filter((task) => !exact.has(task.id)).map((task) => ({ task, preferredDay: picks[fresh.indexOf(task)].toISOString() })),
+        [...existing, ...fresh.filter((task) => exact.has(task.id)).map((task) => ({ ...task, scheduledAt: exact.get(task.id) as string, status: 'programada' as const }))],
         { ...ctx, from: now },
       )
       for (const task of fresh) {
-        const at = plan.placements.find((entry) => entry.taskId === task.id)?.scheduledAt
+        const at = exact.get(task.id) ?? plan.placements.find((entry) => entry.taskId === task.id)?.scheduledAt
         if (!at) {
           unplaced += 1
           continue

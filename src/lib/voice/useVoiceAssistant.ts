@@ -20,6 +20,8 @@ import { describeProfileUpdate } from '../profile'
 import { clearExpired, recordTurn } from './conversation'
 import { applyMemoryChanges } from '../memory'
 import { logActivity } from '@/store/useActivityStore'
+import { scienceWarning } from '../science'
+import { recommendSlots } from '../recommend'
 import { describeGoal, goalProgress, parseGoal } from '../goals'
 import { createGoal } from '../goalEngine'
 
@@ -233,7 +235,9 @@ export function useVoiceAssistant(): void {
         // "al viernes", "para mañana", "para hoy".
         const relative = formatRelativeDay(at)
         const when = relative.startsWith('el ') ? `al ${relative.slice(3)}` : `para ${relative}`
-        return { text: `Moví «${found.title}» ${when} a las ${formatTime(at)}`, undo: true }
+        // Si la hora que pidió va contra la ciencia del sueño, se respeta pero se avisa (docs/18).
+        const warning = scienceWarning({ ...found, scheduledAt: at.toISOString() }, store.profile.bedtimeMin)
+        return { text: `Moví «${found.title}» ${when} a las ${formatTime(at)}${warning ? `. ${warning}` : ''}`, undo: true }
       }
       case 'reminder': {
         const found = resolveTask(store.tasks, intent.query)
@@ -324,10 +328,16 @@ export function useVoiceAssistant(): void {
       }
       case 'goal': {
         // Una meta que avanza sola (docs/17 §3.3): se crea y se agenda lo de esta semana ya.
-        const draft = parseGoal(intent.text)
-        if (!draft) {
+        const parsedGoal = parseGoal(intent.text)
+        if (!parsedGoal) {
           playCue('duda')
           return { text: 'No entendí qué meta es. Dime algo como "quiero ir al gym 3 veces por semana".' }
+        }
+        // Lo que recomendó Aura (días y hora) manda sobre lo que se lee del texto.
+        const draft = {
+          ...parsedGoal,
+          ...(intent.days?.length ? { days: intent.days, perWeek: intent.days.length } : {}),
+          ...(intent.preferredMin !== undefined ? { preferredMin: intent.preferredMin } : {}),
         }
         const created = createGoal(draft)
         rememberUndo(() => {
@@ -352,6 +362,59 @@ export function useVoiceAssistant(): void {
           } Cada semana acomodo las que falten.`,
           undo: true,
           fallbackLine: 'respuesta-en-pantalla',
+        }
+      }
+      case 'recommend': {
+        // La mejor hora según la ciencia y tu agenda, sin IA (docs/18); luego pregunta si la deja.
+        const rec = recommendSlots(intent.activity, { days: intent.days, count: intent.count }, store, new Date())
+        if (!rec) {
+          playCue('duda')
+          return { text: `Esta semana no encontré un hueco para «${intent.activity}» que no choque con nada y te deje dormir bien.` }
+        }
+        const weekday = (iso: string) => toDate(iso).toLocaleDateString('es-MX', { weekday: 'long' })
+        const join = (items: string[]) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}` : items[0])
+        const when =
+          rec.timeMin !== null
+            ? `${join(rec.slots.map(weekday))} a las ${formatTime(rec.slots[0])}`
+            : join(rec.slots.map((slot) => `${weekday(slot)} a las ${formatTime(slot)}`))
+        const first = toDate(rec.slots[0])
+        const weekdays = Array.from(new Set(rec.slots.map((slot) => toDate(slot).getDay())))
+        return run({
+          kind: 'clarify',
+          question: `Te recomiendo ${when} (${formatDuration(rec.durationMin)}): ${rec.why}. ¿Te lo dejo así cada semana?`,
+          options: [
+            {
+              label: 'Sí, cada semana',
+              intent: {
+                kind: 'goal',
+                text: `meta: ${rec.title} ${rec.slots.length} veces por semana ${rec.durationMin} minutos`,
+                days: weekdays,
+                preferredMin: rec.timeMin ?? first.getHours() * 60 + first.getMinutes(),
+              },
+            },
+            { label: 'Solo esta semana', intent: { kind: 'add-sessions', title: rec.title, category: rec.category, durationMin: rec.durationMin, slots: rec.slots } },
+            { label: 'No', intent: { kind: 'cancel' } },
+          ],
+        })
+      }
+      case 'add-sessions': {
+        const created = intent.slots.map(
+          (slot) =>
+            store.addTask({
+              title: intent.title, category: intent.category, priority: 'media', status: 'programada', durationMin: intent.durationMin,
+              scheduledAt: slot, deadline: null, locked: false, source: 'voz',
+            }).id,
+        )
+        rememberUndo(() => {
+          const current = useAppStore.getState()
+          for (const id of created) current.removeTask(id)
+          return 'Quité lo que agendé'
+        })
+        navigate('/semana')
+        playCue('listo')
+        return {
+          text: `Listo, te agendé «${intent.title}» ${intent.slots.length === 1 ? 'una vez' : `${intent.slots.length} veces`} esta semana.`,
+          undo: true,
         }
       }
       case 'nudges': {

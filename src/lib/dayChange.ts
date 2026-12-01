@@ -2,6 +2,7 @@ import { planContextFrom, useAppStore } from '@/store/useAppStore'
 import { dayKey, formatTime, minutesOfDay, toDate } from './dates'
 import { findPresenceClash, planCaptured, type PlanContext } from './scheduler'
 import type { DayConstraint, ProfileUpdate, Task } from './types'
+import { bedtimeBufferMin, bedtimeOfNight } from './science'
 
 /**
  * Cuando cambia el día ("hoy me levanto a las 10", "hoy no puedo después de las 6", "el sábado
@@ -233,9 +234,13 @@ const PART_WINDOW: Record<'manana' | 'tarde' | 'noche', [number, number]> = {
 export function findSlot(
   task: Task,
   day: Date,
-  state: { tasks: Task[]; availability: import('./types').Availability },
+  state: { tasks: Task[]; availability: import('./types').Availability; profile?: Pick<import('./types').Profile, 'bedtimeMin'> },
   options: { part?: 'manana' | 'tarde' | 'noche'; after?: string; prefer?: number | null; now?: Date } = {},
 ): Date {
+  // Lo que dice la ciencia del sueño (docs/18): el ejercicio intenso termina 2 h antes de
+  // dormir, la cena 3 h, el café 9 h… Al buscar hueco solo, no se pasa de ahí.
+  const buffer = bedtimeBufferMin(task)
+  const scienceLimit = state.profile && buffer > 0 ? bedtimeOfNight(state.profile.bedtimeMin) - buffer : Number.POSITIVE_INFINITY
   const others = state.tasks.filter((other) => other.id !== task.id && other.status !== 'completada')
   const weekday = day.getDay()
   let [from, to] = options.part ? PART_WINDOW[options.part] : [state.availability.startMin ?? 7 * 60, state.availability.endMin ?? 22 * 60]
@@ -243,7 +248,8 @@ export function findSlot(
   const now = options.now ?? new Date()
   const floor = dayKey(day) === dayKey(now) ? Math.ceil((now.getHours() * 60 + now.getMinutes()) / 15) * 15 : 0
   from = Math.max(from, floor)
-  const prefer = options.prefer !== null && options.prefer !== undefined && options.prefer >= floor ? options.prefer : null
+  const prefer =
+    options.prefer !== null && options.prefer !== undefined && options.prefer >= floor && options.prefer + task.durationMin <= scienceLimit ? options.prefer : null
   // "Después del entrenamiento": cuando termina ese bloque fijo o esa tarea de ese día.
   if (options.after) {
     const wanted = options.after.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -267,11 +273,11 @@ export function findSlot(
     )
   const at = (minutes: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60)
   if (prefer !== null && fits(prefer)) return at(prefer)
-  for (let minutes = from; minutes + task.durationMin <= Math.max(to, from + task.durationMin); minutes += 15) {
+  for (let minutes = from; minutes + task.durationMin <= Math.min(Math.max(to, from + task.durationMin), scienceLimit); minutes += 15) {
     if (fits(minutes)) return at(minutes)
   }
   // Nada cabe en esa ventana: el resto del día, y si tampoco, el inicio de la ventana.
-  for (let minutes = Math.max(to, from); minutes + task.durationMin <= 23 * 60; minutes += 15) {
+  for (let minutes = Math.max(to, from); minutes + task.durationMin <= Math.min(23 * 60, scienceLimit); minutes += 15) {
     if (fits(minutes)) return at(minutes)
   }
   return at(prefer ?? from)
