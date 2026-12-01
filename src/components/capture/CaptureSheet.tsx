@@ -128,6 +128,12 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const [editNote, setEditNote] = useState<string | null>(null)
   /** Cada vez que la hoja muestra una propuesta nueva (para que Aura la diga una vez). */
   const [reviewTick, setReviewTick] = useState(0)
+  /** Haiku está revisando lo que ya se muestra (lo de las reglas). */
+  const [reviewing, setReviewing] = useState(false)
+  // Lo último que se mostró y lo que hay ahora: si la persona ya lo cambió, la revisión no lo pisa.
+  const presented = useRef<Draft[] | null>(null)
+  const draftsRef = useRef<Draft[]>([])
+  draftsRef.current = drafts
   const editSession = useRef<SpeechSession | null>(null)
   const editTimers = useRef<number[]>([])
 
@@ -140,6 +146,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     setAnalysis(null)
     setOutcome(null)
     setLastPhrase('')
+    setReviewing(false)
     aiController.current?.abort()
     setAdjusting(false)
     setVoiceError(null)
@@ -257,11 +264,34 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       resources: deps.state.resources,
       answeringClarification: Boolean(clarification),
     })
+    setReviewing(false)
+    // Lo que las reglas entendieron se ve al instante y Haiku lo revisa mientras (título, día,
+    // hora, duración). Si lo corrige, la propuesta se cambia, salvo que ya la hayas tocado.
+    if (decision.kind === 'capture' && decision.review) {
+      present(await routeCapture(phrase, deps, { clarification, localOnly: true }), fromVoice, clarification?.original ?? phrase)
+      const shown = presented.current
+      setReviewing(true)
+      const reviewed = await routeCapture(phrase, deps, { clarification })
+      if (id !== runId.current) return
+      setReviewing(false)
+      if (reviewed.usedAI && draftsRef.current === shown) present(reviewed, fromVoice, clarification?.original ?? phrase, { quiet: true })
+      return
+    }
     if (needsAI(decision)) setStage('revisando')
     const routed = await routeCapture(phrase, deps, { clarification })
     if (id !== runId.current) return
+    present(routed, fromVoice, clarification?.original ?? phrase)
+  }
+
+  /** Muestra la propuesta: planea las tareas entendidas y las deja listas para confirmar. */
+  const present = (
+    routed: CaptureOutcome,
+    fromVoice: boolean,
+    said: string,
+    { quiet = false }: { quiet?: boolean } = {},
+  ) => {
     setOutcome(routed)
-    setLastPhrase(clarification?.original ?? phrase)
+    setLastPhrase(said)
     const analyzed = routed.analysis
     setAnalysis(analyzed)
     // Lo largo (estudiar 6 horas) va en sesiones repartidas antes de la fecha límite.
@@ -318,7 +348,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       conflicts: [...regular.conflicts, ...reasons.conflicts],
     }
 
-    setDrafts(
+    const next: Draft[] =
       parsed.map((item) => {
         const placement = result.placements.find((entry) => entry.taskId === item.id)
         const conflict = result.conflicts.find((entry) => entry.taskId === item.id)
@@ -343,9 +373,13 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
           review: routed.review[item.id],
           ...extrasOf(item),
         }
-      }),
-    )
+      })
+    presented.current = next
+    draftsRef.current = next
+    setDrafts(next)
     setPhase('revision')
+    // La corrección de Haiku cambia la propuesta sin volver a presentarla en voz alta.
+    if (quiet) return
     setEditStatus('idle')
     setReviewTick((tick) => tick + 1)
   }
@@ -973,8 +1007,14 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
           <div className="flex flex-col gap-3">
             {outcome && (
               <div className="flex flex-wrap items-center gap-2">
-                <AIBadge kind={outcome.badge} />
-                {outcome.model && <Chip>{outcome.model === 'claude-sonnet-5-5' ? 'Sonnet' : 'Haiku'}</Chip>}
+                {reviewing ? (
+                  <p role="status" className="text-aux text-muted">
+                    Aura lo está revisando…
+                  </p>
+                ) : (
+                  <AIBadge kind={outcome.badge} />
+                )}
+                {!reviewing && outcome.model && <Chip>{outcome.model === 'claude-sonnet-5-5' ? 'Sonnet' : 'Haiku'}</Chip>}
               </div>
             )}
             {quotaOut && (

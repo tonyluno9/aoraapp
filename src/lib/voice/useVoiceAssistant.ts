@@ -4,7 +4,8 @@ import { useAppStore } from '@/store/useAppStore'
 import { useUIStore } from '@/store/useUIStore'
 import { useVoiceStore } from '@/store/useVoiceStore'
 import { speechSupported } from '@/lib/speech'
-import { extractWake, foldSpeech, parseVoiceCommands, type VoiceIntent } from './commands'
+import { extractWake, foldSpeech, parseVoiceCommands, withAIReview, type VoiceIntent } from './commands'
+import { CLOUD_ENABLED } from '../cloud/mode'
 import { startMicLevel } from './level'
 import { canListenLocally, startListener } from './listener'
 import { matchChoice, rememberTask, rememberUndo, resolveTask, runUndo, tasksToClear } from './actions'
@@ -574,7 +575,11 @@ export function useVoiceAssistant(): void {
     if (controller.signal.aborted) return
     thinking.current = null
     if (!outcome.ok) {
-      // Sin IA (modo local, sin internet, sin cuota): lo de siempre, y si hubo aviso, se dice.
+      // Sin IA (modo local, sin internet, sin cuota): lo que entendieron las reglas.
+      if (intent.fallbacks) {
+        actOn(intent.fallbacks)
+        return
+      }
       const local = run(intent.fallback)
       say(local ? local.text : null, local ? { undo: local.undo, spoken: local.spoken } : {})
       return
@@ -628,6 +633,12 @@ export function useVoiceAssistant(): void {
         return
       }
     }
+    // Haiku solo revisaba una orden de las reglas y no la tradujo a nada que la app sepa hacer:
+    // se hace lo que entendieron las reglas.
+    if (intent.fallbacks && kind === 'comando') {
+      actOn(intent.fallbacks)
+      return
+    }
     // Una respuesta de Haiku sobre tu día, tus pendientes o tu semana también abre donde se ve.
     if (kind === 'respuesta') {
       const to = routeForQuestion(intent.text)
@@ -652,7 +663,8 @@ export function useVoiceAssistant(): void {
         return
       }
     }
-    actOn(parseVoiceCommands(text))
+    // Lo que cambia tareas lo revisa Haiku antes de hacerlo (sin IA, las reglas).
+    actOn(withAIReview(parseVoiceCommands(text), text, CLOUD_ENABLED))
   }
 
   /** Hace los pedidos en orden; la captura (abre la hoja) va al final. Dice todo junto. */

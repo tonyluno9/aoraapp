@@ -126,6 +126,17 @@ Ahí está la ventaja de AORA.
   - lo que se hizo desde un aviso.
 - **Pantalla Aura** (`/aura`): el nivel de avisos, las propuestas, "Lo que planea" (los avisos de las próximas horas, la revisión diaria de metas y el repaso de la madrugada) y "Lo que hizo", por día. "¿Qué hiciste?" la abre.
 
+## 3e. Haiku revisa todo lo que cambia tareas (1 dic 2026)
+
+Como Muse, un modelo revisa cada orden: las reglas entienden rápido, pero les cuesta darle coherencia a las tareas (un caso real fue "agrega una tarea que sea checar…", que se guardó como "Sea checar…").
+
+- **Tareas nuevas.** Se ven al instante con lo de las reglas y Haiku (`interpret`) las corrige en la hoja.
+- **Órdenes que cambian tareas.** Van a Haiku (`aura`), que las devuelve con el título exacto de la agenda.
+- **Sin IA,** las reglas de siempre, sin avisos.
+- **Costo con el uso real medido:** ~US$0.0005 por tarea y ~US$0.0003 por orden. Con 20 comandos al día son ~US$0.30 al mes por persona.
+
+Ver docs/04 §2.
+
 ## 4. Orden propuesto
 
 | Fase | Qué | Costo aprox. por persona activa |

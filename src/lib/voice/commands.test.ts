@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { extractWake, isAgendaOrder, parseVoiceCommand } from './commands'
+import { extractWake, isAgendaOrder, parseVoiceCommand, parseVoiceCommands, withAIReview } from './commands'
 
 // Domingo 29 de noviembre de 2026, 18:00.
 const NOW = new Date(2026, 10, 29, 18, 0)
@@ -224,5 +224,27 @@ describe('una orden nunca se anota como tarea', () => {
     expect(isAgendaOrder('pasar por las tortillas')).toBe(false)
     expect(isAgendaOrder('pasa por las tortillas')).toBe(false)
     expect(isAgendaOrder('examen de cálculo el jueves')).toBe(false)
+  })
+})
+
+describe('Haiku revisa lo que cambia tareas (como Muse)', () => {
+  const review = (said: string, ai = true) => withAIReview(parseVoiceCommands(said, NOW), said, ai)
+
+  it('mover, borrar, renombrar o acomodar pasa por Haiku, con lo de las reglas de respaldo', () => {
+    for (const said of ['mueve el gimnasio al jueves a las 6', 'borra comprar pan', 'acomoda mi día', 'renombra junta a junta con Ana']) {
+      const [intent] = review(said)
+      expect(intent, said).toMatchObject({ kind: 'ai', text: said })
+      expect(intent.kind === 'ai' && intent.fallbacks?.length, said).toBeTruthy()
+    }
+  })
+
+  it('sin IA se hace lo de las reglas tal cual', () => {
+    expect(review('mueve el gimnasio al jueves a las 6', false)).toEqual(parseVoiceCommands('mueve el gimnasio al jueves a las 6', NOW))
+  })
+
+  it('lo instantáneo no espera a Haiku: pantallas, colores, deshacer y tareas nuevas', () => {
+    for (const said of ['abre mi semana', 'modo noche', 'deshaz', 'agrega una tarea que sea checar stand clickers']) {
+      expect(review(said)[0]?.kind, said).not.toBe('ai')
+    }
   })
 })

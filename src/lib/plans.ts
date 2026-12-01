@@ -14,12 +14,12 @@ export interface BucketLimit {
 
 export const PLAN_LIMITS: Record<PlanId, Record<QuotaBucket, BucketLimit>> = {
   gratis: {
-    frase: { limit: 3, period: 'día' },
+    frase: { limit: 40, period: 'día' },
     replan: { limit: 2, period: 'semana' },
     maps: { limit: 10, period: 'mes' },
   },
   pro: {
-    frase: { limit: 60, period: 'día' },
+    frase: { limit: 150, period: 'día' },
     replan: { limit: 10, period: 'día' },
     maps: { limit: 150, period: 'mes' },
   },

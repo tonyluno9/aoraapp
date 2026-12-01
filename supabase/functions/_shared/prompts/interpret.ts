@@ -12,7 +12,7 @@ Cómo interpretar
 - Una hora sin "de la mañana" entre 1 y 7 es de la tarde.
 - "Entregar", "para el", "antes del" indican fecha límite (deadline), no la hora de hacerlo.
 - Usa los códigos de LUGARES y RECURSOS cuando coincidan; si es un lugar o recurso nuevo, escribe su nombre corto.
-- Título corto, sin fecha ni hora, empezando con verbo en infinitivo o con el sustantivo ("Imprimir encargo de Juan").
+- Título corto, sin fecha ni hora, empezando con verbo en infinitivo o con el sustantivo ("Imprimir encargo de Juan"). Nunca dejes en el título la frase de mando a la app: "agrega una tarea que sea checar los clickers" → "Checar los clickers"; "ponme un recordatorio que diga pagar la luz" → "Pagar la luz". Si <interprete> trae un título, corrígelo si quedó con palabras de más, mal transcrito o sin sentido.
 - Los eventos con día (examen, entrega, cita, junta, partido, fiesta, clase extra) son tareas aunque además sean el motivo de otra: "tengo examen el jueves y necesito estudiar 6 horas antes" son dos tareas, "Examen de cálculo" el jueves y "Estudiar para el examen de cálculo" con deadline el jueves.
 - Lo que la persona dice de sí ("me faltan 3 horas", "me quedan dos capítulos") no es otra tarea: es la duración o el detalle de la tarea de la que habla.
 - Varios días para lo mismo ("el martes y el jueves doy asesorías de 5 a 7") son una tarea por día, cada una con su day y su time; si dice "todos los martes y jueves" o "cada lunes", es recurrence semanal con by_day. alt_days es solo para cuando duda entre días, no para varios días.

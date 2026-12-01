@@ -28,7 +28,7 @@ insert into public.plan_quotas (plan_id, action, period, limit_count, cost_cap_u
   ('anonimo', 'all',            'mes',    null, 0.03),
 
   -- Gratis (docs/07 §1 y §12.2).
-  ('gratis', 'frase',          'dia',    3,    null),
+  ('gratis', 'frase',          'dia',    40,   null),
   ('gratis', 'replan',         'semana', 2,    null),
   ('gratis', 'analyze_day',    'dia',    0,    null),
   ('gratis', 'escalation',     'mes',    2,    null),
@@ -39,12 +39,12 @@ insert into public.plan_quotas (plan_id, action, period, limit_count, cost_cap_u
   ('gratis', 'voz',            'minuto', 6, null),
   ('gratis', 'horario',        'dia',    3, null),
   ('gratis', 'horario',        'minuto', 2, null),
-  ('gratis', 'all',            'minuto', 6,    null),
-  ('gratis', 'all',            'mes',    null, 0.10),
+  ('gratis', 'all',            'minuto', 10,   null),
+  ('gratis', 'all',            'mes',    null, 0.40),
 
   -- Pro (uso justo). Donde 04 y 07 dan límites distintos se aplican los dos:
   -- replan 10 al día y 70 a la semana; escalamiento 3 al día y 30 al mes.
-  ('pro', 'frase',          'dia',    60,   null),
+  ('pro', 'frase',          'dia',    150,  null),
   ('pro', 'replan',         'dia',    10,   null),
   ('pro', 'replan',         'semana', 70,   null),
   ('pro', 'analyze_day',    'dia',    5,    null),
@@ -57,7 +57,7 @@ insert into public.plan_quotas (plan_id, action, period, limit_count, cost_cap_u
   ('pro', 'voz',            'minuto', 12, null),
   ('pro', 'horario',        'dia',    10, null),
   ('pro', 'horario',        'minuto', 3, null),
-  ('pro', 'all',            'minuto', 12,   null),
+  ('pro', 'all',            'minuto', 20,   null),
   ('pro', 'all',            'mes',    null, 2.50)
 on conflict (plan_id, action, period) do update
   set limit_count = excluded.limit_count, cost_cap_usd = excluded.cost_cap_usd;

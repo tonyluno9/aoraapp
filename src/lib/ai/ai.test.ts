@@ -167,16 +167,25 @@ describe('enrutador: sin IA, con IA o bloqueado', () => {
       ['Mueve lo del trabajo para después de comer y deja libre el viernes', 'replan'],
       ['¿Me cabe el cine el jueves?', null],
       ['¿Me da tiempo de ir al súper y a casa de mi abuela antes de la cena del sábado?', 'ask'],
-      ['Tengo que escribir un ensayo sobre la Revolución Mexicana para el viernes', null],
+      ['Tengo que escribir un ensayo sobre la Revolución Mexicana para el viernes', 'interpret'],
     ]
     for (const [text, action] of expected) expect(needsAI(route(text)), text).toBe(action)
+  })
+
+  it('una tarea que las reglas ya entendieron también la revisa Haiku, en silencio', () => {
+    // Pedido del dueño (como Muse): Haiku revisa toda tarea nueva; lo de las reglas se ve al instante.
+    for (const text of ['Llamar a mi mamá el sábado a las 10', 'Tengo que escribir un ensayo sobre la Revolución Mexicana para el viernes']) {
+      expect(route(text), text).toMatchObject({ kind: 'capture', ai: 'interpret', review: true })
+    }
+    // Solo un dato del perfil (sin tareas): nada que revisar.
+    expect(needsAI(route('Mi coche está en el mecánico hasta el jueves'))).toBeNull()
   })
 
   it('varias tareas en una frase siempre pasan por Haiku', () => {
     expect(needsAI(route('Comprar leche mañana a las 5 y llamar a mi mamá el sábado a las 10'))).toBe('interpret')
     expect(needsAI(route('Hacer videos para tiktok. Hacer los pedidos de tik tok. Entrar mi reporte'))).toBe('interpret')
-    // Una sola tarea clara sigue sin IA.
-    expect(needsAI(route('Tengo que escribir un ensayo sobre la Revolución Mexicana para el viernes'))).toBeNull()
+    // Una sola tarea clara también (como revisión, sin avisos si no se puede).
+    expect(needsAI(route('Tengo que escribir un ensayo sobre la Revolución Mexicana para el viernes'))).toBe('interpret')
   })
 
   it('bloquea lo ajeno y lo demasiado largo sin llamar a nadie', () => {
@@ -270,6 +279,57 @@ describe('enrutador: sin IA, con IA o bloqueado', () => {
     const request = call.mock.calls[0][0]
     expect(request.action).toBe('interpret')
     expect(request.context.agenda).toMatch(/^HOY 2026-11-30 lun/)
+  })
+
+  describe('revisión de Haiku de una tarea que las reglas ya entendieron', () => {
+    const said = 'Tengo que escribir un ensayo sobre la Revolución Mexicana para el viernes'
+    const deps = (call: unknown, aiAvailable = true) => {
+      const current = state()
+      return { state: current, now: NOW, planContext: planContext(current), aiAvailable, call: call as typeof callAI }
+    }
+
+    it('la vista previa (solo reglas) no llama a nadie', async () => {
+      const call = vi.fn()
+      const outcome = await routeCapture(said, deps(call), { localOnly: true })
+      expect(call).not.toHaveBeenCalled()
+      expect(outcome.analysis.tasks[0].title).toBe('Escribir un ensayo sobre la Revolución Mexicana')
+    })
+
+    it('sin IA o si falla, se queda lo de las reglas sin avisos', async () => {
+      const local = await routeCapture(said, deps(vi.fn(), false))
+      expect(local).toMatchObject({ badge: 'sin_ia', notice: null, failure: null })
+      const failing = vi.fn().mockResolvedValue({ ok: false, error: 'network', message_es: 'Sin conexión' })
+      const failed = await routeCapture(said, deps(failing))
+      expect(failing).toHaveBeenCalledOnce()
+      expect(failed).toMatchObject({ badge: 'sin_ia', notice: null })
+      expect(failed.analysis.tasks).toHaveLength(1)
+    })
+
+    it('si Haiku corrige el título, se usa lo suyo (sin preguntar nada)', async () => {
+      const result: InterpretResult = {
+        tasks: [
+          {
+            title: 'Escribir ensayo de la Revolución Mexicana', category: 'escuela', priority: 'media', duration_min: 120, duration_estimated: true,
+            day: null, time: null, deadline: '2026-12-04', alt_days: [], place: null, attendance: 'presente',
+            resource: null, setup_min: null, teardown_min: null, after_index: null, steps: [], recurrence: null,
+          },
+        ],
+        constraints: [],
+        clarification: '¿Cuántas cuartillas?',
+        clarification_options: ['2', '5'],
+        needs_escalation: false,
+        off_topic: false,
+      }
+      const call = vi.fn().mockResolvedValue({
+        ok: true, action: 'interpret', model: 'claude-haiku-5-5', cached: false, escalated: false, result,
+        usage: { input_tokens: 900, output_tokens: 200, cost_usd: 0.0002 },
+        quota: { bucket: 'frase', remaining: 30, resets_at: new Date(2026, 11, 1).toISOString() },
+      })
+      const outcome = await routeCapture(said, deps(call))
+      expect(outcome.badge).toBe('con_ia')
+      expect(outcome.analysis.tasks[0].title).toBe('Escribir ensayo de la Revolución Mexicana')
+      expect(outcome.clarification).toBeNull()
+    })
   })
 })
 

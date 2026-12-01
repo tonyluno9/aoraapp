@@ -84,7 +84,13 @@ export type VoiceIntent =
    * Las reglas no lo entendieron: se le pregunta a Haiku (src/lib/voice/auraAI.ts). Si la IA no
    * está disponible (sin internet, sin cuota, modo local), se hace `fallback`.
    */
-  | { kind: 'ai'; text: string; fallback: VoiceIntent }
+  | {
+      kind: 'ai'
+      text: string
+      fallback: VoiceIntent
+      /** Lo que entendieron las reglas cuando Haiku solo lo revisa: sin IA se hace esto. */
+      fallbacks?: VoiceIntent[]
+    }
   /** "No entendí, pero puedo…": cuando ni las reglas ni la IA pueden. */
   | { kind: 'unknown' }
   | { kind: 'ask'; text: string }
@@ -952,4 +958,26 @@ function dayTarget(target: string, now: Date): VoiceIntent | null {
     if (found) return at(found.date, `Así va el ${weekday[1].replace('miercoles', 'miércoles').replace('sabado', 'sábado')}`)
   }
   return null
+}
+
+/**
+ * Lo que cambia tareas (mover, borrar, renombrar, acomodar, metas…) lo revisa Haiku antes de
+ * hacerlo, como Muse: las reglas a veces toman la tarea o el día equivocado. Haiku lo traduce a
+ * órdenes exactas con la agenda a la vista; sin IA (modo local, sin red, sin cuota) se hace lo
+ * que entendieron las reglas. Lo instantáneo (pantallas, colores, deshacer, preguntas) no pasa.
+ */
+const REVIEWED_KINDS = new Set<VoiceIntent['kind']>([
+  'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift',
+  'move-day', 'tidy-day', 'day-change', 'goal',
+])
+
+export function withAIReview(intents: VoiceIntent[], text: string, aiAvailable: boolean): VoiceIntent[] {
+  if (!aiAvailable) return intents
+  if (!intents.some((intent) => REVIEWED_KINDS.has(intent.kind))) return intents
+  // Lo que ya va a Haiku o espera respuesta de la persona no se toca.
+  // Lo que ya va a Haiku o espera respuesta de la persona no se toca. Una orden junto con algo
+  // nuevo que anotar ("mueve el gym al jueves y anota comprar pan") tampoco: Haiku devuelve una
+  // sola cosa y se perdería la otra; la tarea nueva la revisa Haiku en la hoja de captura.
+  if (intents.some((intent) => intent.kind === 'ai' || intent.kind === 'clarify' || intent.kind === 'capture')) return intents
+  return [{ kind: 'ai', text, fallback: { kind: 'unknown' }, fallbacks: intents }]
 }

@@ -54,6 +54,12 @@ export type RouteDecision =
       outcome: ParseOutcome | null
       /** null = sin IA. */
       ai: null | 'interpret' | 'estimate' | 'profile_update'
+      /**
+       * Las reglas ya lo entendieron y Haiku solo lo revisa (título, día, hora, duración): se
+       * muestra lo de las reglas al instante y, si Haiku no puede (sin red, sin cuota, modo
+       * local), se queda así sin avisos. Ver docs/04 §2.
+       */
+      review?: boolean
     }
 
 export interface DecideOptions {
@@ -62,6 +68,8 @@ export interface DecideOptions {
   resources?: Resource[]
   answeringClarification?: boolean
   learnedDurations?: Record<string, number>
+  /** Lo que se resuelve con reglas no pasa por la revisión de Haiku (vista previa al instante). */
+  localOnly?: boolean
 }
 
 export function decideRoute(text: string, options: DecideOptions = {}): RouteDecision {
@@ -103,7 +111,14 @@ export function decideRoute(text: string, options: DecideOptions = {}): RouteDec
   // parte mal o cambia palabras ("entrar mi reporte", "junta" → "justa"), y una tarea sola el
   // intérprete la saca bien, pero varias no. Cuesta poco; sin IA queda el resultado local.
   if (outcome.tasks.length >= 2) return { kind: 'capture', profile, outcome, ai: 'interpret' }
-  if (resolvesLocally(outcome)) return { kind: 'capture', profile, outcome, ai: null }
+  // Una sola tarea que las reglas entendieron también la revisa Haiku (pedido del dueño, como
+  // Muse): las reglas se quedan con frases como "agrega una tarea que sea…" en el título o
+  // le dan otro sentido. Se ve al instante lo de las reglas y Haiku lo corrige si hace falta.
+  // Sin tareas (solo un dato del perfil que las reglas ya entendieron) no hay nada que revisar.
+  if (resolvesLocally(outcome)) {
+    const review = !options.localOnly && outcome.tasks.length > 0
+    return { kind: 'capture', profile, outcome, ai: review ? 'interpret' : null, ...(review ? { review } : {}) }
+  }
   return { kind: 'capture', profile, outcome, ai: onlyDurationDoubt(outcome) ? 'estimate' : 'interpret' }
 }
 
@@ -249,6 +264,8 @@ function localCapture(decision: Extract<RouteDecision, { kind: 'capture' }>): Pi
 export interface CaptureOptions {
   /** Respuesta a una aclaración de la IA: se manda junto con la frase original. */
   clarification?: { question: string; answer: string; original: string }
+  /** Solo las reglas: la vista previa que se ve mientras Haiku revisa. */
+  localOnly?: boolean
 }
 
 const WEEKDAY_NAME = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
@@ -272,6 +289,7 @@ export async function routeCapture(text: string, deps: RouterDeps, options: Capt
     places: deps.state.places,
     resources: deps.state.resources,
     answeringClarification: answering,
+    localOnly: options.localOnly,
   })
 
   const base: CaptureOutcome = {
@@ -304,6 +322,8 @@ export async function routeCapture(text: string, deps: RouterDeps, options: Capt
   if (!action) return { ...base, ...local }
 
   const unavailable = precheck(action, deps)
+  // Si solo era revisar lo que las reglas ya entendieron, sin Haiku se queda así, sin avisos.
+  if (unavailable && decision.review) return { ...base, ...local }
   if (unavailable) {
     return { ...base, ...local, badge: 'revisar', notice: unavailable.message_es, failure: unavailable }
   }
@@ -383,6 +403,7 @@ export async function routeCapture(text: string, deps: RouterDeps, options: Capt
     { signal: deps.signal },
   )
   const quota = remember('interpret', response)
+  if (!response.ok && decision.review) return { ...base, ...local, quota }
   if (!response.ok) {
     if (response.error === 'off_topic') {
       return { ...base, blocked: { reason: 'off_topic', message: response.message_es }, failure: response }
@@ -396,6 +417,12 @@ export async function routeCapture(text: string, deps: RouterDeps, options: Capt
     codes: agenda,
     raw: text,
   })
+  // Una revisión que no trae tareas (se fue de tema o solo pregunta algo) deja lo que entendieron
+  // las reglas: ya eran claras, así que no se le pregunta nada a la persona.
+  if (decision.review && (converted.offTopic || converted.tasks.length === 0)) {
+    return { ...base, ...local, quota, model: response.model, usedAI: true }
+  }
+  if (decision.review) converted.clarification = null
   if (converted.offTopic) {
     return { ...base, blocked: { reason: 'off_topic', message: AI_ERROR_MESSAGES.off_topic }, quota, usedAI: true }
   }
