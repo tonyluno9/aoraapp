@@ -32,7 +32,7 @@ describe('crear una meta de lo que se dice', () => {
   })
 
   it('por voz es una meta, no una tarea; "¿cómo voy con mis metas?" la consulta', () => {
-    for (const phrase of ['quiero ir al gym 3 veces por semana', 'mi meta es leer 20 minutos diario', 'meta: aprobar cálculo para el 12 de diciembre', 'quiero aprender inglés']) {
+    for (const phrase of ['quiero correr 3 veces por semana', 'mi meta es leer 20 minutos diario', 'meta: aprobar cálculo para el 12 de diciembre', 'quiero aprender inglés']) {
       expect(parseVoiceCommand(phrase, NOW), phrase).toMatchObject({ kind: 'goal' })
     }
     expect(parseVoiceCommand('¿cómo voy con mis metas?', NOW)).toEqual({ kind: 'goals' })

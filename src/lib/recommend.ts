@@ -3,6 +3,7 @@ import { addDays, startOfDay } from './dates'
 import { analyzePhrase, hasExplicitDuration } from './parser'
 import { findPresenceClash } from './scheduler'
 import { IDEAL_START, SCIENCE_RULES, activityKind, applyScienceDefaults, bedtimeBufferMin, bedtimeOfNight } from './science'
+import { MEAL_TITLE } from './presets'
 
 /**
  * "Recomiéndame una hora para ir al gimnasio", "¿a qué hora me conviene correr el martes y el
@@ -31,16 +32,35 @@ interface State {
 
 const STEP = 15
 
+/** Reglas de un preset (docs/19) que mandan sobre las de la ciencia por título. */
+interface Rules {
+  bedBufferMin?: number
+  afterMealMin?: number
+  durationMin?: number
+  /** Hora ideal (minutos del día): "en la mañana" → 7:00. */
+  ideal?: number
+}
+
 /** Las horas de inicio que caben ese día (sin chocar y respetando la ciencia del sueño). */
-function feasibleStarts(day: Date, task: Task, state: State, now: Date): number[] {
+function feasibleStarts(day: Date, task: Task, state: State, now: Date, rules: Rules = {}): number[] {
   const others = state.tasks.filter((other) => other.status !== 'completada')
-  const buffer = bedtimeBufferMin(task)
+  const buffer = rules.bedBufferMin ?? bedtimeBufferMin(task)
+  // "2 h después de comer" (docs/19): las comidas de ese día apartan lo que sigue.
+  const meals = rules.afterMealMin
+    ? others
+        .filter((other) => other.scheduledAt && MEAL_TITLE.test(other.title) && startOfDay(new Date(other.scheduledAt)).getTime() === startOfDay(day).getTime())
+        .map((other) => {
+          const at = new Date(other.scheduledAt as string)
+          return at.getHours() * 60 + at.getMinutes() + other.durationMin
+        })
+    : []
   const latestEnd = Math.min(state.availability.endMin ?? 22 * 60, buffer ? bedtimeOfNight(state.profile.bedtimeMin) - buffer : 24 * 60)
   const isToday = startOfDay(day).getTime() === startOfDay(now).getTime()
   const earliest = Math.max(state.availability.startMin ?? 7 * 60, state.profile.wakeMin + 30, isToday ? Math.ceil((now.getHours() * 60 + now.getMinutes() + 30) / STEP) * STEP : 0)
   const out: number[] = []
   for (let minutes = Math.ceil(earliest / STEP) * STEP; minutes + task.durationMin <= latestEnd; minutes += STEP) {
     const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(minutes / 60), minutes % 60)
+    if (meals.some((end) => minutes >= end - 30 && minutes < end + (rules.afterMealMin ?? 0))) continue
     const clash = findPresenceClash({ scheduledAt: at.toISOString(), durationMin: task.durationMin, attendance: task.attendance }, others, state.availability)
     if (!clash) out.push(minutes)
   }
@@ -54,7 +74,7 @@ function spreadDays<T>(items: T[], count: number): T[] {
 
 export function recommendSlots(
   activity: string,
-  options: { days?: number[]; count?: number },
+  options: { days?: number[]; count?: number } & Rules,
   state: State,
   now: Date = new Date(),
 ): Recommendation | null {
@@ -62,15 +82,15 @@ export function recommendSlots(
   if (!parsed) return null
   const [base] = applyScienceDefaults([parsed], hasExplicitDuration)
   const kind = activityKind(base)
-  const sport = kind === 'ejercicio_intenso' || kind === 'ejercicio_suave'
+  const sport = kind === 'ejercicio_pesado' || kind === 'ejercicio_intenso' || kind === 'ejercicio_suave'
   const category = sport ? 'deporte' : base.category
   // Sin duración dicha, el ejercicio es de una hora.
-  const durationMin = sport && !hasExplicitDuration(base.raw) ? 60 : base.durationMin
+  const durationMin = options.durationMin ?? (sport && !hasExplicitDuration(base.raw) ? 60 : base.durationMin)
   const task: Task = {
     id: 'recomendacion', title: base.title, category, priority: 'media', status: 'pendiente', durationMin,
     scheduledAt: null, deadline: null, locked: false, source: 'voz',
   }
-  const ideal = (kind && IDEAL_START[kind]) ?? state.profile.preferredWindows[category]?.startMin ?? null
+  const ideal = options.ideal ?? (kind && IDEAL_START[kind]) ?? state.profile.preferredWindows[category]?.startMin ?? null
 
   // Los próximos 7 días; si dijo días, el siguiente de cada uno que tenga hueco (si hoy martes ya
   // no cabe, el martes que viene).
@@ -79,7 +99,7 @@ export function recommendSlots(
   for (let offset = 0; offset < (options.days?.length ? 14 : 7); offset += 1) {
     const day = addDays(startOfDay(now), offset)
     if (options.days?.length && (!options.days.includes(day.getDay()) || taken.has(day.getDay()))) continue
-    const starts = feasibleStarts(day, task, state, now)
+    const starts = feasibleStarts(day, task, state, now, options)
     if (!starts.length) continue
     candidates.push({ day, starts })
     taken.add(day.getDay())
@@ -106,11 +126,14 @@ export function recommendSlots(
   const same = chosen.every((item) => item.starts.includes(best))
 
   const reasons: string[] = []
-  if (kind && SCIENCE_RULES[kind].enforce && bedtimeBufferMin(task) > 0) {
-    reasons.push(`termina ${SCIENCE_RULES[kind].bufferMin / 60} h o más antes de dormir`)
-  }
-  if (sport && ideal !== null && Math.abs(best - ideal) <= 90) reasons.push('por la tarde el cuerpo rinde más')
+  const bedBuffer = options.bedBufferMin ?? (kind && SCIENCE_RULES[kind].enforce ? bedtimeBufferMin(task) : 0)
+  if (bedBuffer > 0) reasons.push(`termina ${bedBuffer / 60} h o más antes de dormir`)
+  // "2 h después de comer" solo si tiene comidas en la agenda (si no, no hay de qué apartarse).
+  const meals = state.tasks.some((other) => other.scheduledAt && MEAL_TITLE.test(other.title))
+  if (options.afterMealMin && meals) reasons.push(`${options.afterMealMin / 60} h después de comer`)
+  const afternoon = best >= 15 * 60 && best <= 20 * 60
+  if (sport && afternoon && ideal !== null && Math.abs(best - ideal) <= 90) reasons.push('por la tarde el cuerpo rinde más')
   if (same && slots.length > 1) reasons.push('a la misma hora para que se vuelva rutina')
   reasons.push('no choca con nada de tu agenda')
-  return { title: base.title, category, durationMin, slots, timeMin: same ? best : null, why: reasons.join(', ') }
+  return { title: base.title, category, durationMin, slots, timeMin: same ? best : null, why: reasons.length > 1 ? `${reasons.slice(0, -1).join(', ')} y ${reasons[reasons.length - 1]}` : reasons.join('') }
 }

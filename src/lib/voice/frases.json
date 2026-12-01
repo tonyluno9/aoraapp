@@ -837,6 +837,105 @@
       ],
       "emocion": "happy",
       "velocidad": 1.0
+    },
+    {
+      "id": "gym-hora",
+      "muestra": "[gym-hora]",
+      "dice": [
+        "¡Qué buena decisión! <#0.2#> ¿A qué hora te gustaría ir? <#0.2#> Te recomiendo ir unas dos horas después de comer, y terminar al menos tres horas antes de dormir si vas a entrenar pesado."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "gym-tipo",
+      "muestra": "[gym-tipo]",
+      "dice": [
+        "¿Qué vas a entrenar? <#0.15#> ¿Algo normal, hipertrofia para ganar músculo, fuerza, o cardio?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "gym-dias-normal",
+      "muestra": "[gym-dias-normal]",
+      "dice": [
+        "Para empezar, te recomiendo tres días a la semana, de una hora, de cuerpo completo. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "gym-dias-hipertrofia",
+      "muestra": "[gym-dias-hipertrofia]",
+      "dice": [
+        "Para hipertrofia te recomiendo cuatro días a la semana: dos de torso y dos de pierna. <#0.15#> Así cada músculo trabaja dos veces por semana, que es lo que más lo hace crecer. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "gym-dias-fuerza",
+      "muestra": "[gym-dias-fuerza]",
+      "dice": [
+        "Para fuerza te recomiendo tres días a la semana, con un día de descanso entre cada uno, para que el músculo se recupere. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "gym-dias-cardio",
+      "muestra": "[gym-dias-cardio]",
+      "dice": [
+        "Para cardio te recomiendo cuatro días a la semana, de cuarenta y cinco minutos, alternando ritmo constante e intervalos. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "gym-listo-normal",
+      "muestra": "[gym-listo-normal]",
+      "dice": [
+        "¡Listo! Ya armé tu rutina y la puse en tu semana. <#0.2#> Empieza suave las primeras dos semanas, calienta cinco minutos antes, y ve subiendo el peso poco a poco. <#0.2#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "gym-listo-hipertrofia",
+      "muestra": "[gym-listo-hipertrofia]",
+      "dice": [
+        "¡Listo! Ya armé tu rutina de torso y pierna. <#0.2#> Para ganar músculo, haz de tres a cuatro series por ejercicio, cerca del fallo, come suficiente proteína, y duerme bien: ahí es cuando crece. <#0.2#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "gym-listo-fuerza",
+      "muestra": "[gym-listo-fuerza]",
+      "dice": [
+        "¡Listo! Ya armé tu rutina de fuerza. <#0.2#> Pocas repeticiones con peso alto, descansa de dos a cinco minutos entre series, y cuida la técnica antes que el peso. <#0.2#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "gym-listo-cardio",
+      "muestra": "[gym-listo-cardio]",
+      "dice": [
+        "¡Listo! Ya armé tu rutina de cardio. <#0.2#> La mayor parte a un ritmo en el que todavía puedas hablar, y unos días de intervalos para subir tu condición. <#0.2#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "gym-aviso-tarde",
+      "muestra": "[gym-aviso-tarde]",
+      "dice": [
+        "Ojo: <#0.15#> a esa hora terminas muy cerca de tu hora de dormir. <#0.15#> Te la dejé así, pero si puedes, ve más temprano."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
     }
   ]
 }

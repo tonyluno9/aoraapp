@@ -10,7 +10,7 @@ import type { Task } from './types'
  * moderado en la noche no lo daña e incluso aumenta el sueño profundo.
  */
 
-export type ActivityKind = 'ejercicio_intenso' | 'ejercicio_suave' | 'cena' | 'cafeina' | 'preentreno' | 'alcohol' | 'siesta' | 'mental'
+export type ActivityKind = 'ejercicio_pesado' | 'ejercicio_intenso' | 'ejercicio_suave' | 'cena' | 'cafeina' | 'preentreno' | 'alcohol' | 'siesta' | 'mental'
 
 export interface ScienceRule {
   kind: ActivityKind
@@ -24,6 +24,13 @@ export interface ScienceRule {
 }
 
 export const SCIENCE_RULES: Record<ActivityKind, ScienceRule> = {
+  ejercicio_pesado: {
+    kind: 'ejercicio_pesado',
+    bufferMin: 180,
+    enforce: true,
+    why: 'Lo pesado (pesas, hipertrofia, fuerza, intervalos) termina 3 h antes de dormir: los estudios ven efecto en el sueño a menos de 1–2 h, y AORA deja margen.',
+    source: 'Stutz et al., Sports Medicine 2019; Frimpong et al., Sleep Medicine Reviews 2021 (margen de AORA, docs/19)',
+  },
   ejercicio_intenso: {
     kind: 'ejercicio_intenso',
     bufferMin: 120,
@@ -88,6 +95,7 @@ export const NAP_MAX = 30
 
 /** Hora ideal (minutos del día) para recomendar, cuando hay hueco: el rendimiento físico sube por la tarde. */
 export const IDEAL_START: Partial<Record<ActivityKind, number>> = {
+  ejercicio_pesado: 17 * 60 + 30,
   ejercicio_intenso: 17 * 60 + 30,
   ejercicio_suave: 18 * 60,
   siesta: 14 * 60,
@@ -104,6 +112,10 @@ const PATTERNS: Array<{ kind: ActivityKind; pattern: RegExp }> = [
   { kind: 'alcohol', pattern: /\b(?:chelas?|cervezas?|copas?|tragos?|antro|bar|drinks?|vino|mezcal|tequila|peda|fiesta con alcohol)\b/ },
   { kind: 'siesta', pattern: /\b(?:siesta|dormir un rato|tomar una siesta|power nap|nap)\b/ },
   { kind: 'cena', pattern: /\b(?:cena|cenar|cenita)\b/ },
+  {
+    kind: 'ejercicio_pesado',
+    pattern: /\b(?:pesas|hipertrofia|fuerza [ab]|torso|pierna|crossfit|hiit|intervalos|powerlifting|halterofilia)\b/,
+  },
   { kind: 'ejercicio_suave', pattern: /\b(?:caminar|caminata|yoga|estiramientos?|estirar|pilates|meditar|paseo)\b/ },
   {
     kind: 'ejercicio_intenso',

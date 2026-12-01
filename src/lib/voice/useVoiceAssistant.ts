@@ -12,7 +12,7 @@ import { matchChoice, rememberTask, rememberUndo, resolveTask, runUndo, tasksToC
 import { CAN_DO, OFF_TOPIC, answerFor, answerRoute, routeForQuestion } from './answers'
 import { askAura } from './auraAI'
 import { atMinutes, dayKey, formatDuration, formatRelativeDay, formatTime, startOfDay, toDate } from '@/lib/dates'
-import { speak, stopSpeaking } from './speak'
+import { speak, speakLine, stopSpeaking } from './speak'
 import { isSpeaking } from './speechLevel'
 import { RequestGate, splitWakes } from './wake'
 import { playCue } from '../sounds'
@@ -27,7 +27,11 @@ import { describeGoal, goalProgress, parseGoal } from '../goals'
 import { createGoal } from '../goalEngine'
 import { TRIP_OPTIONS, needsTripMode, placeForActivity, saveTripMode, toPlace, tripSavedLine } from '../trips'
 import { transportIn } from '../placesVoice'
-import type { Place } from '../types'
+import type { Place, Task } from '../types'
+import {
+  AFTER_MEAL_MIN, GYM_TRAINING, WINDOW_IDEAL, gymBedBuffer, gymGoal, gymLateWarning, gymPlace, gymTipLine, nextStep, presetQuestion,
+  type PresetAnswers,
+} from '../presets'
 
 /** Tras «Aura» sin pedido, cuánto espera antes de volver a esperar su nombre. */
 const AWAKE_MS = 8000
@@ -53,14 +57,25 @@ function isQuickRequest(text: string, answeringChoice: boolean): boolean {
 
 /** Cuánto espera la respuesta a una pregunta suya. */
 const CHOICE_MS = 12000
+/** Las preguntas de un preset (docs/19) son más largas: más tiempo para leer y contestar. */
+const PRESET_CHOICE_MS = 40000
 const FEEDBACK_MS = 2600
 /** Tras borrar, la pastilla con Deshacer se queda más. */
 const UNDO_MS = 8000
 /** Pedidos que cambian algo: van a "Lo que hizo Aura" (las metas las anota el motor). */
 const CHANGES = new Set<VoiceIntent['kind']>([
   'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift', 'undo',
-  'move-day', 'tidy-day', 'day-change', 'replan', 'theme', 'voice-replies', 'nudges',
+  'move-day', 'tidy-day', 'day-change', 'replan', 'theme', 'voice-replies', 'nudges', 'preset',
 ])
+
+/** "el martes a las 18:00, el jueves a las 18:00 y 2 más". */
+function sessionsList(tasks: Task[]): string {
+  const sessions = tasks
+    .slice(0, 3)
+    .map((task) => `${toDate(task.scheduledAt as string).toLocaleDateString('es-MX', { weekday: 'long' })} a las ${formatTime(task.scheduledAt as string)}`)
+  if (tasks.length > 3) return `${sessions.join(', ')} y ${tasks.length - 3} más`
+  return sessions.length > 1 ? `${sessions.slice(0, -1).join(', ')} y ${sessions[sessions.length - 1]}` : (sessions[0] ?? '')
+}
 
 function usePageVisible(): boolean {
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState === 'visible')
@@ -99,7 +114,7 @@ export function useVoiceAssistant(): void {
   const voice = useVoiceStore.getState
 
   /** Lo muestra en la pastilla y, si la persona quiere, lo dice en voz alta. */
-  const say = (message: string | null, options: { undo?: boolean; spoken?: string; ms?: number; fallbackLine?: string } = {}) => {
+  const say = (message: string | null, options: { undo?: boolean; spoken?: string; ms?: number; fallbackLine?: string; lines?: string[] } = {}) => {
     window.clearTimeout(feedbackTimer.current)
     voice().setFeedback(message, options.undo)
     if (!message) return
@@ -108,22 +123,41 @@ export function useVoiceAssistant(): void {
     // Las respuestas largas se quedan lo que tarda leerlas; una pregunta, lo que espera respuesta.
     const readMs = options.ms ?? Math.max(options.undo ? UNDO_MS : FEEDBACK_MS, message.length * 65)
     feedbackTimer.current = window.setTimeout(() => voice().setFeedback(null), readMs)
-    if (useAppStore.getState().voiceReplies) speak(options.spoken ?? message, undefined, { fallbackLine: options.fallbackLine })
+    if (!useAppStore.getState().voiceReplies) return
+    // Frases grabadas (presets, docs/19): una tras otra, sin voz generada ni cuota.
+    if (options.lines?.length) {
+      const [first, ...rest] = options.lines
+      const next = (ids: string[]) => (ids.length ? () => speakLine(ids[0], next(ids.slice(1))) : undefined)
+      speakLine(first, next(rest))
+      return
+    }
+    speak(options.spoken ?? message, undefined, { fallbackLine: options.fallbackLine })
   }
 
   // Una pregunta de Aura esperando respuesta ("¿Cambiar la app o anotarlo como tarea?").
-  const pendingChoice = useRef<{ options: Array<{ label: string; intent: VoiceIntent }>; at: number } | null>(null)
+  const pendingChoice = useRef<{
+    options: Array<{ label: string; intent: VoiceIntent }>
+    at: number
+    ms: number
+    /** Respuesta que no es una opción ("a las 7", "lunes y jueves"). */
+    free?: (text: string) => VoiceIntent | null
+  } | null>(null)
 
+  const statusBeforeAwake = useRef<ReturnType<typeof voice>['status'] | null>(null)
   const sleep = () => {
     awakeRef.current = null
     window.clearTimeout(awakeTimer.current)
     voice().setTranscript('')
     if (listeningRef.current) voice().setStatus('esperando')
+    // Sin micrófono (contestó tocando o escribiendo): vuelve al estado de antes, para que se vea
+    // lo que dice Aura en vez de "te escucho".
+    else if (voice().status === 'atento' && statusBeforeAwake.current) voice().setStatus(statusBeforeAwake.current)
   }
 
   /** Atenta a un pedido. `cue`: suena "te escucho" (no tras una pregunta suya, que ya habla). */
   const beAwake = (segment: number | null, cue = true) => {
     if (cue) playCue('escucha')
+    if (voice().status !== 'atento') statusBeforeAwake.current = voice().status
     awakeRef.current = { segment }
     voice().setTranscript('')
     voice().setStatus('atento')
@@ -132,8 +166,8 @@ export function useVoiceAssistant(): void {
   }
 
   /** Deja la pregunta abierta: opciones en la pastilla y el micrófono atento sin decir «Aura». */
-  const holdChoice = (options: Array<{ label: string; intent: VoiceIntent }>) => {
-    pendingChoice.current = { options, at: Date.now() }
+  const holdChoice = (options: Array<{ label: string; intent: VoiceIntent }>, free?: (text: string) => VoiceIntent | null, ms = CHOICE_MS) => {
+    pendingChoice.current = { options, at: Date.now(), free, ms }
     voice().setChoices(options.map((option) => option.label))
     beAwake(null, false)
     window.clearTimeout(awakeTimer.current)
@@ -141,7 +175,7 @@ export function useVoiceAssistant(): void {
       pendingChoice.current = null
       voice().setChoices(null)
       sleep()
-    }, CHOICE_MS)
+    }, ms)
   }
 
   /**
@@ -159,7 +193,56 @@ export function useVoiceAssistant(): void {
   }
 
   /** Hace un pedido y devuelve qué decir (o null si no hay nada que decir). */
-  const run = (intent: VoiceIntent): { text: string; undo?: boolean; spoken?: string; fallbackLine?: string } | null => {
+  /** Termina el preset del gimnasio (docs/19): la meta, la hora, en qué va y el consejo. */
+  const finishGym = (answers: PresetAnswers & Required<Pick<PresetAnswers, 'training' | 'perWeek'>>): Reply => {
+    const store = useAppStore.getState()
+    const now = new Date()
+    const spec = GYM_TRAINING[answers.training]
+    let gym = gymPlace(store.places)
+    const addedPlace = !gym
+    if (!gym) gym = store.addPlace({ name: 'Gimnasio', kind: 'gimnasio', radiusM: 150 })
+    let preferredMin = answers.timeMin
+    let why = ''
+    if (preferredMin === undefined) {
+      const rec = recommendSlots(
+        'ir al gimnasio',
+        {
+          days: answers.days, count: answers.perWeek, durationMin: spec.sessionMin, bedBufferMin: gymBedBuffer(answers.training),
+          afterMealMin: AFTER_MEAL_MIN, ideal: WINDOW_IDEAL[answers.window ?? 'recomienda'],
+        },
+        store,
+        now,
+      )
+      const first = rec ? toDate(rec.slots[0]) : null
+      preferredMin = rec?.timeMin ?? (first ? first.getHours() * 60 + first.getMinutes() : WINDOW_IDEAL[answers.window ?? 'recomienda'])
+      why = rec?.why ?? ''
+    }
+    const warning = answers.timeMin !== undefined ? gymLateWarning(answers.timeMin, answers.training, store.profile) : null
+    const created = createGoal(gymGoal(answers, preferredMin, gym.id))
+    if (answers.mode) void saveTripMode(gym.id, answers.mode)
+    rememberUndo(() => {
+      created.undo()
+      if (addedPlace && gym) useAppStore.getState().removePlace(gym.id)
+      return `Quité tu rutina de ${spec.label.toLowerCase()}`
+    })
+    navigate('/metas')
+    playCue('listo')
+    const hh = `${String(Math.floor(preferredMin / 60)).padStart(2, '0')}:${String(preferredMin % 60).padStart(2, '0')}`
+    const placed = created.plan.tasks.length
+    const parts = [
+      `Listo, tu rutina de ${spec.label.toLowerCase()}: ${answers.perWeek} días a la semana a las ${hh}, ${spec.sessionMin} min (${spec.sessions.map((session) => session.title.replace('Gimnasio · ', '')).join(' y ')}).`,
+      placed ? `Esta semana: ${sessionsList(created.plan.tasks)}.` : 'Esta semana ya no hay huecos; empiezo la que viene.',
+      why ? `Elegí esa hora porque ${why}.` : null,
+      warning,
+      'En cada sesión te dejé qué hacer.',
+      addedPlace ? 'Agregué tu Gimnasio a tus lugares: ponle la dirección en Ajustes → Lugares y te digo a qué hora salir.' : null,
+    ]
+    return { text: parts.filter(Boolean).join(' '), undo: true, lines: warning ? [gymTipLine(answers.training), 'gym-aviso-tarde'] : [gymTipLine(answers.training)] }
+  }
+
+  type Reply = { text: string; undo?: boolean; spoken?: string; fallbackLine?: string; lines?: string[]; hold?: boolean }
+
+  const run = (intent: VoiceIntent): Reply | null => {
     const store = useAppStore.getState()
     const notFound = (query: string): { text: string } | null => {
       const message = query ? `No encontré «${query}». Dime cómo se llama la tarea.` : 'No sé de qué tarea me hablas. Dime su nombre.'
@@ -456,6 +539,26 @@ export function useVoiceAssistant(): void {
           sessionPlace,
         )
       }
+      case 'preset': {
+        // "Quiero empezar a ir al gimnasio" (docs/19): una pregunta a la vez, grabada.
+        const step = nextStep(intent.answers, store.places)
+        if (!step) {
+          const { training, perWeek } = intent.answers
+          if (training && perWeek) return finishGym({ ...intent.answers, training, perWeek })
+          return null
+        }
+        const question = presetQuestion(step, intent.answers)
+        const toIntent = (patch: PresetAnswers): VoiceIntent => ({ kind: 'preset', preset: intent.preset, answers: { ...intent.answers, ...patch } })
+        holdChoice(
+          question.options.map((option) => ({ label: option.label, intent: toIntent(option.patch) })),
+          (text) => {
+            const patch = question.parse(text)
+            return patch ? toIntent(patch) : null
+          },
+          PRESET_CHOICE_MS,
+        )
+        return { text: question.text, lines: [question.line], hold: true }
+      }
       case 'trip-mode': {
         const place = store.places.find((item) => item.id === intent.placeId)
         if (!place) return { text: 'Ya no encuentro ese lugar.' }
@@ -694,7 +797,13 @@ export function useVoiceAssistant(): void {
     recordTurn('tu', text)
     // ¿Contesta una pregunta de Aura? ("la primera", "tarea", "cambiar la app").
     const choice = pendingChoice.current
-    if (choice && Date.now() - choice.at < CHOICE_MS) {
+    if (choice && Date.now() - choice.at < choice.ms) {
+      // Una pregunta de un preset acepta lo que digas además de las opciones ("a las 7").
+      const free = choice.free?.(text)
+      if (free) {
+        actOn([free])
+        return
+      }
       // "¿En qué vas a ir?": "en camión", "en metro", "en Uber" también cuentan.
       const mode = choice.options.every((option) => option.intent.kind === 'trip-mode') ? transportIn(text)[0] : undefined
       const byMode = mode ? choice.options.findIndex((option) => option.intent.kind === 'trip-mode' && option.intent.mode === mode) : -1
@@ -739,7 +848,8 @@ export function useVoiceAssistant(): void {
       undo: replies.some((reply) => reply.undo),
       spoken: replies.map((reply) => reply.spoken ?? reply.text).join('. '),
       fallbackLine: replies.find((reply) => reply.fallbackLine)?.fallbackLine,
-      ...(clarifying ? { ms: CHOICE_MS } : {}),
+      ...(replies.every((reply) => reply.lines?.length) ? { lines: replies.flatMap((reply) => reply.lines ?? []) } : {}),
+      ...(replies.some((reply) => reply.hold) ? { ms: PRESET_CHOICE_MS } : clarifying ? { ms: CHOICE_MS } : {}),
     })
   }
 

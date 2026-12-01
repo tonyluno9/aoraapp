@@ -5,6 +5,7 @@ import { isQuestion } from '../ai/askRules'
 import { REARRANGE_EXISTING, isReplanRequest } from '../ai/replanRules'
 import type { PaletteId } from '../palettes'
 import type { ThemePreference } from '../theme'
+import { detectPreset, type PresetAnswers, type PresetId } from '../presets'
 
 /**
  * Aura, el asistente que escucha siempre (docs/09 §4.4): su nombre la despierta ("Aura,
@@ -69,6 +70,8 @@ export type VoiceIntent =
   | { kind: 'add-sessions'; title: string; category: Category; durationMin: number; slots: string[] }
   /** Respuesta a "¿en qué vas a ir al gimnasio?" (docs/06 §1b). */
   | { kind: 'trip-mode'; placeId: string; mode: TransportModeId }
+  /** "Quiero empezar a ir al gimnasio": la conversación del preset (docs/19), con lo ya contestado. */
+  | { kind: 'preset'; preset: PresetId; answers: PresetAnswers }
   /** "¿Cómo voy con mis metas?". */
   | { kind: 'goals' }
   /** "Avísame menos", "no me avises", "avísame más": qué tanto avisa Aura por su cuenta. */
@@ -220,6 +223,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   // "Agrega a pendientes que…", "pon en mi lista…": se anota (no se abre la pantalla de pendientes).
   // Va la frase entera: el intérprete limpia el título y, sin día, le da hora en esta semana.
   if (LIST_ADD.test(folded)) return { kind: 'capture', text }
+  // "Quiero empezar a ir al gimnasio": Aura pregunta lo que falta y arma la rutina (docs/19).
+  const preset = detectPreset(text)
+  if (preset) return { kind: 'preset', ...preset }
 
   const clear = clearIntent(folded, now)
   if (clear) return clear

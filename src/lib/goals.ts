@@ -3,6 +3,7 @@ import { addDays, dayKey, startOfDay, toDate } from './dates'
 import { analyzePhrase, hasKnownDuration } from './parser'
 import { findPresenceClash, planCaptured, type PlanContext } from './scheduler'
 import { uid } from './id'
+import { presetSession } from './presets'
 
 /**
  * Metas que avanzan solas (docs/17 §3.3), como los planes de Muse pero sobre el calendario:
@@ -134,11 +135,15 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
         unplaced += need
         continue
       }
-      const fresh: Task[] = picks.map((day) => {
+      // Un preset alterna sesiones (Torso, Pierna, Torso…) y deja su detalle en la descripción.
+      const done = goalSessions(goal, existing).length
+      const fresh: Task[] = picks.map((day, index) => {
         const endOfDay = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59)
+        const session = presetSession(goal, done + index)
         return {
           id: uid('task'),
-          title: goal.sessionTitle,
+          title: session?.title ?? goal.sessionTitle,
+          ...(session ? { notes: session.notes } : {}),
           category: goal.category,
           priority: 'media',
           status: 'pendiente',
@@ -159,7 +164,9 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
           const day = picks[index]
           const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor((goal.preferredMin as number) / 60), (goal.preferredMin as number) % 60)
           if (at.getTime() <= now.getTime()) return
-          const clash = findPresenceClash({ scheduledAt: at.toISOString(), durationMin: task.durationMin, attendance: task.attendance }, [...existing, ...fresh.filter((other) => exact.has(other.id)).map((other) => ({ ...other, scheduledAt: exact.get(other.id) as string }))], ctx.availability)
+          // La hora que dijo la persona se respeta fuera de su horario libre (sin encimarse con nada).
+          const availability = goal.fixedTime ? { ...ctx.availability, days: [0, 1, 2, 3, 4, 5, 6], startMin: 0, endMin: 24 * 60 } : ctx.availability
+          const clash = findPresenceClash({ scheduledAt: at.toISOString(), durationMin: task.durationMin, attendance: task.attendance }, [...existing, ...fresh.filter((other) => exact.has(other.id)).map((other) => ({ ...other, scheduledAt: exact.get(other.id) as string }))], availability)
           if (!clash) exact.set(task.id, at.toISOString())
         })
       }

@@ -73,8 +73,12 @@ export interface Goal {
   days?: number[]
   /** Hora que prefiere (minutos del día), la del recomendador: se usa si cabe ese día. */
   preferredMin?: number
+  /** La hora la dijo la persona ("a las 6"): se respeta aunque caiga fuera de su horario libre. */
+  fixedTime?: boolean
   /** Dónde se hace ("tu Gimnasio"): sus sesiones llevan el viaje desde casa. */
   placeId?: string
+  /** Armada por un preset (docs/19): sus sesiones alternan nombre y detalle (Torso / Pierna…). */
+  preset?: { id: 'gimnasio'; training: 'normal' | 'hipertrofia' | 'fuerza' | 'cardio' }
   status: 'activa' | 'pausada' | 'cumplida'
   createdAt: string
 }

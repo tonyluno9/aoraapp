@@ -64,6 +64,12 @@ export function CaptureHero({ className }: { className?: string }) {
 
   const submit = () => {
     const value = text.trim()
+    // Aura espera una respuesta ("¿a qué hora te gustaría ir?"): lo escrito le contesta a ella.
+    if (value && useVoiceStore.getState().choices) {
+      useVoiceStore.getState().handOff(value)
+      setText('')
+      return
+    }
     startCapture(value ? { mode: 'texto', text: value, autorun: true } : { mode: 'texto' })
     setText('')
   }
