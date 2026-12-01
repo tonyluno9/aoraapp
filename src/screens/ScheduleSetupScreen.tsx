@@ -7,6 +7,8 @@ import { useAppStore } from '@/store/useAppStore'
 import { DAY_INITIAL, DAY_NAME, WEEK_DAY_ORDER, formatDuration, minutesToClock } from '@/lib/dates'
 import { dayAvailableMinutes } from '@/lib/capacity'
 import { cn } from '@/lib/cn'
+import { MealsEditor } from '@/components/schedule/MealsEditor'
+import { isMealBlock, mealsOf } from '@/lib/meals'
 import { addDays, startOfDay } from '@/lib/dates'
 
 function clockToMinutes(value: string): number {
@@ -22,6 +24,9 @@ export function ScheduleSetupScreen({ embedded = false }: { embedded?: boolean }
   const setAvailability = useAppStore((state) => state.setAvailability)
   const addFixedBlock = useAppStore((state) => state.addFixedBlock)
   const removeFixedBlock = useAppStore((state) => state.removeFixedBlock)
+  const setMeals = useAppStore((state) => state.setMeals)
+  const profile = useAppStore((state) => state.profile)
+  const savedMeals = mealsOf(availability.fixedBlocks)
   const finishScheduleSetup = useAppStore((state) => state.finishScheduleSetup)
 
   const [label, setLabel] = useState('')
@@ -168,13 +173,32 @@ export function ScheduleSetupScreen({ embedded = false }: { embedded?: boolean }
 
         <section className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
+            <h3 className="text-subtitle text-text">Tus comidas</h3>
+            <p className="text-aux text-muted">
+              {savedMeals.length
+                ? 'No te pongo nada encima y, para entrenar, te recomiendo ir 2 horas después de comer.'
+                : 'Todavía no me dices a qué hora comes. Dímelo para no ponerte nada encima y recomendarte cuándo entrenar.'}
+            </p>
+          </div>
+          <Card className="flex flex-col gap-4">
+            <MealsEditor
+              meals={savedMeals.map((block) => ({ label: block.label, startMin: block.startMin, durationMin: block.endMin - block.startMin }))}
+              wakeMin={profile.wakeMin}
+              bedtimeMin={profile.bedtimeMin}
+              onChange={setMeals}
+            />
+          </Card>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
             <h3 className="text-subtitle text-text">Bloques fijos</h3>
             <p className="text-aux text-muted">
               Clases, turnos, entrenamientos: el tiempo que ya está ocupado.
             </p>
           </div>
 
-          {availability.fixedBlocks.map((block) => (
+          {availability.fixedBlocks.filter((block) => !isMealBlock(block)).map((block) => (
             <Card key={block.id} className="flex items-center gap-4">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <p className="text-body text-text">{block.label}</p>

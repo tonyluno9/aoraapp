@@ -37,6 +37,16 @@ Estado: ✅ hecho · ⏳ siguiente · 💡 idea.
 | Trabajo / proyecto propio / negocio | 💡 | "quiero empezar mi negocio", "quiero avanzar mi proyecto" | ¿Cuántas horas por semana? · ¿Fecha? | Bloques de enfoque (90 min) en tu mejor hora |
 | Casa (limpieza, súper) | 💡 | "quiero tener la casa en orden" | ¿Qué días? | Tareas semanales cortas repartidas |
 
+## Comidas (lo que Aura necesita saber antes)
+
+AORA no puede recomendar a qué hora entrenar sin saber a qué hora comes. Por eso:
+
+- **En la bienvenida** hay un paso "¿A qué hora comes?": cuántas comidas haces (1 a 5) y a qué hora, con horas sugeridas según tu sueño (desayuno media hora después de levantarte, cena 3 h antes de dormir).
+- **Si ya tenías cuenta**, el gimnasio te pregunta "¿a qué hora comes normalmente?" antes de recomendarte la hora (solo si no la sabe y no le diste tú la hora).
+- **En Ajustes → Horario → Tus comidas** las cambias cuando quieras.
+
+Se guardan como bloques fijos de todos los días ("Desayuno", "Comida", "Cena", "Colación"): se ven en el calendario, el motor no te pone nada encima y el recomendador deja 2 h después de comer (o acomoda el entrenamiento antes de la comida si después no cabe, y lo dice). Código: `src/lib/meals.ts`.
+
 ## Gimnasio (hecho)
 
 ### La conversación

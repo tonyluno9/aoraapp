@@ -4,6 +4,7 @@ import { analyzePhrase, hasExplicitDuration } from './parser'
 import { findPresenceClash } from './scheduler'
 import { IDEAL_START, SCIENCE_RULES, activityKind, applyScienceDefaults, bedtimeBufferMin, bedtimeOfNight } from './science'
 import { MEAL_TITLE } from './presets'
+import { mealEndsOn, mealsOf } from './meals'
 
 /**
  * "Recomiéndame una hora para ir al gimnasio", "¿a qué hora me conviene correr el martes y el
@@ -46,13 +47,17 @@ function feasibleStarts(day: Date, task: Task, state: State, now: Date, rules: R
   const others = state.tasks.filter((other) => other.status !== 'completada')
   const buffer = rules.bedBufferMin ?? bedtimeBufferMin(task)
   // "2 h después de comer" (docs/19): las comidas de ese día apartan lo que sigue.
+  // Tus comidas (bloques fijos, docs/19) y las comidas que tengas agendadas como tareas.
   const meals = rules.afterMealMin
-    ? others
-        .filter((other) => other.scheduledAt && MEAL_TITLE.test(other.title) && startOfDay(new Date(other.scheduledAt)).getTime() === startOfDay(day).getTime())
-        .map((other) => {
-          const at = new Date(other.scheduledAt as string)
-          return at.getHours() * 60 + at.getMinutes() + other.durationMin
-        })
+    ? [
+        ...mealEndsOn(state.availability.fixedBlocks ?? [], day.getDay()),
+        ...others
+          .filter((other) => other.scheduledAt && MEAL_TITLE.test(other.title) && startOfDay(new Date(other.scheduledAt)).getTime() === startOfDay(day).getTime())
+          .map((other) => {
+            const at = new Date(other.scheduledAt as string)
+            return at.getHours() * 60 + at.getMinutes() + other.durationMin
+          }),
+      ]
     : []
   const latestEnd = Math.min(state.availability.endMin ?? 22 * 60, buffer ? bedtimeOfNight(state.profile.bedtimeMin) - buffer : 24 * 60)
   const isToday = startOfDay(day).getTime() === startOfDay(now).getTime()
@@ -129,8 +134,27 @@ export function recommendSlots(
   const bedBuffer = options.bedBufferMin ?? (kind && SCIENCE_RULES[kind].enforce ? bedtimeBufferMin(task) : 0)
   if (bedBuffer > 0) reasons.push(`termina ${bedBuffer / 60} h o más antes de dormir`)
   // "2 h después de comer" solo si tiene comidas en la agenda (si no, no hay de qué apartarse).
-  const meals = state.tasks.some((other) => other.scheduledAt && MEAL_TITLE.test(other.title))
-  if (options.afterMealMin && meals) reasons.push(`${options.afterMealMin / 60} h después de comer`)
+  // Cómo queda respecto a tus comidas ese día: 2 h después de una, o antes de la siguiente.
+  if (options.afterMealMin) {
+    const firstDay = new Date(slots[0])
+    const startMin = firstDay.getHours() * 60 + firstDay.getMinutes()
+    const spans = [
+      ...mealsOf(state.availability.fixedBlocks ?? [])
+        .filter((block) => block.days.includes(firstDay.getDay()))
+        .map((block) => ({ start: block.startMin, end: block.endMin })),
+      ...state.tasks
+        .filter((other) => other.scheduledAt && MEAL_TITLE.test(other.title) && startOfDay(new Date(other.scheduledAt)).getTime() === startOfDay(firstDay).getTime())
+        .map((other) => {
+          const at = new Date(other.scheduledAt as string)
+          const start = at.getHours() * 60 + at.getMinutes()
+          return { start, end: start + other.durationMin }
+        }),
+    ]
+    const before = spans.filter((span) => span.end <= startMin).sort((a, b) => b.end - a.end)[0]
+    const after = spans.filter((span) => span.start >= startMin + durationMin).sort((a, b) => a.start - b.start)[0]
+    if (before && startMin - before.end >= options.afterMealMin) reasons.push(`${options.afterMealMin / 60} h después de comer`)
+    else if (after) reasons.push('termina antes de tu comida, así no entrenas con el estómago lleno')
+  }
   const afternoon = best >= 15 * 60 && best <= 20 * 60
   if (sport && afternoon && ideal !== null && Math.abs(best - ideal) <= 90) reasons.push('por la tarde el cuerpo rinde más')
   if (same && slots.length > 1) reasons.push('a la misma hora para que se vuelva rutina')

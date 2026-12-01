@@ -1,3 +1,4 @@
+import { replaceMeals, type Meal } from '@/lib/meals'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type {
@@ -159,6 +160,8 @@ export interface AppState {
   setAvailability: (patch: Partial<Omit<Availability, 'fixedBlocks'>>) => void
   addFixedBlock: (block: Omit<FixedBlock, 'id'>) => void
   removeFixedBlock: (id: string) => void
+  /** Cambia tus comidas (bloques fijos "Desayuno", "Comida"…) sin tocar los demás bloques. */
+  setMeals: (meals: Meal[]) => void
 
   setIntegration: (id: IntegrationId, connected: boolean) => void
 
@@ -457,6 +460,11 @@ export const useAppStore = create<AppState>()(
             ...state.availability,
             fixedBlocks: [...state.availability.fixedBlocks, { ...block, id: uid('block') }],
           },
+        })),
+
+      setMeals: (meals) =>
+        set((state) => ({
+          availability: { ...state.availability, fixedBlocks: replaceMeals(state.availability.fixedBlocks, meals, () => uid('block')) },
         })),
 
       removeFixedBlock: (id) =>

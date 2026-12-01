@@ -611,6 +611,15 @@
       "velocidad": 1.0
     },
     {
+      "id": "bienvenida-comidas",
+      "muestra": "[bienvenida-comidas]",
+      "dice": [
+        "¿Cuántas comidas haces al día, <#0.1#> y a qué hora? <#0.2#> Así no te pongo nada encima de tus comidas, y te recomiendo cuándo hacer ejercicio. <#0.2#> La cena te la sugiero tres horas antes de dormir."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
       "id": "bienvenida-lugares",
       "muestra": "[bienvenida-lugares]",
       "dice": [
@@ -942,6 +951,15 @@
       "muestra": "[preset-repite]",
       "dice": [
         "Perdón, no te entendí. <#0.15#> Elige una de las opciones, o dímelo de otra forma."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "gym-comida",
+      "muestra": "[gym-comida]",
+      "dice": [
+        "Para recomendarte bien: <#0.15#> ¿a qué hora comes normalmente?"
       ],
       "emocion": "neutral",
       "velocidad": 1.0

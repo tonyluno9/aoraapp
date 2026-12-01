@@ -102,6 +102,7 @@ describe('preset del gimnasio: la rutina', () => {
     const at = new Date(rec?.slots[0] as string)
     // Comida de 16:00 a 17:00 → no antes de las 19:00; y terminar antes de las 20:00 → ese día no cabe la tarde.
     expect(at.getDate() === 1 ? at.getHours() * 60 + at.getMinutes() < 15 * 60 : true).toBe(true)
-    expect(rec?.why).toMatch(/2 h después de comer/)
+    // Ese día no cabe 2 h después de la comida antes de las 20:00: se queda antes y lo dice.
+    expect(rec?.why).toMatch(/2 h después de comer|termina antes de tu comida/)
   })
 })

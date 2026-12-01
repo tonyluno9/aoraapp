@@ -37,6 +37,8 @@ import { PROFESSIONS, kindsOf, matchProfessions, searchProfessions } from '@/lib
 import { parsePlacesAnswer } from '@/lib/placesVoice'
 import { HORARIO_ACCEPT, canImportSchedule, importSchedule, scheduleFromImport } from '@/lib/horarioImport'
 import type { PlaceKind, TransportModeId } from '@/lib/types'
+import { MealsEditor } from '@/components/schedule/MealsEditor'
+import { isMealBlock, mealBlocks, mealTemplate, type Meal } from '@/lib/meals'
 import { cn } from '@/lib/cn'
 
 /**
@@ -45,8 +47,8 @@ import { cn } from '@/lib/cn'
  * cierras a medias regresas donde te quedaste.
  */
 
-type Step = 'inicio' | 'nombre' | 'ocupacion' | 'horario' | 'sueno' | 'lugares' | 'frase' | 'armando'
-const QUESTIONS: Step[] = ['nombre', 'ocupacion', 'horario', 'sueno', 'lugares', 'frase']
+type Step = 'inicio' | 'nombre' | 'ocupacion' | 'horario' | 'sueno' | 'comidas' | 'lugares' | 'frase' | 'armando'
+const QUESTIONS: Step[] = ['nombre', 'ocupacion', 'horario', 'sueno', 'comidas', 'lugares', 'frase']
 const ORDER: Step[] = ['inicio', ...QUESTIONS, 'armando']
 const DRAFT_KEY = 'aoraa-onboarding'
 const EASE = [0.16, 1, 0.3, 1] as const
@@ -60,6 +62,7 @@ const NARRATION: Record<Step, string> = {
   ocupacion: 'bienvenida-ocupacion',
   horario: 'bienvenida-horario',
   sueno: 'bienvenida-sueno',
+  comidas: 'bienvenida-comidas',
   lugares: 'bienvenida-lugares',
   frase: 'bienvenida-frase',
   armando: 'bienvenida-armando',
@@ -80,6 +83,8 @@ interface Draft {
   bedtimeMin: number
   wakeMin: number
   sleepTargetMin: number
+  /** Tus comidas (null: las sugeridas según tu sueño). */
+  meals: Meal[] | null
   places: Array<{ name: string; kind: PlaceKind }> | null
   transport: TransportModeId[] | null
   phrase: string
@@ -97,6 +102,7 @@ const EMPTY: Draft = {
   bedtimeMin: 23 * 60,
   wakeMin: 7 * 60,
   sleepTargetMin: 480,
+  meals: null,
   places: null,
   transport: null,
   phrase: '',
@@ -209,6 +215,7 @@ export function WelcomeScreen() {
 
   const update = (patch: Partial<Draft>) => setDraft((current) => ({ ...current, ...patch }))
   const schedule = draft.schedule ?? scheduleFor(draft.occupations)
+  const meals = draft.meals ?? mealTemplate(3, draft.wakeMin, draft.bedtimeMin)
 
   const go = (step: Step) => {
     setDirection(ORDER.indexOf(step) >= ORDER.indexOf(draft.step) ? 1 : -1)
@@ -238,7 +245,8 @@ export function WelcomeScreen() {
     applyOnboarding({
       name: draft.name,
       occupation,
-      schedule,
+      // Las comidas van como bloques fijos de todos los días (docs/19 §Comidas).
+      schedule: { ...schedule, blocks: [...schedule.blocks.filter((block) => !isMealBlock(block)), ...mealBlocks(meals)] },
       bedtimeMin: draft.bedtimeMin,
       wakeMin: draft.wakeMin,
       sleepTargetMin: draft.sleepTargetMin,
@@ -652,6 +660,14 @@ export function WelcomeScreen() {
                     </p>
                   )}
                 </div>
+                <NextButton onClick={next} />
+              </Question>
+            )}
+
+            {draft.step === 'comidas' && (
+              <Question title="¿A qué hora comes?" why="Para no ponerte nada encima de tus comidas y recomendarte cuándo hacer ejercicio.">
+                <MealsEditor meals={meals} wakeMin={draft.wakeMin} bedtimeMin={draft.bedtimeMin} onChange={(next) => update({ meals: next })} />
+                <p className="text-aux text-muted">La cena la sugiero 3 horas antes de dormir, para que duermas mejor.</p>
                 <NextButton onClick={next} />
               </Question>
             )}

@@ -18,6 +18,8 @@ export interface PresetAnswers {
   /** Minutos del día que dijo ("a las 7" → 19:00). */
   timeMin?: number
   window?: TimeWindow
+  /** A qué hora come (minutos del día; -1 = sin hora fija). Se pregunta si no sabe sus comidas. */
+  lunchMin?: number
   /** En qué va al gimnasio (lo pregunta si el lugar no lo sabe). */
   mode?: TransportModeId
   training?: GymTraining
@@ -212,7 +214,7 @@ export function detectPreset(text: string): { preset: PresetId; answers: PresetA
 
 // ── Las preguntas ────────────────────────────────────────────────────────────
 
-export type PresetStep = 'hora' | 'viaje' | 'tipo' | 'dias'
+export type PresetStep = 'hora' | 'comida' | 'viaje' | 'tipo' | 'dias'
 
 export interface PresetQuestion {
   step: PresetStep
@@ -238,9 +240,13 @@ const TRIP: Array<{ label: string; mode: TransportModeId; words: RegExp }> = [
   { label: 'Bici', mode: 'bici', words: /\b(?:bici|bicicleta)\b/ },
 ]
 
-/** Lo siguiente que hay que preguntar, o null si ya está todo. */
-export function nextStep(answers: PresetAnswers, places: Place[]): PresetStep | null {
+/**
+ * Lo siguiente que hay que preguntar, o null si ya está todo. `hasMeals`: ya sabe a qué hora
+ * comes (si no, y te va a recomendar la hora, lo pregunta antes: entrenar 2 h después de comer).
+ */
+export function nextStep(answers: PresetAnswers, places: Place[], hasMeals = true): PresetStep | null {
   if (answers.timeMin === undefined && !answers.window) return 'hora'
+  if (answers.timeMin === undefined && !hasMeals && answers.lunchMin === undefined) return 'comida'
   const gym = gymPlace(places)
   if (!answers.mode && !gym?.mode) return 'viaje'
   if (!answers.training) return 'tipo'
@@ -267,6 +273,31 @@ export function presetQuestion(step: PresetStep, answers: PresetAnswers): Preset
           if (timeMin !== undefined) return { timeMin }
           const window = windowIn(folded)
           return window ? { window } : null
+        },
+      }
+    case 'comida':
+      return {
+        step,
+        text: 'Para recomendarte bien: ¿a qué hora comes normalmente?',
+        line: 'gym-comida',
+        options: [
+          { label: '1:00 p. m.', patch: { lunchMin: 13 * 60 } },
+          { label: '2:00 p. m.', patch: { lunchMin: 14 * 60 } },
+          { label: '3:00 p. m.', patch: { lunchMin: 15 * 60 } },
+          { label: '4:00 p. m.', patch: { lunchMin: 16 * 60 } },
+          { label: 'No tengo hora fija', patch: { lunchMin: -1 } },
+        ],
+        parse: (text) => {
+          const folded = fold(text)
+          if (/\b(?:no (?:tengo|hay)|depende|cuando puedo|a veces|varia|no se)\b/.test(folded)) return { lunchMin: -1 }
+          const bare = /^(?:como a las |a las |tipo |como )?(\d{1,2})(?::(\d{2}))?$/.exec(folded)
+          if (bare) {
+            const hour = Number(bare[1])
+            const minutes = (hour >= 1 && hour <= 7 ? hour + 12 : hour) * 60 + Number(bare[2] ?? 0)
+            return minutes < 24 * 60 ? { lunchMin: minutes } : null
+          }
+          const lunchMin = timeIn(text, folded)
+          return lunchMin !== undefined ? { lunchMin } : null
         },
       }
     case 'viaje':

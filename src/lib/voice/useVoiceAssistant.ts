@@ -28,6 +28,7 @@ import { createGoal } from '../goalEngine'
 import { TRIP_OPTIONS, needsTripMode, placeForActivity, saveTripMode, toPlace, tripSavedLine } from '../trips'
 import { transportIn } from '../placesVoice'
 import type { Place, Task } from '../types'
+import { ALL_DAYS, mealsOf } from '../meals'
 import {
   AFTER_MEAL_MIN, GYM_TRAINING, WINDOW_IDEAL, gymBedBuffer, gymGoal, gymLateWarning, gymPlace, gymTipLine, nextStep, presetQuestion,
   type PresetAnswers,
@@ -216,9 +217,17 @@ export function useVoiceAssistant(): void {
   /** Hace un pedido y devuelve qué decir (o null si no hay nada que decir). */
   /** Termina el preset del gimnasio (docs/19): la meta, la hora, en qué va y el consejo. */
   const finishGym = (answers: PresetAnswers & Required<Pick<PresetAnswers, 'training' | 'perWeek'>>): Reply => {
+    // "¿A qué hora comes?": se guarda como tu Comida de todos los días (docs/19), y así la ve
+    // el recomendador y aparece en tu calendario.
+    const lunchSaved = answers.lunchMin !== undefined && answers.lunchMin >= 0
+    if (lunchSaved) {
+      const lunch = answers.lunchMin as number
+      useAppStore.getState().addFixedBlock({ label: 'Comida', days: ALL_DAYS, startMin: lunch, endMin: lunch + 60 })
+    }
     const store = useAppStore.getState()
     const now = new Date()
     const spec = GYM_TRAINING[answers.training]
+    const routine = answers.training === 'normal' ? 'gimnasio' : spec.label.toLowerCase()
     let gym = gymPlace(store.places)
     const addedPlace = !gym
     if (!gym) gym = store.addPlace({ name: 'Gimnasio', kind: 'gimnasio', radiusM: 150 })
@@ -244,18 +253,19 @@ export function useVoiceAssistant(): void {
     rememberUndo(() => {
       created.undo()
       if (addedPlace && gym) useAppStore.getState().removePlace(gym.id)
-      return `Quité tu rutina de ${spec.label.toLowerCase()}`
+      return `Quité tu rutina de ${routine}`
     })
     navigate('/metas')
     playCue('listo')
     const hh = `${String(Math.floor(preferredMin / 60)).padStart(2, '0')}:${String(preferredMin % 60).padStart(2, '0')}`
     const placed = created.plan.tasks.length
     const parts = [
-      `Listo, tu rutina de ${spec.label.toLowerCase()}: ${answers.perWeek} días a la semana a las ${hh}, ${spec.sessionMin} min (${spec.sessions.map((session) => session.title.replace('Gimnasio · ', '')).join(' y ')}).`,
+      `Listo, tu rutina de ${routine}: ${answers.perWeek} días a la semana a las ${hh}, ${spec.sessionMin} min (${spec.sessions.map((session) => session.title.replace('Gimnasio · ', '')).join(' y ')}).`,
       placed ? `Esta semana: ${sessionsList(created.plan.tasks)}.` : 'Esta semana ya no hay huecos; empiezo la que viene.',
       why ? `Elegí esa hora porque ${why}.` : null,
       warning,
       'En cada sesión te dejé qué hacer.',
+      lunchSaved ? 'Guardé tu hora de comida en tu horario; tus demás comidas las pones en Ajustes → Horario.' : null,
       addedPlace ? 'Agregué tu Gimnasio a tus lugares: ponle la dirección en Ajustes → Lugares y te digo a qué hora salir.' : null,
     ]
     return { text: parts.filter(Boolean).join(' '), undo: true, lines: warning ? [gymTipLine(answers.training), 'gym-aviso-tarde'] : [gymTipLine(answers.training)] }
@@ -562,7 +572,7 @@ export function useVoiceAssistant(): void {
       }
       case 'preset': {
         // "Quiero empezar a ir al gimnasio" (docs/19): una pregunta a la vez, grabada.
-        const step = nextStep(intent.answers, store.places)
+        const step = nextStep(intent.answers, store.places, mealsOf(store.availability.fixedBlocks).length > 0)
         if (!step) {
           const { training, perWeek } = intent.answers
           if (training && perWeek) return finishGym({ ...intent.answers, training, perWeek })
