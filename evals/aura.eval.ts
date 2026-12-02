@@ -58,7 +58,8 @@ const AuraOutput = z.object({
 
 /** Lo que la app termina haciendo, como etiquetas: "move", "app:comidas", "capture"… */
 function labels(intents: VoiceIntent[]): string[] {
-  return intents.map((intent) => (intent.kind === 'app' ? `app:${intent.order.op}` : intent.kind))
+  // Anotar algo nuevo es lo mismo como tarea o dentro de un comando ("anota:").
+  return intents.map((intent) => (intent.kind === 'app' ? (intent.order.op === 'anota' ? 'capture' : `app:${intent.order.op}`) : intent.kind))
 }
 
 function grade(caso: Caso, got: string[], text: string): { ok: boolean; why: string } {

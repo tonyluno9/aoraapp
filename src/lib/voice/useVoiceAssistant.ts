@@ -932,6 +932,9 @@ export function useVoiceAssistant(): void {
       return
     }
     const { kind, reply, text, memory, summary } = outcome.result
+    // Lo que decidió Haiku ya tiene la agenda a la vista: si una tarea no está, no se le vuelve
+    // a preguntar lo mismo (antes "no encontré" repetía la llamada y podía anotar dos veces).
+    heardRef.current = null
     // Lo que conviene recordar de la persona (si lo dejó aprender): se guarda en su perfil y se
     // ve, corrige o borra en Ajustes → Lo que Aura sabe de ti.
     const app = useAppStore.getState()

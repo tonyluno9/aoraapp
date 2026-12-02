@@ -97,3 +97,17 @@ describe('cada orden que Haiku puede escribir la entiende la app', () => {
     }
   })
 })
+
+describe('lo que se le cambia a algo que apenas se va a anotar va en la nota', () => {
+  it('"anota: ir al gimnasio… ; duración de ir al gimnasio: 60 minutos" → una sola nota con la duración', () => {
+    const intents = ordersToIntents('anota: ir al gimnasio jueves 18:00 ; duración de ir al gimnasio: 60 minutos ; pospón dentista 30 minutos', NOW)
+    expect(intents.map((intent) => (intent.kind === 'app' ? `app:${intent.order.op}` : intent.kind))).toEqual(['postpone', 'app:anota'])
+    const note = intents.find((intent) => intent.kind === 'app' && intent.order.op === 'anota')
+    expect(note?.kind === 'app' && note.order.op === 'anota' && note.order.text).toBe('ir al gimnasio jueves 18:00, dura 60 minutos')
+  })
+
+  it('una tarea que ya existe se edita como siempre', () => {
+    const intents = ordersToIntents('anota: comprar pan ; duración de Cita con el dentista: 60 minutos', NOW)
+    expect(intents.map((intent) => (intent.kind === 'app' ? `app:${intent.order.op}` : intent.kind))).toEqual(['app:tarea', 'app:anota'])
+  })
+})

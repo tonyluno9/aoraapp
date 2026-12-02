@@ -201,6 +201,32 @@ export function ordersToIntents(text: string, now: Date = new Date()): VoiceInte
     }
     intents.push(...parseVoiceCommands(order, now).filter((item) => item.kind !== 'ai' && item.kind !== 'capture' && item.kind !== 'unknown'))
   }
-  if (notes.length) intents.push({ kind: 'app', order: { op: 'anota', text: notes.join('. ') } })
-  return intents
+  // "anota: ir al gimnasio el jueves ; duración de ir al gimnasio: 60 minutos": lo que se le
+  // cambia a algo que apenas se va a anotar va dentro de la nota (antes se perdía: la tarea aún
+  // no existía cuando se buscaba).
+  const merged = intents.filter((intent) => {
+    if (intent.kind !== 'app' || intent.order.op !== 'tarea') return true
+    const { query, patch } = intent.order
+    const index = notes.findIndex((note) => sameThing(note, query))
+    if (index < 0) return true
+    const extra = [
+      patch.durationMin ? `dura ${patch.durationMin} minutos` : null,
+      patch.priority ? `prioridad ${patch.priority}` : null,
+      patch.category ? `es de ${patch.category}` : null,
+      patch.notes ? `descripción: ${patch.notes}` : null,
+    ].filter(Boolean)
+    notes[index] = `${notes[index]}, ${extra.join(', ')}`
+    return false
+  })
+  if (notes.length) merged.push({ kind: 'app', order: { op: 'anota', text: notes.join('. ') } })
+  return merged
+}
+
+/** ¿La nota habla de esa tarea? ("ir al gimnasio jueves 18:00" y "ir al gimnasio"). */
+function sameThing(note: string, query: string): boolean {
+  const words = fold(query)
+    .split(' ')
+    .filter((word) => word.length > 3)
+  const text = fold(note)
+  return words.length > 0 && words.every((word) => text.includes(word))
 }
