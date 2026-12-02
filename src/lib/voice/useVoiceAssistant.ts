@@ -30,6 +30,7 @@ import { transportIn } from '../placesVoice'
 import type { Place, Task } from '../types'
 import { ALL_DAYS, mealsOf } from '../meals'
 import { ordersToIntents, type AppOrder } from './orders'
+import { bestTranscript, cloudListening, transcribe } from './transcribe'
 import { confirmationQuestion, needsConfirmation } from './confirm'
 import { isConfirmation } from './draftEdits'
 import { placeDetails } from '../cloud/places'
@@ -1060,6 +1061,30 @@ export function useVoiceAssistant(): void {
   // Lo que se oyó del pedido en curso (para pedirle ayuda a Haiku si no se encuentra la tarea).
   const heardRef = useRef<string | null>(null)
   // La versión más nueva de la acción, para no reiniciar el micrófono cuando cambian sus dependencias.
+  // Cuándo empezó el pedido que se está oyendo (para mandar ese audio a Whisper).
+  const requestStartRef = useRef<number | null>(null)
+  /**
+   * Lo que oyó el navegador, mejorado con Whisper en la nube (transcribe.ts, docs/15 §8) antes
+   * de actuar. Callar, cancelar y deshacer no esperan. Si Whisper no está o tarda, va lo del
+   * navegador.
+   */
+  const actHeardRef = useRef<(text: string) => void>(() => undefined)
+  actHeardRef.current = (text: string) => {
+    const start = requestStartRef.current
+    requestStartRef.current = null
+    const instant = parseVoiceCommands(text).every((intent) => intent.kind === 'stop' || intent.kind === 'cancel' || intent.kind === 'undo')
+    if (start === null || instant || !cloudListening()) {
+      actRef.current(text)
+      return
+    }
+    voice().setThinking(true)
+    void transcribe(start, Date.now()).then((cloud) => {
+      voice().setThinking(false)
+      const final = bestTranscript(text, cloud)
+      if (final !== text) voice().setTranscript(final)
+      actRef.current(final)
+    })
+  }
   const actRef = useRef<(text: string) => void>(() => undefined)
   actRef.current = (text: string) => {
     heardRef.current = text
@@ -1204,7 +1229,7 @@ export function useVoiceAssistant(): void {
     let lastSpokeAt = 0
     // Cuándo actuar: órdenes al instante; tareas tras PATIENT_MS de silencio (src/lib/voice/wake.ts).
     const gate = new RequestGate({
-      act: (text) => actRef.current(text),
+      act: (text) => actHeardRef.current(text),
       isQuick: (text) => isQuickRequest(text, pendingChoice.current !== null),
       settleMs: SETTLE_MS,
       patientMs: PATIENT_MS,
@@ -1235,6 +1260,10 @@ export function useVoiceAssistant(): void {
             gate.feed(split, segment.final, {
               onTail: (request) => {
                 tramo.consumed = split.consumed
+                // Desde cuándo grabar para Whisper: un poco antes de lo primero que se oyó.
+                if (requestStartRef.current === null || Date.now() - requestStartRef.current > 20_000) {
+                  requestStartRef.current = Date.now() - 1800
+                }
                 if (split.woke) {
                   // Le hablan mientras contesta: se calla y escucha.
                   stopSpeaking()
@@ -1280,7 +1309,9 @@ export function useVoiceAssistant(): void {
         stopLevel()
         return
       }
-      const local = await canListenLocally()
+      // El reconocimiento "en el equipo" de Chrome entiende peor que el de sus servidores: solo
+      // se usa sin internet (antes se prefería siempre que estuviera instalado).
+      const local = navigator.onLine ? false : await canListenLocally()
       if (stopped) return
       voice().setLocal(local)
       listeningRef.current = true

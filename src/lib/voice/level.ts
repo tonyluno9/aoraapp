@@ -3,6 +3,8 @@
  * React: el aro se suscribe y mueve el trazo en cada cuadro sin volver a pintar la pantalla.
  */
 
+import { attachRecorder } from './recorder'
+
 type Listener = (level: number) => void
 
 const listeners = new Set<Listener>()
@@ -34,6 +36,8 @@ export async function startMicLevel(): Promise<() => void> {
   const analyser = context.createAnalyser()
   analyser.fftSize = 1024
   source.connect(analyser)
+  // Los últimos segundos, para que Whisper transcriba el pedido (recorder.ts).
+  const detachRecorder = attachRecorder(context, source)
   const samples = new Float32Array(analyser.fftSize)
 
   let smooth = 0
@@ -54,6 +58,7 @@ export async function startMicLevel(): Promise<() => void> {
 
   return () => {
     window.cancelAnimationFrame(frame)
+    detachRecorder()
     source.disconnect()
     stream.getTracks().forEach((track) => track.stop())
     void context.close().catch(() => undefined)

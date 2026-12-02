@@ -140,3 +140,23 @@ Así la voz es un diferenciador de Pro, sin quitarle nada a quien usa la app gra
 1. Agrégala a `src/lib/voice/frases.json`: `id`, `muestra` (el texto que se ve en pantalla), `dice` (lista de variantes), `emocion` y `velocidad`.
 2. Corre `node scripts/generar-voz.mjs`: solo genera los mp3 nuevos.
 3. Escúchala en Ajustes → Desarrollador o en `public/voz/<id>-<n>.mp3`.
+
+## 8. Escuchar mejor (2 dic 2026)
+
+Dos cambios para que Aura entienda mejor lo que dices:
+
+1. **Reconocimiento del navegador en sus servidores.** Antes, si el teléfono tenía el reconocimiento "en el equipo" (sin internet), la app lo prefería; ese modelo entiende bastante peor. Ahora solo se usa sin internet.
+2. **Whisper en la nube** (función `escuchar`). El navegador sigue oyendo "Aura" y mostrando lo que entiende al momento. Al terminar el pedido, la app toma ese pedazo de audio (los últimos segundos se guardan en memoria, `recorder.ts`; nunca en disco ni en el servidor), lo manda a Whisper y usa ese texto (`transcribe.ts`). Callar, cancelar y deshacer no esperan. Si no está configurado, se acabó la cuota o tarda más de 3.5 s, se usa lo del navegador.
+
+**Para activarlo (dueño):** crear una llave en Groq (console.groq.com → API Keys; tiene nivel gratis) y guardarla en Supabase:
+
+```
+supabase secrets set STT_API_KEY=<llave> --project-ref bfwnbaxgqjncphawldsd
+```
+
+Opcional: `STT_PROVIDER=openai` (con una llave de OpenAI) y `STT_MODEL`. Con Groq `whisper-large-v3-turbo` cuesta ~US$0.04 la hora de audio (≈US$0.0001 por pedido) y responde en ~0.5 s. Cuota 'escuchar' (migración `20261202002000_escuchar.sql`): Gratis 300 al día, Pro 1000.
+
+Whisper de Wavespeed no se usa: cobra por segundo (~US$0.0035 por pedido de 5 s, 30 veces más), es asíncrono y no acepta el audio del teléfono.
+
+Pendiente: las correcciones dentro de la hoja de captura ("cuéntame más de la tarea") todavía usan solo el reconocimiento del navegador.
+
