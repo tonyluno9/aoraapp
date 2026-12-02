@@ -28,7 +28,6 @@ export interface Occupation {
   days: number[]
   startMin: number
   endMin: number
-  blocks: Array<Omit<FixedBlock, 'id'>>
   places: Array<{ name: string; kind: PlaceKind }>
   example: string
 }
@@ -44,7 +43,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: [1, 2, 3, 4, 5, 6],
     startMin: h(7),
     endMin: h(22),
-    blocks: [{ label: 'Clases', days: WEEKDAYS, startMin: h(8), endMin: h(14) }],
     places: [
       { name: 'Casa', kind: 'casa' },
       { name: 'Escuela', kind: 'escuela' },
@@ -58,7 +56,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: [1, 2, 3, 4, 5, 6],
     startMin: h(7),
     endMin: h(22),
-    blocks: [{ label: 'Trabajo', days: WEEKDAYS, startMin: h(9), endMin: h(18) }],
     places: [
       { name: 'Casa', kind: 'casa' },
       { name: 'Trabajo', kind: 'trabajo' },
@@ -72,7 +69,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: WEEKDAYS,
     startMin: h(8),
     endMin: h(20),
-    blocks: [],
     places: [{ name: 'Casa', kind: 'casa' }],
     example: 'El jueves entrego el logo de Ana y el lunes entrego la página de Luis',
   },
@@ -83,7 +79,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: [1, 2, 3, 4, 5, 6],
     startMin: h(9),
     endMin: h(19),
-    blocks: [],
     places: [
       { name: 'Casa', kind: 'casa' },
       { name: 'Taller', kind: 'trabajo' },
@@ -97,7 +92,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: [0, 1, 2, 3, 4, 5, 6],
     startMin: h(7),
     endMin: h(22),
-    blocks: [{ label: 'Turno', days: WEEKDAYS, startMin: h(7), endMin: h(15) }],
     places: [
       { name: 'Casa', kind: 'casa' },
       { name: 'Trabajo', kind: 'trabajo' },
@@ -111,7 +105,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: [1, 2, 3, 4, 5, 6],
     startMin: h(6),
     endMin: h(21),
-    blocks: [],
     places: [
       { name: 'Casa', kind: 'casa' },
       { name: 'Gimnasio', kind: 'gimnasio' },
@@ -125,10 +118,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: [0, 1, 2, 3, 4, 5, 6],
     startMin: h(7),
     endMin: h(21),
-    blocks: [
-      { label: 'Llevar a la escuela', days: WEEKDAYS, startMin: h(7, 30), endMin: h(8) },
-      { label: 'Recoger de la escuela', days: WEEKDAYS, startMin: h(14), endMin: h(14, 30) },
-    ],
     places: [
       { name: 'Casa', kind: 'casa' },
       { name: 'Escuela de los niños', kind: 'escuela' },
@@ -143,7 +132,6 @@ export const OCCUPATIONS: Occupation[] = [
     days: WEEKDAYS,
     startMin: h(9),
     endMin: h(18),
-    blocks: [],
     places: [{ name: 'Casa', kind: 'casa' }],
     example: 'Mañana entrego el reporte y el viernes voy al dentista a las tres',
   },
@@ -172,7 +160,9 @@ export function scheduleFor(ids: OccupationId[]): ScheduleDraft {
     days,
     startMin: Math.min(...chosen.map((item) => item.startMin)),
     endMin: Math.max(...chosen.map((item) => item.endMin)),
-    blocks: chosen.flatMap((item) => item.blocks.map((block) => ({ ...block, days: [...block.days] }))),
+    // Ningún compromiso adivinado ("Clases de 8 a 14" sin que lo digas): solo las comidas se
+    // ponen solas. Los fijos los agregas tú, por voz, con "Agregar compromiso" o con tu horario.
+    blocks: [],
   }
 }
 

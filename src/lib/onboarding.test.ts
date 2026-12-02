@@ -7,15 +7,15 @@ describe('scheduleFor', () => {
     expect(scheduleFor([])).toEqual(DEFAULT_SCHEDULE)
   })
 
-  it('estudiante: clases de L a V de 8 a 14', () => {
+  it('estudiante: no inventa clases que no dijiste (solo las comidas se ponen solas)', () => {
     const schedule = scheduleFor(['estudiante'])
-    expect(schedule.blocks).toEqual([{ label: 'Clases', days: [1, 2, 3, 4, 5], startMin: 480, endMin: 840 }])
+    expect(schedule.blocks).toEqual([])
   })
 
-  it('dos ocupaciones suman días, horas y bloques', () => {
+  it('dos ocupaciones suman días y horas, sin bloques adivinados', () => {
     const schedule = scheduleFor(['estudiante', 'turnos'])
     expect(schedule.days).toEqual([0, 1, 2, 3, 4, 5, 6])
-    expect(schedule.blocks.map((block) => block.label)).toEqual(['Clases', 'Turno'])
+    expect(schedule.blocks).toEqual([])
   })
 })
 

@@ -102,6 +102,17 @@ export function availabilityToRow(availability: Availability, userId: string): A
   }
 }
 
+/** Ids de los bloques de la demostración (src/lib/seed.ts: Clases, Turno en la cafetería…). */
+export const DEMO_BLOCK_IDS = ['block-clases', 'block-cafeteria', 'block-sabado-am', 'block-sabado-pm']
+
+/**
+ * ¿El bloque es de la demostración? Nunca se sube a una cuenta real: antes se colaban "Clases"
+ * y "Turno en la cafetería" a quien nunca los dijo. Ya en la nube, su id es el UUID del id local.
+ */
+export function isDemoBlock(block: Pick<FixedBlock, 'id'>, userId: string): boolean {
+  return DEMO_BLOCK_IDS.some((id) => block.id === id || block.id === rowId(userId, id))
+}
+
 export function fixedBlockToRow(block: FixedBlock, userId: string): FixedBlockRow {
   return {
     id: rowId(userId, block.id),

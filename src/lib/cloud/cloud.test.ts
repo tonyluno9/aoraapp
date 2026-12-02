@@ -6,6 +6,7 @@ import { backoffMs, createOutbox, type OutboxOp, type OutboxStorage } from './ou
 import { deterministicUuid, isUuid, rowId } from './ids'
 import { diffToOps, stateToOps, type SyncedState } from './repos'
 import { taskFromRow, taskToRow } from './repos/tasks'
+import { DEMO_BLOCK_IDS, isDemoBlock } from './repos/profile'
 import { dayConstraintToRows, dayConstraintsFromRows } from './repos/constraints'
 import { migrateLocal } from './migrateLocal'
 
@@ -169,6 +170,32 @@ describe('sincronización por diferencias', () => {
     const removed = diffToOps(added, before, 'u')
     expect(removed).toEqual([{ kind: 'delete', table: 'tasks', key: rowId('u', 'task-9'), id: rowId('u', 'task-9'), soft: true }])
     expect(diffToOps(added, added, 'u')).toEqual([])
+  })
+
+  it('los bloques de la demostración ("Clases", "Turno en la cafetería") nunca se suben', () => {
+    expect(DEMO_BLOCK_IDS).toEqual(SEED_AVAILABILITY.fixedBlocks.map((block) => block.id))
+    const before = baseState()
+    const mine = { id: 'block-abc-0', label: 'Bazar', days: [1], startMin: 1080, endMin: 1260 }
+    const withDemo: SyncedState = {
+      ...before,
+      availability: { ...before.availability, fixedBlocks: [...SEED_AVAILABILITY.fixedBlocks, mine] },
+    }
+    const ops = diffToOps(before, withDemo, 'u')
+    expect(ops.filter((op) => op.table === 'fixed_blocks')).toEqual([
+      expect.objectContaining({ kind: 'upsert', key: rowId('u', 'block-abc-0') }),
+    ])
+    expect(stateToOps(withDemo, 'u').filter((op) => op.table === 'fixed_blocks')).toHaveLength(1)
+
+    // Los que ya se colaron vuelven de la nube con su UUID: se reconocen y se borran.
+    const pulled = { id: rowId('u', 'block-cafeteria') }
+    expect(isDemoBlock(pulled, 'u')).toBe(true)
+    expect(isDemoBlock({ id: rowId('u', 'block-abc-0') }, 'u')).toBe(false)
+    const cleaned = diffToOps(
+      { ...before, availability: { ...before.availability, fixedBlocks: [{ ...SEED_AVAILABILITY.fixedBlocks[1], id: pulled.id }] } },
+      before,
+      'u',
+    )
+    expect(cleaned).toEqual([expect.objectContaining({ kind: 'delete', table: 'fixed_blocks', key: pulled.id })])
   })
 
   it('perfil, transporte y restricciones', () => {

@@ -4,7 +4,7 @@ import { CLOUD_ENABLED } from './mode'
 import { getSupabase } from './supabase'
 import { onAuthChange } from './auth'
 import { createOutbox } from './outbox'
-import { diffToOps, loadAll, stateToOps, supabaseSender, type SyncedState } from './repos'
+import { diffToOps, isDemoBlock, loadAll, stateToOps, supabaseSender, type SyncedState } from './repos'
 import { alreadyMigrated, migrateLocal } from './migrateLocal'
 import type { PreferencesRow } from './repos/rows'
 import { logActivity } from '@/store/useActivityStore'
@@ -69,6 +69,17 @@ function watchStore() {
   })
 }
 
+/**
+ * Quita los bloques de la demostración ("Clases", "Turno en la cafetería") que se colaron a una
+ * cuenta real. Con `hydrating` ya en false, el observador del store borra también sus filas.
+ */
+function dropDemoBlocks(user: string) {
+  const { availability } = useAppStore.getState()
+  const kept = availability.fixedBlocks.filter((block) => !isDemoBlock(block, user))
+  if (kept.length === availability.fixedBlocks.length) return
+  useAppStore.setState({ availability: { ...availability, fixedBlocks: kept } })
+}
+
 /** Trae lo del servidor y reemplaza el estado (sin volver a encolarlo). */
 export async function pullFromServer(): Promise<boolean> {
   const client = await getSupabase()
@@ -81,6 +92,8 @@ export async function pullFromServer(): Promise<boolean> {
     hydrating = true
     useAppStore.getState().hydrateFromCloud(data)
     useAppStore.getState().refreshStatuses()
+    hydrating = false
+    dropDemoBlocks(userId)
     return true
   } catch (error) {
     console.warn('No se pudo leer del servidor; sigo con lo guardado en el navegador.', error)

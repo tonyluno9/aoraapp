@@ -487,6 +487,32 @@ describe('preguntas sin IA (docs/04 §2.4)', () => {
 describe('InterpretResult → tareas y restricciones (docs/04 §5.1)', () => {
   const codes = { placeCodes: { c: 'place-casa', e: 'place-escuela', g: 'place-gimnasio' }, resourceCodes: {} }
 
+  it('"todas las tardes de 6 a 9" sin día: la serie empieza hoy a las 18:00 (no se queda en pendientes)', () => {
+    const daily = { freq: 'daily' as const, interval: 1, by_day: [], by_month_day: null, until: null }
+    const item = {
+      title: 'Vender en el bazar', category: 'trabajo' as const, priority: 'media' as const, alt_days: [], setup_min: null, teardown_min: null,
+      steps: [], recurrence: daily, time: '18:00', duration_min: 180, duration_estimated: false, day: null, deadline: null,
+      place: null, attendance: 'presente' as const, resource: null, after_index: null,
+    }
+    const result: InterpretResult = {
+      tasks: [item, { ...item, title: 'Estudiar inglés', time: null, duration_min: 60 }],
+      constraints: [], clarification: null, clarification_options: [], needs_escalation: false, off_topic: false,
+    }
+    const [bazar, english] = interpretToCapture(result, { now: NOW, places: PLACES, resources: [], codes })
+      .tasks
+    expect(bazar.recurrenceRule).toEqual({ freq: 'diaria' })
+    expect(new Date(bazar.scheduledAt!)).toEqual(new Date(2026, 10, 30, 18, 0))
+    expect(bazar.durationMin).toBe(180)
+    // Sin hora: empieza hoy y se acomoda en un hueco, pero con ancla para repetirse.
+    expect(english.scheduledAt).toBeNull()
+    expect(new Date(english.preferredDay!)).toEqual(new Date(2026, 10, 30))
+    expect(english.deadline).not.toBeNull()
+
+    // Dicho a las 8 de la noche: ya pasó la de hoy, empieza mañana.
+    const late = interpretToCapture({ ...result, tasks: [item] }, { now: new Date(2026, 10, 30, 20, 0), places: PLACES, resources: [], codes })
+    expect(new Date(late.tasks[0].scheduledAt!)).toEqual(new Date(2026, 11, 1, 18, 0))
+  })
+
   it('impresión 3D: desatendidas con recurso nuevo y entregas encadenadas', () => {
     const base = {
       category: 'trabajo' as const, priority: 'alta' as const, alt_days: [], setup_min: null, teardown_min: null,

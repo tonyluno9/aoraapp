@@ -16,6 +16,44 @@ function local(iso: string | null) {
   }
 }
 
+describe('parsePhrase: tareas que se repiten', () => {
+  it('"todas las tardes … de 6 a 9": diaria, hoy de 18:00 a 21:00, título limpio', () => {
+    const [task] = parsePhrase('ponme todas las tardes que tengo que vender en un bazar de 6 a 9', NOW)
+    expect(task.title).toBe('Vender en un bazar')
+    expect(task.recurrenceRule).toEqual({ freq: 'diaria' })
+    expect(local(task.scheduledAt)).toMatchObject({ day: 20, time: '18:00' })
+    expect(task.durationMin).toBe(180)
+  })
+
+  it('ya pasada la hora de hoy, empieza mañana', () => {
+    const [task] = parsePhrase('todas las noches leer a las 9', new Date(2026, 10, 20, 22, 0))
+    expect(local(task.scheduledAt)).toMatchObject({ day: 21, time: '21:00' })
+    expect(task.recurrenceRule).toEqual({ freq: 'diaria' })
+  })
+
+  it('"todas las mañanas a las 7" es de la mañana', () => {
+    const [task] = parsePhrase('todas las mañanas correr a las 7', NOW)
+    expect(local(task.scheduledAt)).toMatchObject({ day: 21, time: '07:00' })
+  })
+
+  it('"todos los lunes y miércoles": semanal en esos dos días', () => {
+    const [task] = parsePhrase('ir al gimnasio todos los lunes y miércoles a las 6 de la tarde', NOW)
+    expect(task.title).toBe('Ir al gimnasio')
+    expect(task.recurrenceRule).toEqual({ freq: 'semanal', days: [1, 3] })
+    expect(local(task.scheduledAt)).toMatchObject({ weekday: 1, day: 23, time: '18:00' })
+  })
+
+  it('"entre semana" y "diario" sin hora', () => {
+    const [dog] = parsePhrase('entre semana sacar al perro a las 8 de la noche', NOW)
+    expect(dog.recurrenceRule).toEqual({ freq: 'diaria', days: [1, 2, 3, 4, 5] })
+    const [english] = parsePhrase('estudiar inglés diario', NOW)
+    expect(english.title).toBe('Estudiar inglés')
+    expect(english.recurrenceRule).toEqual({ freq: 'diaria' })
+    expect(english.scheduledAt).toBeNull()
+    expect(local(english.preferredDay)).toMatchObject({ day: 20 })
+  })
+})
+
 describe('parsePhrase: frase de demostración', () => {
   it('saca las tres tareas con su día y hora', () => {
     const tasks = parsePhrase(DEMO_DICTATION, NOW)

@@ -11,6 +11,7 @@ import type {
 } from './types'
 import { addDays, atMinutes, dayKey, differenceInCalendarDays, startOfDay } from './dates'
 import { uid } from './id'
+import { occursOn } from './recurrence'
 
 export interface ParsedTask {
   id: string
@@ -745,10 +746,11 @@ function splitFragments(text: string): string[] {
 /** Un fragmento que solo dice cuándo ("mañana", "a las 5") no es una tarea por sí mismo. */
 function isOnlyWhen(raw: string, now: Date): boolean {
   const fragment = new Fragment(raw)
+  const recurrence = extractRecurrence(fragment)
   const range = extractRange(fragment)
   const time = range ? range.startMin : extractTime(fragment)
   const day = extractDay(fragment, now)
-  if (time === null && day === null) return false
+  if (time === null && day === null && recurrence === null) return false
   return cleanTitle(fragment.rest()) === 'Tarea nueva'
 }
 
@@ -828,6 +830,63 @@ interface Range {
 }
 
 /** "de 9 a 5", "de 3 a 5 de la tarde", "desde las 10 hasta las 12:30". */
+interface RecurrenceResult {
+  rule: RecurrenceRule
+  /** "Todas las tardes": de 6 a 9 son de la tarde, no de la mañana. */
+  part: 'manana' | 'tarde' | 'noche' | null
+}
+
+const WEEKDAY_WORD = '(lunes|martes|miercoles|jueves|viernes|sabado|domingo)s?'
+const WORKDAYS = /\b(?:entre semana|de lunes a viernes)\b/
+
+/**
+ * "Todas las tardes", "todos los días", "diario", "entre semana", "todos los lunes y
+ * miércoles", "cada martes": la tarea se repite. Sin esto la serie quedaba como una sola vez
+ * (y el texto se quedaba en el título).
+ */
+function extractRecurrence(fragment: Fragment): RecurrenceResult | null {
+  const part = fragment.find(/\b(?:todas las|cada|por las) (mananas|tardes|noches)\b/)
+  if (part) {
+    fragment.consume(part)
+    const word = part[1] === 'mananas' ? 'manana' : part[1] === 'tardes' ? 'tarde' : 'noche'
+    const workdays = fragment.find(WORKDAYS)
+    if (workdays) fragment.consume(workdays)
+    return { rule: workdays ? { freq: 'diaria', days: [1, 2, 3, 4, 5] } : { freq: 'diaria' }, part: word }
+  }
+  const daily = fragment.find(/\b(?:todos los dias|todo los dias|diariamente|a diario|diario|cada dia)\b/)
+  if (daily) {
+    fragment.consume(daily)
+    return { rule: { freq: 'diaria' }, part: null }
+  }
+  const workdays = fragment.find(WORKDAYS)
+  if (workdays) {
+    fragment.consume(workdays)
+    return { rule: { freq: 'diaria', days: [1, 2, 3, 4, 5] }, part: null }
+  }
+  const weekly = fragment.find(
+    new RegExp(`\\b(?:todos los|cada) ${WEEKDAY_WORD}(?:\\s*(?:(?:,|y|e)\\s*)?(?:los\\s+)?${WEEKDAY_WORD})*`),
+  )
+  if (weekly) {
+    fragment.consume(weekly)
+    const names = weekly[0].match(/lunes|martes|miercoles|jueves|viernes|sabado|domingo/g) ?? []
+    const days = [...new Set(names.map((name) => WEEKDAYS[name]))].sort((a, b) => a - b)
+    return { rule: { freq: 'semanal', days }, part: null }
+  }
+  return null
+}
+
+/** La primera vez que toca una serie, desde hoy (hoy solo si aún no pasa la hora). */
+function firstOccurrence(rule: RecurrenceRule, now: Date, time: number | null): Date | null {
+  const today = startOfDay(now)
+  for (let offset = 0; offset <= 31; offset += 1) {
+    const candidate = addDays(today, offset)
+    if (!occursOn(rule, candidate, today)) continue
+    if (time !== null && atMinutes(candidate, time).getTime() <= now.getTime()) continue
+    return candidate
+  }
+  return null
+}
+
 function extractRange(fragment: Fragment): Range | null {
   const match = fragment.find(
     new RegExp(
@@ -1250,9 +1309,15 @@ function parseTaskFragment(
   ctx: ParseContext,
 ): { task: ParsedTask; place?: ProfileUpdate; unplaced: boolean; unknownConstraint: boolean; unknownDuration: boolean } {
   const fragment = new Fragment(raw)
+  const recurrence = extractRecurrence(fragment)
   const range = extractRange(fragment)
-  const time = range ? range.startMin : extractTime(fragment)
-  const day = extractDay(fragment, now)
+  let time = range ? range.startMin : extractTime(fragment)
+  // "Todas las tardes de 6 a 9" son de la tarde; "todas las mañanas a las 7", de la mañana.
+  if (time !== null && recurrence?.part) {
+    if (recurrence.part !== 'manana' && time >= 60 && time < 12 * 60) time += 12 * 60
+    else if (recurrence.part === 'manana' && time >= 13 * 60) time -= 12 * 60
+  }
+  const day = recurrence ? null : extractDay(fragment, now)
   const duration = range ? range.endMin - range.startMin : extractDuration(fragment)
   const norm = fragment.norm
 
@@ -1276,6 +1341,17 @@ function parseTaskFragment(
     } else {
       deadline = atMinutes(day.date, 23 * 60 + 59)
       preferredDay = day.date
+    }
+  } else if (recurrence) {
+    // Una serie empieza la primera vez que toca: "todas las tardes de 6 a 9" dicho a mediodía
+    // es hoy a las 6; dicho a las 8 de la noche, mañana.
+    const first = firstOccurrence(recurrence.rule, now, time)
+    if (first && time !== null) {
+      scheduledAt = atMinutes(first, time)
+      deadline = atMinutes(first, 23 * 60 + 59)
+    } else if (first) {
+      preferredDay = first
+      deadline = atMinutes(first, 23 * 60 + 59)
     }
   } else if (time !== null) {
     let candidate = atMinutes(now, time)
@@ -1308,13 +1384,14 @@ function parseTaskFragment(
     task.setupMin = 15
     task.teardownMin = 15
   }
+  if (recurrence) task.recurrenceRule = recurrence.rule
 
   const titleNorm = normalize(title)
   return {
     task,
     place: place.update,
     // Un número que quedó en el título es una cantidad que no se supo acomodar.
-    unplaced: /\b\d+\b/.test(titleNorm) || UNPLACED_PATTERN.test(norm),
+    unplaced: /\b\d+\b/.test(titleNorm) || (!recurrence && UNPLACED_PATTERN.test(norm)),
     unknownConstraint: UNKNOWN_CONSTRAINT.test(norm),
     unknownDuration: unattended && duration === null,
   }

@@ -12,6 +12,7 @@ import type { ParsedTask } from '../parser'
 import { normalizeText } from '../parser'
 import { sameName } from '../profile'
 import { uid } from '../id'
+import { occursOn } from '../recurrence'
 import type { ReviewField } from './confidence'
 
 /**
@@ -286,8 +287,33 @@ export function interpretToCapture(result: InterpretResult, ctx: ConvertContext)
     let deadline: string | null = null
     if (dayDate && time !== null) {
       scheduledAt = atMinutes(dayDate, time).toISOString()
+    } else if (!dayDate && time !== null) {
+      // "Todas las tardes de 6 a 9" sin día de inicio: la primera vez que toca, hoy si aún no
+      // pasa la hora (antes se quedaba sin hora y la serie entera se iba a pendientes).
+      const rule = recurrenceOf(item.recurrence)
+      const today = startOfDay(ctx.now)
+      for (let offset = 0; offset <= 14; offset += 1) {
+        const candidate = addDays(today, offset)
+        const at = atMinutes(candidate, time)
+        if (at.getTime() <= ctx.now.getTime()) continue
+        if (rule && !occursOn(rule, candidate, today)) continue
+        scheduledAt = at.toISOString()
+        break
+      }
     } else if (dayDate) {
       preferredDay = dayDate.toISOString()
+    } else if (item.recurrence) {
+      // "Estudiar inglés diario": sin día ni hora, la serie empieza hoy (o el primer día que
+      // toca) y se acomoda en un hueco; sin ancla se quedaba en pendientes sin repetirse.
+      const rule = recurrenceOf(item.recurrence)
+      const today = startOfDay(ctx.now)
+      for (let offset = 0; offset <= 31 && rule; offset += 1) {
+        const candidate = addDays(today, offset)
+        if (!occursOn(rule, candidate, today)) continue
+        preferredDay = candidate.toISOString()
+        deadline = atMinutes(candidate, 23 * 60 + 59).toISOString()
+        break
+      }
     }
     if (item.deadline) {
       const [deadlineDay, rawTime = '23:59'] = item.deadline.split('T')

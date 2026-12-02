@@ -28,6 +28,7 @@ import {
   availabilityFromRows,
   availabilityToRow,
   fixedBlockToRow,
+  isDemoBlock,
   preferencesToRow,
   profileFromRows,
   profileToRow,
@@ -52,6 +53,7 @@ import type {
 
 export * from './rows'
 export { isDemoTask } from './tasks'
+export { isDemoBlock } from './profile'
 
 /** Lo que se sincroniza del store. */
 export interface SyncedState {
@@ -137,7 +139,9 @@ export function diffToOps(prev: SyncedState, next: SyncedState, userId: string):
     push({ kind: 'update', table: 'availability', key: user_id, patch, match: { user_id } })
   }
   diffList<FixedBlock>(prev.availability.fixedBlocks, next.availability.fixedBlocks, (item) => item.id,
-    (item) => push(upsert('fixed_blocks', fixedBlockToRow(item, userId))),
+    (item) => {
+      if (!isDemoBlock(item, userId)) push(upsert('fixed_blocks', fixedBlockToRow(item, userId)))
+    },
     (item) => push(remove('fixed_blocks', rowId(userId, item.id))))
 
   const realPrev = prev.tasks.filter((task) => !isDemoTask(task))
@@ -177,7 +181,9 @@ export function stateToRows(state: SyncedState, userId: string) {
     profiles: [profileToRow(state.profile, state.user.name, userId)],
     preferences: [preferencesToRow(state.profile, userId)],
     availability: [availabilityToRow(state.availability, userId)],
-    fixed_blocks: state.availability.fixedBlocks.map((item) => fixedBlockToRow(item, userId)),
+    fixed_blocks: state.availability.fixedBlocks
+      .filter((item) => !isDemoBlock(item, userId))
+      .map((item) => fixedBlockToRow(item, userId)),
     tasks: state.tasks.filter((task) => !isDemoTask(task)).map((item) => taskToRow(item, userId)),
     constraints: state.dayConstraints.flatMap((item) => dayConstraintToRows(item, userId)),
     sleep_logs: state.sleepLogs.map((item) => sleepLogToRow(item, userId)),
