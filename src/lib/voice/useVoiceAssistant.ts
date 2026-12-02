@@ -32,7 +32,8 @@ import { ALL_DAYS, mealsOf } from '../meals'
 import { ordersToIntents, type AppOrder } from './orders'
 import { confirmationQuestion, needsConfirmation } from './confirm'
 import { isConfirmation } from './draftEdits'
-import { newSessionToken, placeDetails, searchPlaces } from '../cloud/places'
+import { placeDetails } from '../cloud/places'
+import { usePlacePicker } from '@/components/places/PlacePickerSheet'
 import {
   AFTER_MEAL_MIN, GYM_TRAINING, WINDOW_IDEAL, gymBedBuffer, gymGoal, gymLateWarning, gymPlace, gymTipLine, nextStep, presetQuestion,
   type PresetAnswers,
@@ -440,37 +441,12 @@ export function useVoiceAssistant(): void {
         return run({ kind: 'trip-mode', placeId: place.id, mode: order.mode })
       }
       case 'direccion': {
-        // "Mi gimnasio es el Smart Fit de Insurgentes": se busca en el mapa y pregunta "¿es este?".
+        // "Mi gimnasio es el Smart Fit de Insurgentes": se abre "¿Es este lugar?" con el mapa
+        // (PlacePickerSheet), con lo que encontró el buscador; eliges y ajustas el punto.
         const place = findPlace(order.place)
         if (!place) return { text: `No encontré el lugar «${order.place}». Dime primero cómo se llama, por ejemplo «agrega mi gimnasio».` }
-        voice().setFeedback('Buscando la dirección…')
-        void (async () => {
-          const token = newSessionToken()
-          const home = store.places.find((item) => item.kind === 'casa' && item.lat !== undefined && item.lng !== undefined)
-          const result = await searchPlaces(order.query, token, home ? { lat: home.lat as number, lng: home.lng as number } : undefined)
-          if (!result.ok || !result.suggestions.length) {
-            say(result.ok ? 'No encontré esa dirección. Dímela de otra forma, o búscala en Ajustes → Lugares.' : result.message, {
-              lines: ['lugar-sin-direccion'],
-            })
-            return
-          }
-          const top = result.suggestions.slice(0, 3)
-          const choose = (index: number): VoiceIntent => ({
-            kind: 'app',
-            order: { op: 'direccion-elegida', placeId: place.id, suggestionId: top[index].placeId, token, text: top[index].text },
-          })
-          holdChoice(
-            [
-              { label: 'Sí, es ese', intent: choose(0) },
-              ...top.slice(1).map((suggestion, index) => ({ label: suggestion.text.split(',')[0].slice(0, 40), intent: choose(index + 1) })),
-              { label: 'Ninguno', intent: { kind: 'say', text: 'Va, no guardé nada. Búscala en Ajustes → Lugares.' } },
-            ],
-            undefined,
-            PRESET_CHOICE_MS,
-          )
-          say(`¿Es este? ${top[0].text}`, { lines: ['lugar-es-este'], ms: PRESET_CHOICE_MS })
-        })()
-        return null
+        usePlacePicker.getState().open(place.id, order.query)
+        return { text: `Busqué «${order.query}». ¿Es este lugar? Elige en el mapa y lo guardo.`, lines: ['lugar-es-este'] }
       }
       case 'direccion-elegida': {
         void (async () => {

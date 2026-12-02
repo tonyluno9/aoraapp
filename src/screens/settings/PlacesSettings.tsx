@@ -12,6 +12,7 @@ import { MODE_LABEL } from '@/lib/travel'
 import { ModeIcon } from '@/components/travel/ModeIcon'
 import { cn } from '@/lib/cn'
 import { SettingsPage } from './SettingsShell'
+import { usePlacePicker } from '@/components/places/PlacePickerSheet'
 
 export const KIND_LABEL: Record<PlaceKind, string> = {
   casa: 'Casa',
@@ -147,6 +148,17 @@ export function PlacesSettings() {
                       {place.mode && ` · ${place.mode === 'pie' ? 'caminando' : `en ${MODE_LABEL[place.mode]}`}${place.travelMin ? `, ${place.travelMin} min` : ''}`}
                     </span>
                   </span>
+                  {placesSearchAvailable() && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      iconOnly
+                      aria-label={`Ver ${place.name} en el mapa`}
+                      onClick={() => usePlacePicker.getState().open(place.id, place.address ?? place.name)}
+                    >
+                      <MapPin size={14} aria-hidden="true" />
+                    </Button>
+                  )}
                   <Button size="sm" variant="ghost" iconOnly aria-label={`Editar ${place.name}`} onClick={() => setEditing(place)}>
                     <Pencil size={14} aria-hidden="true" />
                   </Button>

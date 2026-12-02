@@ -15,6 +15,7 @@ import { usePlanContext } from '@/lib/usePlanContext'
 import { useNotificationActions } from '@/lib/notifications/useNotificationActions'
 import { ArrivalPrompt } from '@/components/location/ArrivalPrompt'
 import { AssistantOverlay } from '@/components/voice/Assistant'
+import { PlacePickerSheet } from '@/components/places/PlacePickerSheet'
 import { useVoiceAssistant } from '@/lib/voice/useVoiceAssistant'
 import { Tour } from '@/components/tour/Tour'
 import { DeepSetup } from '@/components/tour/DeepSetup'
@@ -114,6 +115,7 @@ export function AppShell() {
       <BottomNav />
       <CaptureSheet open={captureOpen} onClose={closeSheet} />
       <AssistantOverlay />
+      <PlacePickerSheet />
       <CommandPalette />
       <ArrivalPrompt />
       <Tour />

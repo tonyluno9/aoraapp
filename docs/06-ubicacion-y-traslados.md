@@ -273,3 +273,14 @@ Se deja preparado; se construye en la fase C ([12](12-hoja-de-ruta.md)).
 6. **Push nativo:** `push_subscriptions` agrega `kind` (`webpush` | `fcm` | `apns`) y `notify` envía por el canal correspondiente; requiere proyecto de Firebase y llave APNs (secretos `FCM_SERVICE_ACCOUNT_JSON`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY`; confirmar tras implementación).
 7. **Auth:** deep link `app.aoraa.task://auth-callback` agregado a las URLs de redirección de Supabase; OAuth de integraciones abre el navegador del sistema y vuelve por deep link.
 8. **Mismo código:** `src/lib/location/*` detecta `Capacitor.isNativePlatform()` y usa geocercas; la lógica de `arrival.ts` sigue igual para el primer plano.
+
+## 1c. Elegir el lugar en un mapa (2 dic 2026)
+
+Cuando le dices a Aura dónde queda un lugar ("mi escuela está en Ciudad Universitaria"), o tocas el ícono de mapa en Ajustes → Lugares, se abre **"¿Dónde queda…?"** (`src/components/places/PlacePickerSheet.tsx`):
+
+- Arriba, el buscador (Google, función `places`) con lo que dijiste; debajo, hasta 5 lugares encontrados para elegir.
+- Un mapa pequeño (`MapPicker.tsx`, Leaflet con mapas de OpenStreetMap) con el punto: se mueve tocando el mapa o arrastrándolo.
+- **Guardar aquí** guarda la dirección y el punto; si ya sabe en qué vas, calcula una vez cuánto tardas. Se puede deshacer.
+
+El mapa es de OpenStreetMap (gratis, con su atribución) porque mostrar Google Maps en el navegador pide otra llave aparte; la búsqueda y las direcciones siguen siendo de Google.
+
