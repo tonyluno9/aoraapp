@@ -1156,6 +1156,15 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.0
+    },
+    {
+      "id": "borrar-cuales",
+      "muestra": "[borrar-cuales]",
+      "dice": [
+        "Antes de borrar: <#0.15#> ¿borro solo las que vienen, <#0.1#> o también las que ya pasaron?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
     }
   ]
 }

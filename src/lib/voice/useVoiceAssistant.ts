@@ -465,10 +465,44 @@ export function useVoiceAssistant(): void {
         store.setTheme(intent.theme)
         return { text: intent.say }
       case 'clear': {
+        // "Borra todas las tareas": ¿solo las que vienen o también las que ya pasaron?
+        if (intent.all && intent.past === undefined) {
+          const now = new Date()
+          const coming = tasksToClear(store.tasks, now, { week: true, pending: true, future: true, past: false }).length
+          const past = tasksToClear(store.tasks, now, { week: false, pending: false, past: true }).length
+          if (!coming && !past) return { text: 'No tienes tareas que borrar' }
+          holdChoice(
+            [
+              { label: `Solo las que vienen (${coming})`, intent: { kind: 'clear', week: true, pending: true, all: true, future: true, past: false } },
+              { label: `Todas, también las pasadas (${coming + past})`, intent: { kind: 'clear', week: true, pending: true, all: true, future: true, past: true } },
+              { label: 'No borres nada', intent: { kind: 'say', text: 'Va, no cambié nada.' } },
+            ],
+            (text) => {
+              const folded = foldSpeech(text)
+              if (/\b(?:pasadas|todas|todo|tambien|absolutamente)\b/.test(folded) && !/\bsolo\b/.test(folded)) {
+                return { kind: 'clear', week: true, pending: true, all: true, future: true, past: true }
+              }
+              if (/\b(?:que vienen|futuras|siguientes|solo)\b/.test(folded)) return { kind: 'clear', week: true, pending: true, all: true, future: true, past: false }
+              if (/^(?:no|nada|cancela|mejor no)\b/.test(folded)) return { kind: 'say', text: 'Va, no cambié nada.' }
+              return null
+            },
+            PRESET_CHOICE_MS,
+          )
+          playCue('duda')
+          return {
+            text: `¿Borro solo las que vienen (${coming}) o también las que ya pasaron (${past})?`,
+            lines: ['borrar-cuales'],
+            hold: true,
+          }
+        }
         const doomed = tasksToClear(store.tasks, new Date(), intent)
         const where = intent.dateISO
           ? `de ${formatRelativeDay(toDate(`${intent.dateISO}T12:00:00`)).toLowerCase()}`
-          : intent.week && intent.pending
+          : intent.past
+            ? 'de tu semana y tus pendientes, también las que ya pasaron'
+            : intent.future
+              ? 'de tu semana y tus pendientes'
+              : intent.week && intent.pending
             ? 'de tu semana y tus pendientes'
             : intent.week
               ? 'de tu semana'

@@ -73,7 +73,7 @@ const REWRITES: Array<[RegExp, (match: RegExpExecArray) => Rule]> = [
   [/^Borré «(.+)»$/, (m) => ({ line: 'tarea-borrada', opener: opener('va'), speech: `Borré ${m[1]}.`, tono: 'neutral' })],
   [/^No encontré «(.+)»$/, (m) => ({ line: 'tarea-no-encontrada', opener: opener('mmm'), speech: `No encontré ${m[1]}.`, tono: 'neutral' })],
   [
-    /^Borré (una tarea|\d+ tareas) (de tu semana y tus pendientes|de tu semana|pendientes)\.?( Si fue un error.*)?$/,
+    /^Borré (una tarea|\d+ tareas) (de tu semana y tus pendientes(?:, también las que ya pasaron)?|de tu semana|pendientes)\.?( Si fue un error.*)?$/,
     (m) => ({ line: 'tareas-borradas', opener: opener('va'), speech: sentence(`Borré ${m[1]} ${m[2]}`) + (m[3] ?? ''), tono: 'neutral' }),
   ],
   [/^Regresé (\d+) tareas$/, (m) => ({ line: 'tareas-regresadas', opener: opener('listo'), speech: `Regresé ${m[1]} tareas.`, tono: 'alegre' })],

@@ -12,8 +12,12 @@ import type { VoiceIntent } from './commands'
 
 const BIG_KINDS = new Set<VoiceIntent['kind']>(['clear', 'move-day', 'tidy-day', 'day-change', 'shift'])
 
+/** "Borra todas las tareas" sin decir cuáles: ya pregunta "¿también las pasadas?" (no dos veces). */
+const asksItself = (intent: VoiceIntent) => intent.kind === 'clear' && intent.all === true && intent.past === undefined
+
 /** ¿Hay que preguntar antes de hacer esto? */
 export function needsConfirmation(intents: VoiceIntent[]): boolean {
+  if (intents.length === 1 && asksItself(intents[0])) return false
   const changes = intents.filter((intent) => !(intent.kind === 'app' && intent.order.op === 'anota'))
   if (changes.some((intent) => BIG_KINDS.has(intent.kind))) return true
   if (
@@ -47,7 +51,17 @@ export function describeIntent(intent: VoiceIntent, tasks: Task[], now: Date = n
   switch (intent.kind) {
     case 'clear': {
       const count = tasksToClear(tasks, now, intent).length
-      const where = intent.dateISO ? `de ${dayName(intent.dateISO, now)}` : intent.week && intent.pending ? 'de tu semana y tus pendientes' : intent.week ? 'de tu semana' : 'pendientes'
+      const where = intent.dateISO
+        ? `de ${dayName(intent.dateISO, now)}`
+        : intent.past
+          ? 'en total, también las que ya pasaron'
+          : intent.future
+            ? 'de aquí en adelante y tus pendientes'
+            : intent.week && intent.pending
+              ? 'de tu semana y tus pendientes'
+              : intent.week
+                ? 'de tu semana'
+                : 'pendientes'
       return `borrar ${count === 1 ? 'una tarea' : `${count} tareas`} ${where}`
     }
     case 'remove':

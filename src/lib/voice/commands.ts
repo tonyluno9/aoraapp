@@ -7,6 +7,7 @@ import type { PaletteId } from '../palettes'
 import type { ThemePreference } from '../theme'
 import { detectPreset, type PresetAnswers, type PresetId } from '../presets'
 import type { AppOrder } from './orders'
+import { viewDayRoute } from './viewDay'
 
 /**
  * Aura, el asistente que escucha siempre (docs/09 §4.4): su nombre la despierta ("Aura,
@@ -20,7 +21,18 @@ export type VoiceIntent =
   | { kind: 'palette'; palette: PaletteId; say: string }
   | { kind: 'theme'; theme: ThemePreference; say: string }
   /** Borrar tareas: las de los próximos 7 días, las pendientes sin acomodar, o las dos. */
-  | { kind: 'clear'; week: boolean; pending: boolean; all?: boolean; dateISO?: string }
+  | {
+      kind: 'clear'
+      week: boolean
+      pending: boolean
+      /** "Borra todas las tareas": antes de borrar pregunta si también las pasadas. */
+      all?: boolean
+      dateISO?: string
+      /** Todas las que vienen (cualquier fecha) y las pendientes. */
+      future?: boolean
+      /** También las que ya pasaron (hechas o no). */
+      past?: boolean
+    }
   | { kind: 'undo' }
   /** "Marca como hecha la práctica de programación": `query` es el título como lo dijo. */
   | { kind: 'complete'; query: string }
@@ -228,6 +240,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   // "Agrega a pendientes que…", "pon en mi lista…": se anota (no se abre la pantalla de pendientes).
   // Va la frase entera: el intérprete limpia el título y, sin día, le da hora en esta semana.
   if (LIST_ADD.test(folded)) return { kind: 'capture', text }
+  // "Muéstrame ayer", "ahora abre el lunes pasado", "el martes de esta semana" (viewDay.ts).
+  const view = viewDayRoute(folded, now)
+  if (view) return { kind: 'navigate', ...view }
   // "Quiero empezar a ir al gimnasio": Aura pregunta lo que falta y arma la rutina (docs/19).
   const preset = detectPreset(text)
   if (preset) return { kind: 'preset', ...preset }
@@ -938,7 +953,16 @@ function clearIntent(folded: string, now: Date = new Date()): VoiceIntent | null
     const one = /^\w+\s+(?:la tarea\s+(?:de\s+|del\s+)?|lo de\s+|la\s+|el\s+)?(.+)$/.exec(folded)
     return one ? { kind: 'remove', query: one[1] } : null
   }
-  return { kind: 'clear', week: week || everything, pending: pending || everything, ...(everything ? { all: true } : {}) }
+  // "Borra todas, también las pasadas" / "solo las que vienen": ya dijo cuáles.
+  const saysPast = /\b(?:tambien|incluso|hasta|con todo y)\s+las?\s+(?:pasadas|viejas|anteriores|hechas|de antes)\b|\b(?:absolutamente|desde cero|todo todo|todas todas)\b/.test(folded)
+  const saysFuture = /\b(?:solo|nada mas|nomas)\s+las?\s+(?:que vienen|futuras|siguientes|proximas|que faltan)\b/.test(folded)
+  if (everything) {
+    return {
+      kind: 'clear', week: true, pending: true, all: true,
+      ...(saysFuture ? { future: true, past: false } : saysPast && /\b(?:pasadas|viejas|anteriores|hechas|de antes)\b/.test(folded) ? { future: true, past: true } : {}),
+    }
+  }
+  return { kind: 'clear', week, pending }
 }
 
 /**

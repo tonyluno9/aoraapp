@@ -14,7 +14,22 @@ function dayKeyOf(value: string): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-export function tasksToClear(tasks: Task[], now: Date, scope: { week: boolean; pending: boolean; dateISO?: string }): Task[] {
+export function tasksToClear(
+  tasks: Task[],
+  now: Date,
+  scope: { week: boolean; pending: boolean; dateISO?: string; future?: boolean; past?: boolean },
+): Task[] {
+  // "Borra todas las tareas": las que vienen (cualquier fecha) y las pendientes; con `past`,
+  // también las que ya pasaron. Los eventos de calendarios conectados no se tocan.
+  if (scope.future || scope.past) {
+    const nowMs = now.getTime()
+    return tasks.filter((task) => {
+      if (task.externalOrigin) return false
+      if (!task.scheduledAt) return Boolean(scope.future)
+      const at = toDate(task.scheduledAt).getTime()
+      return at >= nowMs ? Boolean(scope.future) : Boolean(scope.past)
+    })
+  }
   // "Borra todo lo de hoy": solo ese día, no la semana ni los pendientes.
   if (scope.dateISO) {
     return tasks.filter((task) => Boolean(task.scheduledAt) && !task.externalOrigin && dayKeyOf(task.scheduledAt as string) === scope.dateISO)

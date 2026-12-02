@@ -111,3 +111,24 @@ describe('lo que se le cambia a algo que apenas se va a anotar va en la nota', (
     expect(intents.map((intent) => (intent.kind === 'app' ? `app:${intent.order.op}` : intent.kind))).toEqual(['app:tarea', 'app:anota'])
   })
 })
+
+describe('"borra todas las tareas" pregunta si también las pasadas', () => {
+  it('sin decir cuáles, pregunta; si lo dice, ya no', async () => {
+    const { parseVoiceCommand } = await import('./commands')
+    expect(parseVoiceCommand('borra absolutamente todas las tareas', NOW)).toMatchObject({ kind: 'clear', all: true })
+    expect(parseVoiceCommand('borra todas mis tareas', NOW)).not.toHaveProperty('past')
+    expect(parseVoiceCommand('borra todas las tareas, también las pasadas', NOW)).toMatchObject({ future: true, past: true })
+    expect(parseVoiceCommand('borra todas las tareas, solo las que vienen', NOW)).toMatchObject({ future: true, past: false })
+    expect(needsConfirmation([parseVoiceCommand('borra todas mis tareas', NOW)])).toBe(false)
+  })
+
+  it('las pasadas solo se borran si lo pides', async () => {
+    const { tasksToClear } = await import('./actions')
+    const past = { ...task('p', 'Ayer'), scheduledAt: new Date(2026, 11, 1, 9).toISOString() }
+    const future = { ...task('f', 'Mañana'), scheduledAt: new Date(2026, 11, 20, 9).toISOString() }
+    const pending = { ...task('n', 'Sin hora'), scheduledAt: null }
+    const tasks = [past, future, pending]
+    expect(tasksToClear(tasks, NOW, { week: true, pending: true, future: true, past: false }).map((item) => item.id)).toEqual(['f', 'n'])
+    expect(tasksToClear(tasks, NOW, { week: true, pending: true, future: true, past: true }).map((item) => item.id)).toEqual(['p', 'f', 'n'])
+  })
+})
