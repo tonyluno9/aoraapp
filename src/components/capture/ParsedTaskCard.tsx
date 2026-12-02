@@ -1,4 +1,4 @@
-import { MapPin, Printer, Repeat, Sparkles, TriangleAlert, Wrench } from 'lucide-react'
+import { Bell, MapPin, Printer, Repeat, Sparkles, TriangleAlert, Wrench } from 'lucide-react'
 import type { Attendance, Category, Place, Priority, RecurrenceRule, Resource } from '@/lib/types'
 import { CATEGORIES } from '@/lib/types'
 import type { ReviewField } from '@/lib/ai/confidence'
@@ -40,7 +40,7 @@ export interface CaptureDraft {
 }
 
 interface ParsedTaskCardProps {
-  draft: CaptureDraft & { notes?: string }
+  draft: CaptureDraft & { notes?: string; reminderMin?: number }
   /** Aviso si la hora elegida choca con el horario, un bloque fijo u otra tarea. */
   warning?: string | null
   /** Campos dudosos (se marcan en ámbar). */
@@ -198,6 +198,13 @@ export function ParsedTaskCard({
           ))}
         </select>
       </div>
+
+      {draft.reminderMin !== undefined && (
+        <p className="flex items-center gap-2 text-aux text-text">
+          <Bell size={14} className="shrink-0 text-accent" aria-hidden="true" />
+          {draft.reminderMin === 0 ? 'Recordatorio: te aviso a la hora' : `Recordatorio: te aviso ${formatDuration(draft.reminderMin)} antes`}
+        </p>
+      )}
 
       <textarea
         aria-label="Descripción"

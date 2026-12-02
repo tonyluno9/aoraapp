@@ -4,7 +4,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { useUIStore } from '@/store/useUIStore'
 import { useVoiceStore } from '@/store/useVoiceStore'
 import { speechSupported } from '@/lib/speech'
-import { extractWake, foldSpeech, parseVoiceCommands, withAIReview, type VoiceIntent } from './commands'
+import { extractWake, foldSpeech, parseVoiceCommands, throughAura, type VoiceIntent } from './commands'
 import { CLOUD_ENABLED } from '../cloud/mode'
 import { startMicLevel } from './level'
 import { canListenLocally, startListener } from './listener'
@@ -740,8 +740,10 @@ export function useVoiceAssistant(): void {
     thinking.current?.abort()
     const controller = new AbortController()
     thinking.current = controller
-    voice().setFeedback('Déjame pensarlo…')
+    voice().setFeedback('Déjame ver…')
     voice().setThinking(true)
+    // Al instante, mientras Haiku piensa (1–2 s): que se note que te oyó.
+    if (useAppStore.getState().voiceReplies) speakLine('pensando')
     const outcome = await askAura(intent.text, controller.signal).finally(() => {
       if (thinking.current === controller) voice().setThinking(false)
     })
@@ -858,7 +860,7 @@ export function useVoiceAssistant(): void {
       }
     }
     // Lo que cambia tareas lo revisa Haiku antes de hacerlo (sin IA, las reglas).
-    actOn(withAIReview(parseVoiceCommands(text), text, CLOUD_ENABLED))
+    actOn(throughAura(parseVoiceCommands(text), text, CLOUD_ENABLED))
   }
 
   /** Hace los pedidos en orden; la captura (abre la hoja) va al final. Dice todo junto. */

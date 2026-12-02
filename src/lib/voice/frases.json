@@ -963,6 +963,17 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.0
+    },
+    {
+      "id": "pensando",
+      "muestra": "[pensando]",
+      "dice": [
+        "Déjame ver.",
+        "A ver.",
+        "Va, déjame ver."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
     }
   ]
 }

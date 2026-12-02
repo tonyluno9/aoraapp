@@ -327,6 +327,8 @@ export function interpretToCapture(result: InterpretResult, ctx: ConvertContext)
     }
     const rule = recurrenceOf(item.recurrence)
     if (rule) base.recurrenceRule = rule
+    // "Recuérdame…": es un recordatorio (te avisa), no solo una tarea en la agenda.
+    if (typeof item.reminder_min === 'number' && item.reminder_min >= 0) base.reminderMin = clamp(item.reminder_min, 0, 24 * 60)
 
     // Tarea grande con pasos: un bloque por paso, encadenados.
     const steps = item.steps.filter((step) => step.title.trim() && step.duration_min > 0)

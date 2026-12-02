@@ -976,23 +976,24 @@ function dayTarget(target: string, now: Date): VoiceIntent | null {
 }
 
 /**
- * Lo que cambia tareas (mover, borrar, renombrar, acomodar, metas…) lo revisa Haiku antes de
- * hacerlo, como Muse: las reglas a veces toman la tarea o el día equivocado. Haiku lo traduce a
- * órdenes exactas con la agenda a la vista; sin IA (modo local, sin red, sin cuota) se hace lo
- * que entendieron las reglas. Lo instantáneo (pantallas, colores, deshacer, preguntas) no pasa.
+ * Aura funciona con Haiku (docs/04 §2b): todo lo que hay que entender (anotar, recordar, mover,
+ * borrar, metas, preguntas…) lo decide Haiku con la agenda a la vista, y lo traduce a órdenes que
+ * la app sabe hacer. Las reglas solo hacen lo instantáneo y sin duda (callar, cancelar, deshacer,
+ * colores, abrir pantallas, contestar una pregunta que Aura ya hizo) y son el respaldo cuando no
+ * hay IA (modo local, sin red, sin cuota): entonces se hace lo que entendieron.
+ * Más adelante, lo que demostremos que las reglas hacen perfecto se agrega a esta lista.
  */
-const REVIEWED_KINDS = new Set<VoiceIntent['kind']>([
-  'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift',
-  'move-day', 'tidy-day', 'day-change', 'goal',
+export const INSTANT_KINDS = new Set<VoiceIntent['kind']>([
+  'stop', 'cancel', 'undo', 'empty', 'navigate', 'palette', 'theme', 'voice-replies', 'nudges', 'goals',
+  'clarify', 'trip-mode', 'preset', 'ai',
 ])
 
-export function withAIReview(intents: VoiceIntent[], text: string, aiAvailable: boolean): VoiceIntent[] {
-  if (!aiAvailable) return intents
-  if (!intents.some((intent) => REVIEWED_KINDS.has(intent.kind))) return intents
-  // Lo que ya va a Haiku o espera respuesta de la persona no se toca.
-  // Lo que ya va a Haiku o espera respuesta de la persona no se toca. Una orden junto con algo
-  // nuevo que anotar ("mueve el gym al jueves y anota comprar pan") tampoco: Haiku devuelve una
-  // sola cosa y se perdería la otra; la tarea nueva la revisa Haiku en la hoja de captura.
-  if (intents.some((intent) => intent.kind === 'ai' || intent.kind === 'clarify' || intent.kind === 'capture')) return intents
-  return [{ kind: 'ai', text, fallback: { kind: 'unknown' }, fallbacks: intents }]
+export function throughAura(intents: VoiceIntent[], text: string, aiAvailable: boolean): VoiceIntent[] {
+  if (!aiAvailable || !text.trim()) return intents
+  if (intents.every((intent) => INSTANT_KINDS.has(intent.kind))) return intents
+  // Sin IA o si Haiku no lo traduce a nada: lo que entendieron las reglas.
+  return [{ kind: 'ai', text, fallback: { kind: 'unknown' }, fallbacks: intents.filter((intent) => intent.kind !== 'ai') }]
 }
+
+/** Antes solo revisaba los cambios; ahora todo lo que no es instantáneo va a Haiku. */
+export const withAIReview = throughAura

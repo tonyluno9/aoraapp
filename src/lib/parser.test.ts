@@ -261,3 +261,14 @@ describe('"de la mañana" es la hora, no el día de la tarea que sigue', () => {
     ])
   })
 })
+
+describe('"recuérdame…" es un recordatorio, y la frase de mando no queda en el título', () => {
+  it('con o sin acento, "avísame", "quiero que me recuerdes"', () => {
+    const now = new Date(2026, 11, 2, 9, 0)
+    const parse = (said: string) => parsePhrase(said, now).map((task) => [task.title, task.reminderMin])
+    expect(parse('recuérdame hacer la tarea de física')).toEqual([['Hacer la tarea de física', 0]])
+    expect(parse('Recuérdame que tengo que llamar a Ana a las 5')).toEqual([['Llamar a Ana', 0]])
+    expect(parse('quiero que me recuerdes comprar pan')).toEqual([['Comprar pan', 0]])
+    expect(parse('llamar a Ana a las 5')).toEqual([['Llamar a Ana', undefined]])
+  })
+})

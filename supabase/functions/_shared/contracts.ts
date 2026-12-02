@@ -131,6 +131,8 @@ export interface InterpretTask {
   /** Va después de la tarea con este índice (secuencias). */
   after_index: number | null
   steps: Array<{ title: string; duration_min: number }>
+  /** Pidió que se le recuerde: minutos antes de avisar (0 = a la hora). -1 o ausente: no. */
+  reminder_min?: number
   recurrence: {
     freq: 'daily' | 'weekly' | 'monthly'
     interval: number

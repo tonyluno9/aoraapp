@@ -23,6 +23,7 @@ export const InterpretOutput = assertShape<InterpretResult>()(
         teardown_min: z.number().int().nullable(),
         after_index: z.number().int().nullable().describe('Va después de la tarea con este índice'),
         steps: z.array(Step),
+        reminder_min: z.number().int().optional(),
         recurrence: z
           .object({
             freq: z.enum(['daily', 'weekly', 'monthly']),
@@ -71,6 +72,8 @@ const wireTask = InterpretOutput.shape.tasks.element
 export const InterpretWire = z.object({
   tasks: z.array(
     wireTask.extend({
+      // Sin unión (nullable): el tope de la API es 16 por esquema.
+      reminder_min: z.number().int().describe('Si pide que le recuerdes o avises: minutos antes (0 = a la hora). -1 si no'),
       recurrence: z
         .object({
           freq: z.enum(['daily', 'weekly', 'monthly']),

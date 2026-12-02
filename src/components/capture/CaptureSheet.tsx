@@ -57,7 +57,7 @@ type Mode = 'texto' | 'voz'
 /** Campos del intérprete que la tarjeta no muestra pero la tarea sí guarda. */
 type DraftExtras = Pick<
   Task,
-  'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId' | 'recurrenceRule' | 'notes'
+  'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId' | 'recurrenceRule' | 'notes' | 'reminderMin'
 > & { placeAlias?: string }
 
 function extrasOf(item: ParsedTask): DraftExtras {
@@ -69,6 +69,7 @@ function extrasOf(item: ParsedTask): DraftExtras {
   if (item.teardownMin !== undefined) extras.teardownMin = item.teardownMin
   if (item.resourceId) extras.resourceId = item.resourceId
   if (item.recurrenceRule) extras.recurrenceRule = item.recurrenceRule
+  if (item.reminderMin !== undefined) extras.reminderMin = item.reminderMin
   if (item.notes) extras.notes = item.notes
   return extras
 }
@@ -624,6 +625,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
         resourceId: draft.resourceId,
         ...(draft.recurrenceRule ? { recurrenceRule: draft.recurrenceRule } : {}),
         ...(draft.notes ? { notes: draft.notes } : {}),
+        ...(draft.reminderMin !== undefined ? { reminderMin: draft.reminderMin } : {}),
       })
       created.push(task.id)
     }

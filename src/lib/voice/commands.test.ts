@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { captureText, extractWake, isAgendaOrder, parseVoiceCommand, parseVoiceCommands, withAIReview } from './commands'
+import { captureText, extractWake, isAgendaOrder, parseVoiceCommand, parseVoiceCommands, throughAura } from './commands'
 
 // Domingo 29 de noviembre de 2026, 18:00.
 const NOW = new Date(2026, 10, 29, 18, 0)
@@ -235,8 +235,8 @@ describe('una orden nunca se anota como tarea', () => {
   })
 })
 
-describe('Haiku revisa lo que cambia tareas (como Muse)', () => {
-  const review = (said: string, ai = true) => withAIReview(parseVoiceCommands(said, NOW), said, ai)
+describe('Aura funciona con Haiku: todo lo que hay que entender pasa por él', () => {
+  const review = (said: string, ai = true) => throughAura(parseVoiceCommands(said, NOW), said, ai)
 
   it('mover, borrar, renombrar o acomodar pasa por Haiku, con lo de las reglas de respaldo', () => {
     for (const said of ['mueve el gimnasio al jueves a las 6', 'borra comprar pan', 'acomoda mi día', 'renombra junta a junta con Ana']) {
@@ -250,9 +250,17 @@ describe('Haiku revisa lo que cambia tareas (como Muse)', () => {
     expect(review('mueve el gimnasio al jueves a las 6', false)).toEqual(parseVoiceCommands('mueve el gimnasio al jueves a las 6', NOW))
   })
 
-  it('lo instantáneo no espera a Haiku: pantallas, colores, deshacer y tareas nuevas', () => {
-    for (const said of ['abre mi semana', 'modo noche', 'deshaz', 'agrega una tarea que sea checar stand clickers']) {
+  it('lo instantáneo no espera a Haiku: pantallas, colores, deshacer, cancelar y el gimnasio', () => {
+    for (const said of ['abre mi semana', 'modo noche', 'deshaz', 'cancela', 'quiero empezar a ir al gimnasio']) {
       expect(review(said)[0]?.kind, said).not.toBe('ai')
+    }
+  })
+
+  it('anotar, recordar y preguntar también van a Haiku, con las reglas de respaldo', () => {
+    for (const said of ['agrega una tarea que sea checar stand clickers', 'recuérdame pagar la luz mañana a las 9', '¿qué tengo mañana?', 'tengo que llamar a Ana']) {
+      const [intent] = review(said)
+      expect(intent, said).toMatchObject({ kind: 'ai', text: said })
+      expect(intent.kind === 'ai' && intent.fallbacks?.length, said).toBeTruthy()
     }
   })
 })

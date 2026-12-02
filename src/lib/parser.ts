@@ -43,6 +43,8 @@ export interface ParsedTask {
   resourceId?: string
   /** Repetición que entendió la IA ("cada martes"). */
   recurrenceRule?: RecurrenceRule
+  /** "Recuérdame…": avisar estos minutos antes (0 = a la hora). */
+  reminderMin?: number
 }
 
 /** Quita acentos sin cambiar la longitud del texto, para poder mapear índices. */
@@ -546,9 +548,13 @@ const FILLERS = [
   /^debo\s+/i,
   /^hay que\s+/i,
   /^me toca\s+/i,
-  /^recuerdame que\s+/i,
-  /^recuerdame\s+/i,
-  /^acuerdame de\s+/i,
+  // Con o sin acento ("recuérdame"): el mando de recordar no es parte del título.
+  /^(?:(?:quiero|necesito)\s+)?que\s+me\s+(?:recuerdes|avises)(?:\s+(?:que|de))?\s+/i,
+  /^recu[eé]rdame(?:\s+(?:que|de))?\s+/i,
+  /^(?:recuerdes|avises)(?:\s+(?:que|de))?\s+/i,
+  /^acu[eé]rdame(?:\s+(?:que|de))?\s+/i,
+  /^av[ií]same(?:\s+(?:que|de|para))?\s+/i,
+  /^(?:que\s+)?no\s+se\s+me\s+olvide(?:\s+(?:que|de))?\s+/i,
   /^no olvidar\s+/i,
   /^que\s+/i,
   /^de\s+/i,
@@ -647,6 +653,7 @@ const ACTION_VERBS = new Set([
 const NEW_TASK_PHRASE = /^(?:tengo (?:que|junta|cita|examen|clase|reunion|entrega)|hay que|debo|necesito)\b/
 /** Antes del verbo, estas palabras lo hacen parte de la misma tarea ("voy a hacer", "para entregar"). */
 const BINDS_NEXT = new Set([
+  'recuerdes', 'recuerde', 'recuerdame', 'avises', 'avisame', 'acuerdame', 'olvide',
   'que', 'a', 'al', 'de', 'del', 'para', 'por', 'sin', 'con', 'en', 'y', 'e', 'o', 'u', 'me', 'te', 'se', 'le', 'lo',
   'la', 'el', 'los', 'las', 'un', 'una', 'mi', 'mis', 'tu', 'su', 'voy', 'vas', 'va', 'vamos', 'van', 'ir', 'tengo',
   'tienes', 'tiene', 'debo', 'necesito', 'quiero', 'puedo', 'hay', 'antes', 'despues', 'luego', 'hasta', 'como',
@@ -1348,6 +1355,9 @@ const LIST_TARGET =
 const LIST_PREFIX =
   /^(?:(?:oye|aura)[,\s]+)*(?:agr[eé]g\w*|a[nñ]ad\w*|an[oó]t\w*|ap[uú]nt\w*|p[oó]n\w*|m[eé]t\w*|gu[aá]rd\w*)\s+(?:a|en)\s+(?:mis\s+|los\s+|mi\s+|la\s+)?(?:pendientes|lista(?:\s+de\s+(?:pendientes|tareas|cosas))?|tareas)[,:\s]+(?:que\s+)?/i
 
+/** "Recuérdame…", "avísame…", "no se me olvide…", "quiero que me recuerdes…". */
+const REMIND = /^(?:(?:oye|aura)\s+)*(?:recuerdame|acuerdame|avisame|(?:que\s+)?no se me olvide|(?:(?:quiero|necesito)\s+)?que me (?:recuerdes|avises))\b/
+
 /** ¿La frase manda la tarea a sus pendientes ("agrega a pendientes que…")? */
 export function isListPhrase(text: string): boolean {
   return LIST_TARGET.test(normalize(text.trim().replace(/^(?:(?:oye|ahora|bueno|okay|ok|porfa|por\s+favor|a\s+ver)[,.\s]+)+/i, '')))
@@ -1367,6 +1377,8 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
     .trim()
   // "Agrega a pendientes que…": a dónde va no es parte de la tarea (ni la parte en dos).
   const listed = LIST_TARGET.test(normalize(clean))
+  // "Recuérdame…", "avísame…", "que no se me olvide…": es un recordatorio (te avisa a la hora).
+  const remind = REMIND.test(normalize(clean))
   if (listed) clean = clean.replace(LIST_PREFIX, '').trim()
   if (clean.length === 0) {
     return { tasks: [], profileUpdates: [], confidence: 0, reasons: ['No hay nada que interpretar.'], needsAI: false }
@@ -1413,6 +1425,9 @@ export function analyzePhrase(text: string, now: Date = new Date(), ctx: ParseCo
       if (task.scheduledAt || task.deadline || task.preferredDay) continue
       tasks[index] = { ...task, deadline: atMinutes(sunday, 23 * 60 + 59).toISOString() }
     }
+  }
+  if (remind) {
+    for (const [index, task] of tasks.entries()) if (task.reminderMin === undefined) tasks[index] = { ...task, reminderMin: 0 }
   }
   const unknownDuration = unknownDurationByTask.some(Boolean)
 
