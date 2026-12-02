@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Plus, Trash2 } from 'lucide-react'
 import { Screen } from '@/components/layout/Screen'
 import { Button, Card, Field, Input, useToast } from '@/components/ui'
@@ -8,6 +8,7 @@ import { DAY_INITIAL, DAY_NAME, WEEK_DAY_ORDER, formatDuration, minutesToClock }
 import { dayAvailableMinutes } from '@/lib/capacity'
 import { cn } from '@/lib/cn'
 import { MealsEditor } from '@/components/schedule/MealsEditor'
+import { ScheduleImport } from '@/components/schedule/ScheduleImport'
 import { isMealBlock, mealsOf } from '@/lib/meals'
 import { addDays, startOfDay } from '@/lib/dates'
 
@@ -27,6 +28,7 @@ export function ScheduleSetupScreen({ embedded = false }: { embedded?: boolean }
   const setMeals = useAppStore((state) => state.setMeals)
   const profile = useAppStore((state) => state.profile)
   const savedMeals = mealsOf(availability.fixedBlocks)
+  const [params] = useSearchParams()
   const finishScheduleSetup = useAppStore((state) => state.finishScheduleSetup)
 
   const [label, setLabel] = useState('')
@@ -197,6 +199,8 @@ export function ScheduleSetupScreen({ embedded = false }: { embedded?: boolean }
               Clases, turnos, entrenamientos: el tiempo que ya está ocupado.
             </p>
           </div>
+
+          <ScheduleImport highlight={params.get('importar') === '1'} />
 
           {availability.fixedBlocks.filter((block) => !isMealBlock(block)).map((block) => (
             <Card key={block.id} className="flex items-center gap-4">

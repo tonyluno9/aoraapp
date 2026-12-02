@@ -4,6 +4,8 @@ import { analyzePhrase, hasKnownDuration } from './parser'
 import { findPresenceClash, planCaptured, type PlanContext } from './scheduler'
 import { uid } from './id'
 import { presetSession } from './presets'
+import { bedtimeBufferMin, bedtimeOfNight } from './science'
+import { catalogSession } from './presetCatalog'
 
 /**
  * Metas que avanzan solas (docs/17 §3.3), como los planes de Muse pero sobre el calendario:
@@ -129,8 +131,13 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
         candidates.push(day)
       }
       const preferred = goal.days?.length ? candidates.filter((day) => goal.days?.includes(day.getDay())) : candidates
-      const pool = preferred.length >= Math.min(need, candidates.length) ? preferred : candidates
-      const picks = spread(pool, need)
+      // Primero los días que prefiere (el largo el sábado); si no alcanzan, se completan con
+      // otros días repartidos (antes, si faltaba uno, se ignoraban todos los preferidos).
+      const others = candidates.filter((day) => !preferred.includes(day))
+      const picks =
+        preferred.length >= need
+          ? spread(preferred, need)
+          : [...preferred, ...spread(others, Math.min(need - preferred.length, others.length))].sort((a, b) => a.getTime() - b.getTime())
       if (!picks.length) {
         unplaced += need
         continue
@@ -139,7 +146,7 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
       const done = goalSessions(goal, existing).length
       const fresh: Task[] = picks.map((day, index) => {
         const endOfDay = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 23, 59)
-        const session = presetSession(goal, done + index)
+        const session: { title: string; notes: string; durationMin?: number } | null = presetSession(goal, done + index) ?? catalogSession(goal, done + index)
         return {
           id: uid('task'),
           title: session?.title ?? goal.sessionTitle,
@@ -147,7 +154,7 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
           category: goal.category,
           priority: 'media',
           status: 'pendiente',
-          durationMin: goal.sessionMin,
+          durationMin: session?.durationMin ?? goal.sessionMin,
           scheduledAt: null,
           // Que no se pase al día siguiente (ni de la fecha de la meta).
           deadline: endOfDay.toISOString(),
@@ -166,8 +173,27 @@ export function planGoalSessions(goals: Goal[], tasks: Task[], ctx: Omit<PlanCon
           if (at.getTime() <= now.getTime()) return
           // La hora que dijo la persona se respeta fuera de su horario libre (sin encimarse con nada).
           const availability = goal.fixedTime ? { ...ctx.availability, days: [0, 1, 2, 3, 4, 5, 6], startMin: 0, endMin: 24 * 60 } : ctx.availability
-          const clash = findPresenceClash({ scheduledAt: at.toISOString(), durationMin: task.durationMin, attendance: task.attendance }, [...existing, ...fresh.filter((other) => exact.has(other.id)).map((other) => ({ ...other, scheduledAt: exact.get(other.id) as string }))], availability)
-          if (!clash) exact.set(task.id, at.toISOString())
+          const busy = [...existing, ...fresh.filter((other) => exact.has(other.id)).map((other) => ({ ...other, scheduledAt: exact.get(other.id) as string }))]
+          const fits = (when: Date) =>
+            when.getTime() > now.getTime() &&
+            !findPresenceClash({ scheduledAt: when.toISOString(), durationMin: task.durationMin, attendance: task.attendance }, busy, availability)
+          if (fits(at)) {
+            exact.set(task.id, at.toISOString())
+            return
+          }
+          // Si a esa hora no cabe, lo más cerca de ella ese mismo día (no a primera hora).
+          if (goal.fixedTime) return
+          for (const delta of [30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180, -180]) {
+            const near = new Date(at.getTime() + delta * 60_000)
+            if (near.getDate() !== at.getDate()) continue
+            // Sin pasarse de la hora de terminar antes de dormir (docs/18).
+            const endMin = near.getHours() * 60 + near.getMinutes() + task.durationMin
+            if (ctx.profile && endMin > bedtimeOfNight(ctx.profile.bedtimeMin) - bedtimeBufferMin(task)) continue
+            if (fits(near)) {
+              exact.set(task.id, near.toISOString())
+              return
+            }
+          }
         })
       }
       const plan = planCaptured(

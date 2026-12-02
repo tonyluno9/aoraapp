@@ -9,7 +9,8 @@ import { bedtimeOfNight } from './science'
  * Todo sin IA: las preguntas y los consejos están grabados (ids `gym-*` en frases.json).
  */
 
-export type PresetId = 'gimnasio'
+/** El gimnasio vive aquí; correr, fútbol, idiomas y escuela en presetCatalog.ts. */
+export type PresetId = 'gimnasio' | 'correr' | 'futbol' | 'idioma' | 'escuela'
 export type GymTraining = 'normal' | 'hipertrofia' | 'fuerza' | 'cardio'
 /** Ventana elegida sin hora exacta ("en la tarde"); 'recomienda' = la mejor de tu semana. */
 export type TimeWindow = 'recomienda' | 'manana' | 'tarde' | 'noche'
@@ -23,6 +24,12 @@ export interface PresetAnswers {
   /** En qué va al gimnasio (lo pregunta si el lugar no lo sabe). */
   mode?: TransportModeId
   training?: GymTraining
+  /** Presets del catálogo: la variante ("5k", "liga", "clases"…). */
+  variant?: string
+  /** Escuela: qué hizo con su horario de clases. */
+  horario?: 'foto' | 'listo' | 'despues'
+  /** Idioma que quiere aprender ("inglés"). */
+  language?: string
   perWeek?: number
   /** Días que dijo (0 = domingo). */
   days?: number[]
@@ -128,7 +135,7 @@ export const WINDOW_IDEAL: Record<TimeWindow, number> = { recomienda: 17 * 60 + 
 
 // ── Reconocer el pedido ──────────────────────────────────────────────────────
 
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .toLowerCase()
     .normalize('NFD')
@@ -162,20 +169,20 @@ function trainingIn(folded: string): GymTraining | undefined {
   return TRAINING_WORDS.find(([, pattern]) => pattern.test(folded))?.[0]
 }
 
-function daysIn(folded: string): number[] | undefined {
+export function daysIn(folded: string): number[] | undefined {
   const days = Array.from(new Set(Object.entries(WEEKDAY).filter(([name]) => new RegExp(`\\b${name}s?\\b`).test(folded)).map(([, day]) => day)))
   if (/\bentre semana\b/.test(folded)) return [1, 2, 3, 4, 5]
   return days.length ? days.sort((a, b) => a - b) : undefined
 }
 
-function perWeekIn(folded: string, loose = false): number | undefined {
+export function perWeekIn(folded: string, loose = false): number | undefined {
   const match = /\b(\d|un|una|uno|dos|tres|cuatro|cinco|seis|siete)\s+(?:veces|dias|vez)\b/.exec(folded) ?? (loose ? /^(?:solo\s+|nada mas\s+)?(\d|dos|tres|cuatro|cinco|seis)$/.exec(folded) : null)
   if (!match) return undefined
   const value = /^\d$/.test(match[1]) ? Number(match[1]) : NUMBER[match[1]]
   return value >= 1 && value <= 7 ? value : undefined
 }
 
-function windowIn(folded: string): TimeWindow | undefined {
+export function windowIn(folded: string): TimeWindow | undefined {
   if (/\b(?:recomiendame|recomienda|tu dime|tu elige|la que sea|cuando quieras|la mejor|no se|como veas|cuando tu digas)\b/.test(folded)) return 'recomienda'
   if (/\b(?:en la manana|por la manana|temprano|en las mananas|antes de la escuela|antes del trabajo)\b/.test(folded)) return 'manana'
   if (/\b(?:en la noche|por la noche|en las noches|de noche)\b/.test(folded)) return 'noche'
@@ -184,7 +191,7 @@ function windowIn(folded: string): TimeWindow | undefined {
 }
 
 /** La hora que dijo ("a las 7", "7 de la mañana", "a las 18:30"); "7" sin más es de la tarde. */
-function timeIn(original: string, folded: string): number | undefined {
+export function timeIn(original: string, folded: string): number | undefined {
   if (!/\b(?:a las?|alas|a eso de las|tipo|como a las|\d{1,2}:\d{2}|\d{1,2}\s*(?:am|pm)|de la (?:manana|tarde|noche))\b/.test(folded)) return undefined
   const minutes = timeFromText(original)
   return minutes === null ? undefined : minutes
@@ -214,7 +221,7 @@ export function detectPreset(text: string): { preset: PresetId; answers: PresetA
 
 // ── Las preguntas ────────────────────────────────────────────────────────────
 
-export type PresetStep = 'hora' | 'comida' | 'viaje' | 'tipo' | 'dias'
+export type PresetStep = 'hora' | 'comida' | 'viaje' | 'tipo' | 'dias' | 'horario'
 
 export interface PresetQuestion {
   step: PresetStep
@@ -232,7 +239,7 @@ export function gymPlace(places: Place[]): Place | undefined {
   return places.find((place) => place.kind === 'gimnasio')
 }
 
-const TRIP: Array<{ label: string; mode: TransportModeId; words: RegExp }> = [
+export const TRIP: Array<{ label: string; mode: TransportModeId; words: RegExp }> = [
   { label: 'Caminando', mode: 'pie', words: /\b(?:caminando|a pie|caminar|camino)\b/ },
   { label: 'Coche', mode: 'coche', words: /\b(?:coche|carro|auto|manejando|uber|didi|taxi)\b/ },
   { label: 'Moto', mode: 'moto', words: /\b(?:moto|motocicleta)\b/ },
@@ -256,6 +263,9 @@ export function nextStep(answers: PresetAnswers, places: Place[], hasMeals = tru
 
 export function presetQuestion(step: PresetStep, answers: PresetAnswers): PresetQuestion {
   switch (step) {
+    case 'horario':
+      // El gimnasio no pregunta por el horario de clases (es del preset de escuela).
+      return presetQuestion('tipo', answers)
     case 'hora':
       return {
         step,

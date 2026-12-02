@@ -6,6 +6,7 @@ import { REARRANGE_EXISTING, isReplanRequest } from '../ai/replanRules'
 import type { PaletteId } from '../palettes'
 import type { ThemePreference } from '../theme'
 import { detectPreset, type PresetAnswers, type PresetId } from '../presets'
+import { detectCatalog } from '../presetCatalog'
 import type { AppOrder } from './orders'
 import { viewDayRoute } from './viewDay'
 
@@ -244,7 +245,7 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   const view = viewDayRoute(folded, now)
   if (view) return { kind: 'navigate', ...view }
   // "Quiero empezar a ir al gimnasio": Aura pregunta lo que falta y arma la rutina (docs/19).
-  const preset = detectPreset(text)
+  const preset = detectPreset(text) ?? detectCatalog(text)
   if (preset) return { kind: 'preset', ...preset }
 
   const clear = clearIntent(folded, now)

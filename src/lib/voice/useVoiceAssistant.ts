@@ -37,6 +37,7 @@ import {
   AFTER_MEAL_MIN, GYM_TRAINING, WINDOW_IDEAL, gymBedBuffer, gymGoal, gymLateWarning, gymPlace, gymTipLine, nextStep, presetQuestion,
   type PresetAnswers,
 } from '../presets'
+import { CATALOG, catalogGoal, catalogPlace, catalogQuestion, catalogTipLine, catalogVariant, nextCatalogStep, type CatalogId } from '../presetCatalog'
 
 /** Tras «Aura» sin pedido, cuánto espera antes de volver a esperar su nombre. */
 const AWAKE_MS = 8000
@@ -276,6 +277,62 @@ export function useVoiceAssistant(): void {
   }
 
   type Reply = { text: string; undo?: boolean; spoken?: string; fallbackLine?: string; lines?: string[]; hold?: boolean }
+
+  /** Termina un preset del catálogo (correr, fútbol, idioma, escuela; docs/19). */
+  const finishCatalog = (id: CatalogId, answers: PresetAnswers): Reply => {
+    const def = CATALOG[id]
+    const variant = catalogVariant(id, answers)
+    if (answers.lunchMin !== undefined && answers.lunchMin >= 0) {
+      const lunch = answers.lunchMin
+      useAppStore.getState().addFixedBlock({ label: 'Comida', days: ALL_DAYS, startMin: lunch, endMin: lunch + 60 })
+    }
+    const store = useAppStore.getState()
+    const now = new Date()
+    let place = catalogPlace(def, store.places)
+    const addedPlace = Boolean(def.placeKind && !place)
+    if (def.placeKind && !place) place = store.addPlace({ name: 'Escuela', kind: def.placeKind, radiusM: 150 })
+    let preferredMin = answers.timeMin
+    let why = ''
+    if (preferredMin === undefined) {
+      const activity = id === 'correr' ? 'correr' : id === 'futbol' ? 'jugar futbol' : id === 'idioma' ? `estudiar ${answers.language ?? 'ingles'}` : 'estudiar'
+      const ideal = answers.window && answers.window !== 'recomienda' ? WINDOW_IDEAL[answers.window] : variant.ideal
+      const rec = recommendSlots(
+        activity,
+        {
+          days: answers.days ?? variant.days, count: answers.perWeek ?? variant.perWeek, durationMin: variant.sessionMin, bedBufferMin: def.bedBufferMin,
+          ...(def.category === 'deporte' ? { afterMealMin: AFTER_MEAL_MIN } : {}),
+          ...(ideal !== undefined ? { ideal } : {}),
+        },
+        store,
+        now,
+      )
+      const first = rec ? toDate(rec.slots[0]) : null
+      preferredMin = rec?.timeMin ?? (first ? first.getHours() * 60 + first.getMinutes() : (ideal ?? 18 * 60))
+      why = rec?.why ?? ''
+    }
+    const created = createGoal(catalogGoal(id, answers, preferredMin, place?.id))
+    if (answers.mode && place) void saveTripMode(place.id, answers.mode)
+    rememberUndo(() => {
+      created.undo()
+      if (addedPlace && place) useAppStore.getState().removePlace(place.id)
+      return `Quité tu plan de ${def.noun}`
+    })
+    const hh = `${String(Math.floor(preferredMin / 60)).padStart(2, '0')}:${String(preferredMin % 60).padStart(2, '0')}`
+    const placed = created.plan.tasks.length
+    const perWeek = answers.perWeek ?? variant.perWeek
+    const parts = [
+      `Listo, ${created.goal.title.toLowerCase().startsWith('estudiar') ? 'tu tiempo de estudio' : `tu plan: ${created.goal.title}`}, ${perWeek === 7 ? 'diario' : `${perWeek} días a la semana`} a las ${hh}.`,
+      placed ? `Esta semana: ${sessionsList(created.plan.tasks)}.` : 'Esta semana ya no hay huecos; empiezo la que viene.',
+      why ? `Elegí esa hora porque ${why}.` : null,
+      'En cada sesión te dejé qué hacer.',
+      answers.horario === 'foto' ? 'Ahora sube la foto de tu horario: te abrí Ajustes → Horario.' : null,
+      addedPlace ? 'Agregué tu Escuela a tus lugares: ponle la dirección y te digo a qué hora salir.' : null,
+    ]
+    if (answers.horario === 'foto') navigate('/ajustes/horario?importar=1')
+    else navigate('/metas')
+    playCue('listo')
+    return { text: parts.filter(Boolean).join(' '), undo: true, lines: [catalogTipLine(id, answers)] }
+  }
 
   /**
    * Las órdenes que solo escribe Haiku (orders.ts, docs/04 §2c): editar una tarea, tus comidas,
@@ -774,14 +831,19 @@ export function useVoiceAssistant(): void {
       case 'app':
         return runAppOrder(intent.order)
       case 'preset': {
-        // "Quiero empezar a ir al gimnasio" (docs/19): una pregunta a la vez, grabada.
-        const step = nextStep(intent.answers, store.places, mealsOf(store.availability.fixedBlocks).length > 0)
+        // "Quiero empezar a ir al gimnasio" (docs/19): una pregunta a la vez, grabada. Correr,
+        // fútbol, idiomas y escuela usan el catálogo (presetCatalog.ts).
+        const hasMeals = mealsOf(store.availability.fixedBlocks).length > 0
+        const gym = intent.preset === 'gimnasio'
+        const catalogId = intent.preset as CatalogId
+        const step = gym ? nextStep(intent.answers, store.places, hasMeals) : nextCatalogStep(catalogId, intent.answers, store.places, hasMeals)
         if (!step) {
+          if (!gym) return finishCatalog(catalogId, intent.answers)
           const { training, perWeek } = intent.answers
           if (training && perWeek) return finishGym({ ...intent.answers, training, perWeek })
           return null
         }
-        const question = presetQuestion(step, intent.answers)
+        const question = gym ? presetQuestion(step, intent.answers) : catalogQuestion(catalogId, step, intent.answers)
         const toIntent = (patch: PresetAnswers): VoiceIntent => ({ kind: 'preset', preset: intent.preset, answers: { ...intent.answers, ...patch } })
         holdChoice(
           question.options.map((option) => ({ label: option.label, intent: toIntent(option.patch) })),

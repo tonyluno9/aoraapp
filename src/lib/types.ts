@@ -78,7 +78,7 @@ export interface Goal {
   /** Dónde se hace ("tu Gimnasio"): sus sesiones llevan el viaje desde casa. */
   placeId?: string
   /** Armada por un preset (docs/19): sus sesiones alternan nombre y detalle (Torso / Pierna…). */
-  preset?: { id: 'gimnasio'; training: 'normal' | 'hipertrofia' | 'fuerza' | 'cardio' }
+  preset?: { id: 'gimnasio'; training: 'normal' | 'hipertrofia' | 'fuerza' | 'cardio' } | { id: 'correr' | 'futbol' | 'idioma' | 'escuela'; training: string }
   status: 'activa' | 'pausada' | 'cumplida'
   createdAt: string
 }

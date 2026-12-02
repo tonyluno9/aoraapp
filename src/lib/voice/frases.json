@@ -1165,6 +1165,276 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.0
+    },
+    {
+      "id": "correr-tipo",
+      "muestra": "[correr-tipo]",
+      "dice": [
+        "¡Qué bien! <#0.2#> ¿Para qué vas a correr? <#0.15#> ¿Por salud, para un 5K, un 10K, o un medio maratón?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "correr-hora",
+      "muestra": "[correr-hora]",
+      "dice": [
+        "¿A qué hora te gustaría correr? <#0.2#> Te recomiendo dos horas después de comer, y terminar al menos dos horas antes de dormir."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "correr-dias-salud",
+      "muestra": "[correr-dias-salud]",
+      "dice": [
+        "Para empezar, te recomiendo tres días a la semana, de treinta minutos, a un ritmo en el que puedas platicar. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "correr-dias-5k",
+      "muestra": "[correr-dias-5k]",
+      "dice": [
+        "Para un 5K te recomiendo tres días: dos suaves y uno de intervalos, con el más largo el sábado. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "correr-dias-10k",
+      "muestra": "[correr-dias-10k]",
+      "dice": [
+        "Para un 10K te recomiendo cuatro días: casi todo suave, uno de intervalos, y el largo el sábado. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "correr-dias-21k",
+      "muestra": "[correr-dias-21k]",
+      "dice": [
+        "Para un medio maratón te recomiendo cuatro días: casi todo suave, uno a ritmo fuerte, y el largo el sábado. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "correr-listo-salud",
+      "muestra": "[correr-listo-salud]",
+      "dice": [
+        "¡Listo! Ya armé tu plan para correr. <#0.2#> Empieza suave: si te cansas, alterna un minuto caminando y dos corriendo. <#0.15#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "correr-listo-5k",
+      "muestra": "[correr-listo-5k]",
+      "dice": [
+        "¡Listo! Ya armé tu plan para el 5K. <#0.2#> La mayor parte a ritmo de plática, y sube el largo poco a poco para no lastimarte. <#0.15#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "correr-listo-10k",
+      "muestra": "[correr-listo-10k]",
+      "dice": [
+        "¡Listo! Ya armé tu plan para el 10K. <#0.2#> Casi todo suave, un día fuerte, y el largo cada semana un poquito más. <#0.15#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "correr-listo-21k",
+      "muestra": "[correr-listo-21k]",
+      "dice": [
+        "¡Listo! Ya armé tu plan para el medio maratón. <#0.2#> Paciencia: sube el largo poco a poco, y descansa bien entre días fuertes. <#0.15#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "futbol-tipo",
+      "muestra": "[futbol-tipo]",
+      "dice": [
+        "¡Va! <#0.2#> ¿Cómo vas a jugar? <#0.15#> ¿En una liga con partidos, cascaritas con amigos, o entrenando técnica?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "futbol-hora",
+      "muestra": "[futbol-hora]",
+      "dice": [
+        "¿A qué hora juegas, o te gustaría jugar? <#0.2#> Para que duermas bien, que termine al menos dos horas antes de dormir."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "futbol-dias-liga",
+      "muestra": "[futbol-dias-liga]",
+      "dice": [
+        "Te recomiendo dos días: el partido, y un entrenamiento entre semana, con un día de descanso entre los dos. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "futbol-dias-cascarita",
+      "muestra": "[futbol-dias-cascarita]",
+      "dice": [
+        "Te recomiendo dos días a la semana, sin días seguidos, para que el cuerpo se recupere. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "futbol-dias-tecnica",
+      "muestra": "[futbol-dias-tecnica]",
+      "dice": [
+        "Te recomiendo tres días, alternando técnica y resistencia. <#0.2#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "futbol-listo-liga",
+      "muestra": "[futbol-listo-liga]",
+      "dice": [
+        "¡Listo! Ya puse tus partidos y entrenamientos. <#0.2#> Calienta quince minutos antes de jugar, y toma agua cada quince o veinte minutos."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "futbol-listo-cascarita",
+      "muestra": "[futbol-listo-cascarita]",
+      "dice": [
+        "¡Listo! Ya agendé tus cascaritas. <#0.2#> Calienta antes, estira al final, y no olvides el agua."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "futbol-listo-tecnica",
+      "muestra": "[futbol-listo-tecnica]",
+      "dice": [
+        "¡Listo! Ya armé tus entrenamientos. <#0.2#> Practica con las dos piernas: es lo que más se nota en la cancha. <#0.15#> En cada sesión te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "idioma-tipo",
+      "muestra": "[idioma-tipo]",
+      "dice": [
+        "¡Qué buena idea! <#0.2#> ¿Cómo lo vas a aprender? <#0.15#> ¿Con clases que tienen horario, por tu cuenta con una app o curso, o las dos?"
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "idioma-hora",
+      "muestra": "[idioma-hora]",
+      "dice": [
+        "¿A qué hora te acomoda? <#0.2#> Lo mejor es a la misma hora todos los días: así se vuelve costumbre."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "idioma-dias-clases",
+      "muestra": "[idioma-dias-clases]",
+      "dice": [
+        "¿Cuántos días a la semana son tus clases? <#0.2#> Si son dos, te lo dejo así."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "idioma-dias-ambas",
+      "muestra": "[idioma-dias-ambas]",
+      "dice": [
+        "Te recomiendo cinco días: dos de clase, y práctica corta los demás. <#0.2#> Repasar en varios días es lo que más se te queda. <#0.15#> ¿Te lo dejo así?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "idioma-listo-clases",
+      "muestra": "[idioma-listo-clases]",
+      "dice": [
+        "¡Listo! Ya puse tus clases en tu semana. <#0.2#> Antes de cada una, repasa cinco minutos lo de la anterior."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "idioma-listo-solo",
+      "muestra": "[idioma-listo-solo]",
+      "dice": [
+        "¡Listo! Te puse veinte minutos casi diario. <#0.2#> Un rato corto cada día rinde más que una sesión larga a la semana. <#0.15#> En cada práctica te dejé qué hacer."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "idioma-listo-ambas",
+      "muestra": "[idioma-listo-ambas]",
+      "dice": [
+        "¡Listo! Ya puse tus clases y tu práctica corta. <#0.2#> Escucha algo en el idioma todos los días, aunque sea un ratito."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "escuela-horario",
+      "muestra": "[escuela-horario]",
+      "dice": [
+        "¡Mucho éxito este semestre! <#0.2#> ¿Ya tienes tu horario de clases? <#0.15#> Si me mandas una foto, lo leo y lo pongo en tu semana."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.0
+    },
+    {
+      "id": "escuela-tipo",
+      "muestra": "[escuela-tipo]",
+      "dice": [
+        "¿Cuánto quieres estudiar o hacer tarea al día, fuera de clases? <#0.15#> ¿Una hora, dos, o tres?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "escuela-listo-1h",
+      "muestra": "[escuela-listo-1h]",
+      "dice": [
+        "¡Listo! Te aparté una hora de estudio de lunes a viernes, después de clases. <#0.2#> Repasar un poco cada día rinde más que estudiar todo junto."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "escuela-listo-2h",
+      "muestra": "[escuela-listo-2h]",
+      "dice": [
+        "¡Listo! Te aparté dos horas de estudio de lunes a viernes. <#0.2#> Haz bloques de cincuenta minutos con diez de descanso, y empieza por lo más difícil."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "escuela-listo-3h",
+      "muestra": "[escuela-listo-3h]",
+      "dice": [
+        "¡Listo! Te aparté tres horas de estudio de lunes a viernes, en bloques con descansos. <#0.2#> Y termina dos horas antes de dormir, para descansar bien."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
     }
   ]
 }

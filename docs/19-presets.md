@@ -19,14 +19,14 @@ Estado: ✅ hecho · ⏳ siguiente · 💡 idea.
 | Situación | Estado | Frases que lo activan | Qué pregunta Aura | Qué arma y qué reglas aplica |
 |---|---|---|---|---|
 | **Gimnasio** | ✅ | "quiero empezar a ir al gimnasio", "voy a retomar el gym", "me inscribí al gimnasio", "quiero ir al gym" | ¿A qué hora? · ¿En qué vas a ir? · ¿Qué vas a entrenar (normal, hipertrofia, fuerza, cardio)? · ¿Cuántos días? | Rutina por tipo (abajo). Termina 3 h antes de dormir si es pesado (2 h si no); al recomendar hora, 2 h después de comer |
-| Correr | ⏳ | "quiero empezar a correr", "me quiero preparar para un 5K / 10K / medio maratón" | ¿Para una carrera o por salud? · ¿Qué distancia y para cuándo? · ¿Dónde corres? · ¿A qué hora? | 3 días, uno largo el fin de semana; subir el volumen poco a poco; no dos días fuertes seguidos |
-| Fútbol (o básquet, vóley) | ⏳ | "quiero empezar a jugar fútbol", "me metí a una liga" | ¿Tienes equipo y partidos con horario fijo? · ¿Entrenas aparte? | Partidos como bloques fijos semanales; si no hay liga, 2 días de juego/cascarita; ejercicio intenso (2 h antes de dormir) |
+| Correr | ✅ | "quiero empezar a correr", "me quiero preparar para un 5K / 10K / medio maratón" | ¿Para una carrera o por salud? · ¿Qué distancia y para cuándo? · ¿Dónde corres? · ¿A qué hora? | 3 días, uno largo el fin de semana; subir el volumen poco a poco; no dos días fuertes seguidos |
+| Fútbol (o básquet, vóley) | ✅ | "quiero empezar a jugar fútbol", "me metí a una liga" | ¿Tienes equipo y partidos con horario fijo? · ¿Entrenas aparte? | Partidos como bloques fijos semanales; si no hay liga, 2 días de juego/cascarita; ejercicio intenso (2 h antes de dormir) |
 | Natación | 💡 | "quiero aprender a nadar", "voy a empezar natación" | ¿Clases o nado libre? · ¿Horario de la alberca? | Horario de la alberca como ventana (recurso con horario) |
 | Bici | 💡 | "quiero empezar a andar en bici", "spinning" | ¿Ruta o clase? · ¿A qué hora? | Ruta: preferir luz de día; spinning: como clase fija |
 | Yoga, pilates, caminar | 💡 | "quiero hacer yoga", "quiero caminar diario" | ¿En casa o en clase? · ¿A qué hora? | Ejercicio suave (1 h antes de dormir); se puede en la noche |
 | Box, artes marciales | 💡 | "me metí a box", "quiero aprender jiu-jitsu" | ¿Horario de las clases? | Clases fijas; intenso (2–3 h antes de dormir) |
-| Escuela / universidad | ⏳ | "entré a la uni", "empiezo semestre", "cambié de horario de clases" | ¿Tienes tu horario? (foto o dictado) · ¿En qué vas? · ¿Cuántas horas de tarea al día? | Bloques fijos de clase con traslado; tiempo de estudio repartido en la semana (repasar en varios días rinde más) |
-| Clases de inglés / idiomas | ⏳ | "quiero aprender inglés", "me inscribí a clases de francés" | ¿Clases con horario o por tu cuenta (app, curso)? · ¿Cuántos minutos al día? | Clases fijas + práctica diaria corta (15–30 min); misma hora cada día para la constancia |
+| Escuela / universidad | ✅ | "entré a la uni", "empiezo semestre", "cambié de horario de clases" | ¿Tienes tu horario? (foto o dictado) · ¿En qué vas? · ¿Cuántas horas de tarea al día? | Bloques fijos de clase con traslado; tiempo de estudio repartido en la semana (repasar en varios días rinde más) |
+| Clases de inglés / idiomas | ✅ | "quiero aprender inglés", "me inscribí a clases de francés" | ¿Clases con horario o por tu cuenta (app, curso)? · ¿Cuántos minutos al día? | Clases fijas + práctica diaria corta (15–30 min); misma hora cada día para la constancia |
 | Estudiar para un examen | 💡 | "tengo examen de admisión en marzo", "quiero pasar el TOEFL" | ¿Fecha? · ¿Cuántas horas crees que necesitas? | Proyecto con fecha y tiempo total (docs/17): sesiones repartidas, más ritmo si se atrasa |
 | Curso en línea / programar | 💡 | "quiero aprender a programar", "voy a tomar un curso de Excel" | ¿Cuántas horas por semana? · ¿Tiene fecha? | Sesiones de 45–90 min; trabajo mental termina 2 h antes de dormir |
 | Leer | 💡 | "quiero leer más", "quiero leer un libro al mes" | ¿Cuántos libros o minutos? · ¿Cuándo te gusta leer? | Hábito diario corto; en la noche está bien (relaja) |
@@ -90,3 +90,17 @@ Las opciones no se quitan solas mientras piensas (duran 3 minutos o hasta que co
 
 - No es un entrenador personal ni da indicaciones médicas: son rutinas generales para personas sanas. Si tienes una lesión o condición, pregúntale a un profesional.
 - Los ejercicios de cada sesión son una guía en la descripción; tú los cambias tocando la tarea.
+
+## Correr, fútbol, idiomas y escuela (hechos, `src/lib/presetCatalog.ts`)
+
+Misma conversación que el gimnasio, con frases grabadas (`correr-*`, `futbol-*`, `idioma-*`, `escuela-*`):
+
+| Preset | Pregunta | Variantes (días · duración) | Sesiones |
+|---|---|---|---|
+| Correr | ¿Para qué? → hora → días | Salud (3 · 30 min) · 5K (3 · 40) · 10K (4 · 45) · Medio maratón (4 · 50) | Suave / Intervalos o Tempo / Largo (el sábado, más largo). Casi todo suave y un día fuerte |
+| Fútbol | ¿Liga, cascaritas o técnica? → hora → días | Liga (2: partido + entrenamiento) · Cascaritas (2 · 90) · Técnica (3 · 60) | Partido / Entrenamiento, Cascarita, Técnica / Resistencia |
+| Idioma | ¿Clases, por tu cuenta o las dos? → hora → días | Clases (2 · 90) · Por mi cuenta (6 · 20, casi diario) · Las dos (5) | Clase de inglés / Inglés · Práctica (reconoce inglés, francés, alemán…) |
+| Escuela | ¿Ya tienes tu horario? (foto → Ajustes → Horario) → ¿cuánto estudiar? → en qué vas | 1, 2 o 3 h de lunes a viernes, después de clases | Estudiar · Repaso / Bloque largo (50 min + 10 de descanso) |
+
+Reglas: el ejercicio termina 2 h antes de dormir y, al recomendar, 2 h después de comer; lo de estudio, 2 h antes de dormir. Las sesiones van primero en los días que convienen (el largo de correr el sábado) y a la hora recomendada o lo más cerca, no a primera hora.
+
