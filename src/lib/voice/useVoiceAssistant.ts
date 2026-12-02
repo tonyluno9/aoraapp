@@ -24,11 +24,12 @@ import { logActivity } from '@/store/useActivityStore'
 import { scienceWarning } from '../science'
 import { recommendSlots } from '../recommend'
 import { describeGoal, goalProgress, parseGoal } from '../goals'
-import { createGoal } from '../goalEngine'
+import { createGoal, removeGoal, setGoalStatus } from '../goalEngine'
 import { TRIP_OPTIONS, needsTripMode, placeForActivity, saveTripMode, toPlace, tripSavedLine } from '../trips'
 import { transportIn } from '../placesVoice'
 import type { Place, Task } from '../types'
 import { ALL_DAYS, mealsOf } from '../meals'
+import { parseAppOrder, type AppOrder } from './orders'
 import {
   AFTER_MEAL_MIN, GYM_TRAINING, WINDOW_IDEAL, gymBedBuffer, gymGoal, gymLateWarning, gymPlace, gymTipLine, nextStep, presetQuestion,
   type PresetAnswers,
@@ -71,7 +72,7 @@ const UNDO_MS = 8000
 /** Pedidos que cambian algo: van a "Lo que hizo Aura" (las metas las anota el motor). */
 const CHANGES = new Set<VoiceIntent['kind']>([
   'move', 'remove', 'clear', 'complete', 'rename', 'postpone', 'reminder', 'shift', 'undo',
-  'move-day', 'tidy-day', 'day-change', 'replan', 'theme', 'voice-replies', 'nudges', 'preset',
+  'move-day', 'tidy-day', 'day-change', 'replan', 'theme', 'voice-replies', 'nudges', 'preset', 'app',
 ])
 
 /** "el martes a las 18:00, el jueves a las 18:00 y 2 más". */
@@ -272,6 +273,111 @@ export function useVoiceAssistant(): void {
   }
 
   type Reply = { text: string; undo?: boolean; spoken?: string; fallbackLine?: string; lines?: string[]; hold?: boolean }
+
+  /**
+   * Las órdenes que solo escribe Haiku (orders.ts, docs/04 §2c): editar una tarea, tus comidas,
+   * tu sueño, tu horario, tus metas y tus lugares. Cada una se puede deshacer.
+   */
+  const runAppOrder = (order: AppOrder): Reply | null => {
+    const store = useAppStore.getState()
+    const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+    switch (order.op) {
+      case 'anota':
+        // Lo nuevo se anota en la hoja de captura (Haiku lo vuelve a leer con la agenda).
+        startCapture({ mode: 'texto', text: order.text, autorun: true, decided: true })
+        return null
+      case 'tarea': {
+        const found = resolveTask(store.tasks, order.query)
+        if (!found) return { text: `No encontré «${order.query}».` }
+        const before = { durationMin: found.durationMin, category: found.category, priority: found.priority, notes: found.notes }
+        const patch = { ...order.patch }
+        if (patch.notes && found.notes) patch.notes = `${found.notes.replace(/[.\s]+$/, '')}. ${patch.notes}`
+        store.updateTask(found.id, patch)
+        rememberTask(found.id)
+        rememberUndo(() => {
+          useAppStore.getState().updateTask(found.id, before)
+          return `Regresé «${found.title}» como estaba`
+        })
+        const what = patch.durationMin
+          ? `ahora dura ${formatDuration(patch.durationMin)}`
+          : patch.category
+            ? `ahora es de ${patch.category}`
+            : patch.priority
+              ? `ahora tiene prioridad ${patch.priority}`
+              : 'tiene descripción nueva'
+        return { text: `Listo, «${found.title}» ${what}.`, undo: true }
+      }
+      case 'comidas': {
+        const before = mealsOf(store.availability.fixedBlocks).map((block) => ({ label: block.label, startMin: block.startMin, durationMin: block.endMin - block.startMin }))
+        store.setMeals(order.meals)
+        rememberUndo(() => {
+          useAppStore.getState().setMeals(before)
+          return 'Regresé tus comidas como estaban'
+        })
+        return { text: `Listo, tus comidas: ${order.meals.map((meal) => `${meal.label.toLowerCase()} a las ${hhmm(meal.startMin)}`).join(', ')}.`, undo: true }
+      }
+      case 'sueno': {
+        const before = { bedtimeMin: store.profile.bedtimeMin, wakeMin: store.profile.wakeMin }
+        store.setProfile({
+          ...(order.bedtimeMin !== undefined ? { bedtimeMin: order.bedtimeMin } : {}),
+          ...(order.wakeMin !== undefined ? { wakeMin: order.wakeMin } : {}),
+        })
+        rememberUndo(() => {
+          useAppStore.getState().setProfile(before)
+          return 'Regresé tu horario de sueño'
+        })
+        const parts = [
+          order.bedtimeMin !== undefined ? `te duermes a las ${hhmm(order.bedtimeMin)}` : null,
+          order.wakeMin !== undefined ? `te levantas a las ${hhmm(order.wakeMin)}` : null,
+        ].filter(Boolean)
+        return { text: `Listo, ${parts.join(' y ')}. Protejo ese tiempo para que duermas.`, undo: true }
+      }
+      case 'horario': {
+        const before = { days: store.availability.days, startMin: store.availability.startMin, endMin: store.availability.endMin }
+        store.setAvailability({
+          ...(order.days ? { days: order.days } : {}),
+          ...(order.startMin !== undefined ? { startMin: order.startMin } : {}),
+          ...(order.endMin !== undefined ? { endMin: order.endMin } : {}),
+        })
+        rememberUndo(() => {
+          useAppStore.getState().setAvailability(before)
+          return 'Regresé tu horario'
+        })
+        const range = order.startMin !== undefined && order.endMin !== undefined ? ` de ${hhmm(order.startMin)} a ${hhmm(order.endMin)}` : ''
+        return { text: `Listo, tu horario${range} quedó guardado.`, undo: true }
+      }
+      case 'meta': {
+        const words = foldSpeech(order.query).split(' ').filter((word) => word.length > 2)
+        const goal = (store.profile.goals ?? []).find((item) => {
+          const title = foldSpeech(`${item.title} ${item.sessionTitle}`)
+          return words.length > 0 && words.every((word) => title.includes(word.replace(/s$/, '')))
+        })
+        if (!goal) return { text: `No encontré la meta «${order.query}».` }
+        const snapshot = { goals: store.profile.goals, tasks: store.tasks }
+        if (order.action === 'borra') removeGoal(goal.id)
+        else setGoalStatus(goal.id, order.action === 'pausa' ? 'pausada' : 'activa')
+        rememberUndo(() => {
+          useAppStore.setState((state) => ({ tasks: snapshot.tasks, profile: { ...state.profile, goals: snapshot.goals } }))
+          return `Regresé tu meta «${goal.title}»`
+        })
+        const verb = order.action === 'borra' ? 'Borré' : order.action === 'pausa' ? 'Pausé' : 'Reanudé'
+        return { text: `${verb} tu meta «${goal.title}».`, undo: true }
+      }
+      case 'lugar': {
+        const place = store.addPlace({ name: order.name, kind: order.kind, radiusM: 150 })
+        rememberUndo(() => {
+          useAppStore.getState().removePlace(place.id)
+          return `Quité «${place.name}» de tus lugares`
+        })
+        return { text: `Agregué «${place.name}» a tus lugares. Ponle la dirección en Ajustes → Lugares para calcular el camino.`, undo: true }
+      }
+      case 'viaje': {
+        const place = placeForActivity(order.place, store.places) ?? store.places.find((item) => foldSpeech(item.name) === foldSpeech(order.place))
+        if (!place) return { text: `No encontré el lugar «${order.place}».` }
+        return run({ kind: 'trip-mode', placeId: place.id, mode: order.mode })
+      }
+    }
+  }
 
   const run = (intent: VoiceIntent): Reply | null => {
     const store = useAppStore.getState()
@@ -570,6 +676,8 @@ export function useVoiceAssistant(): void {
           sessionPlace,
         )
       }
+      case 'app':
+        return runAppOrder(intent.order)
       case 'preset': {
         // "Quiero empezar a ir al gimnasio" (docs/19): una pregunta a la vez, grabada.
         const step = nextStep(intent.answers, store.places, mealsOf(store.availability.fixedBlocks).length > 0)
@@ -795,7 +903,18 @@ export function useVoiceAssistant(): void {
         )
         .filter(Boolean)
       const intents: VoiceIntent[] = []
+      const notes: string[] = []
       for (const order of orders) {
+        // Órdenes que solo escribe Haiku: anotar, editar tareas, ajustes, metas y lugares.
+        const app = parseAppOrder(order)
+        if (app?.op === 'anota') {
+          notes.push(app.text)
+          continue
+        }
+        if (app) {
+          intents.push({ kind: 'app', order: app })
+          continue
+        }
         const reorganize = /^reorganiza\s*:?\s*(.+)$/i.exec(order)
         if (reorganize) {
           intents.push({ kind: 'replan', text: reorganize[1], updates: [] })
@@ -803,6 +922,8 @@ export function useVoiceAssistant(): void {
         }
         intents.push(...parseVoiceCommands(order).filter((item) => item.kind !== 'ai' && item.kind !== 'capture' && item.kind !== 'unknown'))
       }
+      // Todo lo nuevo junto, en una sola hoja (va al final, después de los cambios).
+      if (notes.length) intents.push({ kind: 'app', order: { op: 'anota', text: notes.join('. ') } })
       if (intents.length) {
         actOn(intents)
         return

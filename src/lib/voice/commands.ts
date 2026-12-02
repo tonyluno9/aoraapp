@@ -6,6 +6,7 @@ import { REARRANGE_EXISTING, isReplanRequest } from '../ai/replanRules'
 import type { PaletteId } from '../palettes'
 import type { ThemePreference } from '../theme'
 import { detectPreset, type PresetAnswers, type PresetId } from '../presets'
+import type { AppOrder } from './orders'
 
 /**
  * Aura, el asistente que escucha siempre (docs/09 §4.4): su nombre la despierta ("Aura,
@@ -72,6 +73,8 @@ export type VoiceIntent =
   | { kind: 'trip-mode'; placeId: string; mode: TransportModeId }
   /** "Quiero empezar a ir al gimnasio": la conversación del preset (docs/19), con lo ya contestado. */
   | { kind: 'preset'; preset: PresetId; answers: PresetAnswers }
+  /** Una orden de la app que solo escribe Haiku (editar tareas, ajustes, metas, lugares: orders.ts). */
+  | { kind: 'app'; order: AppOrder }
   /** "¿Cómo voy con mis metas?". */
   | { kind: 'goals' }
   /** "Avísame menos", "no me avises", "avísame más": qué tanto avisa Aura por su cuenta. */

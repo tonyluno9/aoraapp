@@ -1,0 +1,147 @@
+import type { Category, PlaceKind, Priority, TransportModeId } from '../types'
+import type { Meal } from '../meals'
+import { transportIn } from '../placesVoice'
+
+/**
+ * Órdenes de la app que solo escribe Haiku (docs/04 §2c): con ellas Aura controla toda la app
+ * además de lo que ya hacían las reglas (mover, borrar, metas…). Tienen una forma fija, así que
+ * leerlas es seguro; nunca salen de lo que dice la persona sin pasar por Haiku.
+ *
+ *   anota: <frase>                           → una tarea o recordatorio nuevo (hoja de captura)
+ *   duración de <tarea>: <N> minutos         → cambia cuánto dura
+ *   categoría de <tarea>: <categoría>        → escuela, trabajo, salud, personal o deporte
+ *   prioridad de <tarea>: <alta|media|baja>
+ *   descripción de <tarea>: <texto>          → la descripción (se agrega a la que tenga)
+ *   comidas: Desayuno 08:00, Comida 14:30…   → tus comidas de todos los días
+ *   sueño: me duermo 23:00, me levanto 07:00 → tu horario de sueño (una o las dos)
+ *   horario: de 09:00 a 18:00 los lunes, martes… → tu horario libre para acomodar
+ *   pausa|reanuda|borra la meta <nombre>
+ *   lugar: <nombre> (<tipo>)                 → un lugar nuevo (casa, escuela, trabajo, gimnasio, tienda, otro)
+ *   voy a <lugar> en <medio>                 → en qué vas a ese lugar
+ */
+export type AppOrder =
+  | { op: 'anota'; text: string }
+  | { op: 'tarea'; query: string; patch: { durationMin?: number; category?: Category; priority?: Priority; notes?: string } }
+  | { op: 'comidas'; meals: Meal[] }
+  | { op: 'sueno'; bedtimeMin?: number; wakeMin?: number }
+  | { op: 'horario'; startMin?: number; endMin?: number; days?: number[] }
+  | { op: 'meta'; query: string; action: 'pausa' | 'reanuda' | 'borra' }
+  | { op: 'lugar'; name: string; kind: PlaceKind }
+  | { op: 'viaje'; place: string; mode: TransportModeId }
+
+const fold = (text: string) =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const CATEGORIES: Category[] = ['escuela', 'trabajo', 'salud', 'personal', 'deporte']
+const PLACE_KINDS: PlaceKind[] = ['casa', 'escuela', 'trabajo', 'gimnasio', 'tienda', 'otro']
+const WEEKDAYS: Record<string, number> = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6 }
+
+/** "08:00", "8:30", "20:00" → minutos del día. */
+function clock(text: string): number | undefined {
+  const match = /^(\d{1,2})(?::(\d{2}))?$/.exec(text.trim())
+  if (!match) return undefined
+  const minutes = Number(match[1]) * 60 + Number(match[2] ?? 0)
+  return minutes >= 0 && minutes < 24 * 60 ? minutes : undefined
+}
+
+/** Cuánto dura cada comida si no se dice. */
+function mealDuration(label: string): number {
+  const folded = fold(label)
+  if (/colacion|snack|merienda/.test(folded)) return 15
+  if (/desayuno/.test(folded)) return 30
+  if (/cena/.test(folded)) return 45
+  return 60
+}
+
+/** Lee una orden de Haiku; null si no es de estas (entonces la leen las reglas de siempre). */
+export function parseAppOrder(order: string): AppOrder | null {
+  const text = order.trim()
+  const folded = fold(text)
+
+  const note = /^anota\s*:\s*(.+)$/i.exec(text)
+  if (note) return { op: 'anota', text: note[1].trim() }
+
+  const field = /^(duracion|categoria|prioridad|descripcion)\s+de\s+(.+?)\s*:\s*(.+)$/.exec(folded)
+  if (field) {
+    // El título y la descripción, con sus acentos: del original.
+    const original = /^\S+\s+de\s+(.+?)\s*:\s*(.+)$/i.exec(text)
+    const query = original?.[1].trim() ?? field[2]
+    const value = field[3].trim()
+    if (field[1] === 'duracion') {
+      const minutes = /(\d+(?:\.\d+)?)\s*(h|hora|horas|min|minutos)?/.exec(value)
+      if (!minutes) return null
+      const amount = Number(minutes[1]) * (/^h/.test(minutes[2] ?? '') ? 60 : 1)
+      return amount >= 5 && amount <= 16 * 60 ? { op: 'tarea', query, patch: { durationMin: Math.round(amount) } } : null
+    }
+    if (field[1] === 'categoria') {
+      const category = CATEGORIES.find((item) => value.startsWith(item))
+      return category ? { op: 'tarea', query, patch: { category } } : null
+    }
+    if (field[1] === 'prioridad') {
+      const priority = (['alta', 'media', 'baja'] as Priority[]).find((item) => value.startsWith(item))
+      return priority ? { op: 'tarea', query, patch: { priority } } : null
+    }
+    const notes = original?.[2].trim() ?? value
+    return notes ? { op: 'tarea', query, patch: { notes } } : null
+  }
+
+  const meals = /^comidas\s*:\s*(.+)$/i.exec(text)
+  if (meals) {
+    const list: Meal[] = []
+    for (const part of meals[1].split(/\s*,\s*|\s+y\s+/)) {
+      const match = /^(.+?)\s+(?:a las\s+)?(\d{1,2}(?::\d{2})?)$/i.exec(part.trim())
+      const start = match ? clock(match[2]) : undefined
+      if (!match || start === undefined) continue
+      const label = match[1].trim().replace(/^\w/, (letter) => letter.toLocaleUpperCase('es-MX'))
+      list.push({ label, startMin: start, durationMin: mealDuration(label) })
+    }
+    return list.length ? { op: 'comidas', meals: list.sort((a, b) => a.startMin - b.startMin) } : null
+  }
+
+  const sleep = /^sueno\s*:\s*(.+)$/.exec(folded)
+  if (sleep) {
+    const bed = /me duermo\s+(?:a las\s+)?(\d{1,2}(?::\d{2})?)/.exec(sleep[1])
+    const wake = /me levanto\s+(?:a las\s+)?(\d{1,2}(?::\d{2})?)/.exec(sleep[1])
+    const result: AppOrder = { op: 'sueno' }
+    if (bed) result.bedtimeMin = clock(bed[1])
+    if (wake) result.wakeMin = clock(wake[1])
+    return result.bedtimeMin !== undefined || result.wakeMin !== undefined ? result : null
+  }
+
+  const schedule = /^horario\s*:\s*(.+)$/.exec(folded)
+  if (schedule) {
+    const range = /de\s+(\d{1,2}(?::\d{2})?)\s+a\s+(\d{1,2}(?::\d{2})?)/.exec(schedule[1])
+    const days = Object.entries(WEEKDAYS)
+      .filter(([name]) => new RegExp(`\\b${name}`).test(schedule[1]))
+      .map(([, day]) => day)
+      .sort((a, b) => a - b)
+    const result: AppOrder = { op: 'horario' }
+    if (range) Object.assign(result, { startMin: clock(range[1]), endMin: clock(range[2]) })
+    if (/\bentre semana\b/.test(schedule[1])) result.days = [1, 2, 3, 4, 5]
+    else if (/\btodos los dias\b/.test(schedule[1])) result.days = [0, 1, 2, 3, 4, 5, 6]
+    else if (days.length) result.days = days
+    const valid = (result.startMin !== undefined && result.endMin !== undefined && result.endMin > result.startMin) || result.days
+    return valid ? result : null
+  }
+
+  const goal = /^(pausa|reanuda|borra)\s+la\s+meta\s+(?:de\s+)?(.+)$/.exec(folded)
+  if (goal) return { op: 'meta', action: goal[1] as 'pausa' | 'reanuda' | 'borra', query: goal[2].trim() }
+
+  const place = /^lugar\s*:\s*(.+?)\s*\((\w+)\)\s*$/i.exec(text)
+  if (place) {
+    const kind = PLACE_KINDS.find((item) => fold(place[2]) === item) ?? 'otro'
+    return { op: 'lugar', name: place[1].trim(), kind }
+  }
+
+  const trip = /^voy\s+a\s+(.+?)\s+(?:en|a)\s+(.+)$/i.exec(text)
+  if (trip) {
+    const mode = transportIn(trip[2])[0] ?? (/\bpie\b|caminando/.test(fold(trip[2])) ? 'pie' : undefined)
+    if (mode) return { op: 'viaje', place: trip[1].replace(/^(?:la|el|mi)\s+/i, '').trim(), mode }
+  }
+  return null
+}
