@@ -45,7 +45,30 @@ function sentence(text: string): string {
 type Rule = Omit<SpeechPlan, 'line'> & { line?: string }
 
 /** De lo que muestra la pastilla a cómo lo diría una persona. */
+/** Lo que hace Aura, con su frase grabada (sin voz generada: se oye igual en el plan Gratis). */
+const done = (line: string, tono: VozTono = 'alegre') => (m: RegExpExecArray): Rule => ({
+  line,
+  opener: opener('listo'),
+  speech: sentence(m[0].replace(/[«»]/g, '')),
+  tono,
+})
+
 const REWRITES: Array<[RegExp, (match: RegExpExecArray) => Rule]> = [
+  [/^Moví «.+»/, done('tarea-movida')],
+  [/^Te aviso .+ antes de «.+»$/, done('aviso-puesto')],
+  [/^Ahora se llama «.+»$/, done('tarea-renombrada')],
+  [/^Listo, «.+» (?:ahora dura|ahora es de|ahora tiene prioridad|tiene descripción nueva)/, done('tarea-editada')],
+  [/^Listo, tus comidas:/, done('comidas-guardadas')],
+  [/^Listo, te (?:duermes|levantas)/, done('sueno-guardado')],
+  [/^Listo, tu horario/, done('horario-guardado')],
+  [/^Pausé tu meta/, done('meta-pausada', 'neutral')],
+  [/^Reanudé tu meta/, done('meta-reanudada')],
+  [/^Borré tu meta/, done('meta-borrada', 'neutral')],
+  [/^Agregué «.+» a tus lugares/, done('lugar-agregado')],
+  [/^Recorrí /, done('tareas-recorridas')],
+  [/^Va, no cambié nada\.?$/, done('cambios-cancelados', 'neutral')],
+  [/^No encontré la meta/, done('meta-no-encontrada', 'neutral')],
+  [/^No encontré el lugar/, done('lugar-no-encontrado', 'neutral')],
   [/^Listo, «(.+)» hecha$/, (m) => ({ line: 'tarea-hecha', opener: opener('listo'), speech: `Marqué ${m[1]} como hecha.`, tono: 'alegre' })],
   [/^Borré «(.+)»$/, (m) => ({ line: 'tarea-borrada', opener: opener('va'), speech: `Borré ${m[1]}.`, tono: 'neutral' })],
   [/^No encontré «(.+)»$/, (m) => ({ line: 'tarea-no-encontrada', opener: opener('mmm'), speech: `No encontré ${m[1]}.`, tono: 'neutral' })],

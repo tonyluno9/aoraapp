@@ -29,7 +29,10 @@ import { TRIP_OPTIONS, needsTripMode, placeForActivity, saveTripMode, toPlace, t
 import { transportIn } from '../placesVoice'
 import type { Place, Task } from '../types'
 import { ALL_DAYS, mealsOf } from '../meals'
-import { parseAppOrder, type AppOrder } from './orders'
+import { ordersToIntents, type AppOrder } from './orders'
+import { confirmationQuestion, needsConfirmation } from './confirm'
+import { isConfirmation } from './draftEdits'
+import { newSessionToken, placeDetails, searchPlaces } from '../cloud/places'
 import {
   AFTER_MEAL_MIN, GYM_TRAINING, WINDOW_IDEAL, gymBedBuffer, gymGoal, gymLateWarning, gymPlace, gymTipLine, nextStep, presetQuestion,
   type PresetAnswers,
@@ -280,6 +283,9 @@ export function useVoiceAssistant(): void {
    */
   const runAppOrder = (order: AppOrder): Reply | null => {
     const store = useAppStore.getState()
+    const findPlace = (name: string) =>
+      placeForActivity(name, store.places) ?? store.places.find((item) => foldSpeech(item.name) === foldSpeech(name)) ??
+      (/\bcasa\b/.test(foldSpeech(name)) ? store.places.find((item) => item.kind === 'casa') : undefined)
     const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
     switch (order.op) {
       case 'anota':
@@ -372,9 +378,64 @@ export function useVoiceAssistant(): void {
         return { text: `Agregué «${place.name}» a tus lugares. Ponle la dirección en Ajustes → Lugares para calcular el camino.`, undo: true }
       }
       case 'viaje': {
-        const place = placeForActivity(order.place, store.places) ?? store.places.find((item) => foldSpeech(item.name) === foldSpeech(order.place))
+        const place = findPlace(order.place)
         if (!place) return { text: `No encontré el lugar «${order.place}».` }
         return run({ kind: 'trip-mode', placeId: place.id, mode: order.mode })
+      }
+      case 'direccion': {
+        // "Mi gimnasio es el Smart Fit de Insurgentes": se busca en el mapa y pregunta "¿es este?".
+        const place = findPlace(order.place)
+        if (!place) return { text: `No encontré el lugar «${order.place}». Dime primero cómo se llama, por ejemplo «agrega mi gimnasio».` }
+        voice().setFeedback('Buscando la dirección…')
+        void (async () => {
+          const token = newSessionToken()
+          const home = store.places.find((item) => item.kind === 'casa' && item.lat !== undefined && item.lng !== undefined)
+          const result = await searchPlaces(order.query, token, home ? { lat: home.lat as number, lng: home.lng as number } : undefined)
+          if (!result.ok || !result.suggestions.length) {
+            say(result.ok ? 'No encontré esa dirección. Dímela de otra forma, o búscala en Ajustes → Lugares.' : result.message, {
+              lines: ['lugar-sin-direccion'],
+            })
+            return
+          }
+          const top = result.suggestions.slice(0, 3)
+          const choose = (index: number): VoiceIntent => ({
+            kind: 'app',
+            order: { op: 'direccion-elegida', placeId: place.id, suggestionId: top[index].placeId, token, text: top[index].text },
+          })
+          holdChoice(
+            [
+              { label: 'Sí, es ese', intent: choose(0) },
+              ...top.slice(1).map((suggestion, index) => ({ label: suggestion.text.split(',')[0].slice(0, 40), intent: choose(index + 1) })),
+              { label: 'Ninguno', intent: { kind: 'say', text: 'Va, no guardé nada. Búscala en Ajustes → Lugares.' } },
+            ],
+            undefined,
+            PRESET_CHOICE_MS,
+          )
+          say(`¿Es este? ${top[0].text}`, { lines: ['lugar-es-este'], ms: PRESET_CHOICE_MS })
+        })()
+        return null
+      }
+      case 'direccion-elegida': {
+        void (async () => {
+          const details = await placeDetails(order.suggestionId, order.token)
+          if (!details) {
+            say('No pude guardar esa dirección. Inténtalo en Ajustes → Lugares.', { lines: ['lugar-sin-direccion'] })
+            return
+          }
+          const current = useAppStore.getState()
+          const place = current.places.find((item) => item.id === order.placeId)
+          if (!place) return
+          const before = { address: place.address, lat: place.lat, lng: place.lng }
+          current.updatePlace(place.id, { address: details.address, lat: details.lat, lng: details.lng })
+          rememberUndo(() => {
+            useAppStore.getState().updatePlace(place.id, before)
+            return `Regresé la dirección de «${place.name}»`
+          })
+          // Con dirección, Maps ya puede calcular cuánto tardas (una vez) si sabe en qué vas.
+          if (place.mode) void saveTripMode(place.id, place.mode)
+          say(`Listo, guardé la dirección de «${place.name}»: ${details.address}.`, { lines: ['lugar-direccion-lista'], undo: true })
+        })()
+        return null
       }
     }
   }
@@ -786,6 +847,9 @@ export function useVoiceAssistant(): void {
         return { text: OFF_TOPIC }
       case 'say':
         return { text: intent.text }
+      case 'batch':
+        // actOn ya las separa; aquí no llega.
+        return null
       case 'voice-replies':
         useAppStore.getState().setVoiceReplies(intent.on)
         return { text: intent.on ? 'Listo, te contesto en voz alta' : 'Va, te contesto solo en la pantalla' }
@@ -892,39 +956,14 @@ export function useVoiceAssistant(): void {
       return
     }
     if (kind === 'comando' && text) {
-      // Haiku traduce el pedido a órdenes que la app sabe hacer, separadas por ";". Cada una se
-      // lee con las mismas reglas; "reorganiza: …" va al asistente de la semana.
-      const DAY_ABBR: Record<string, string> = { lun: 'lunes', mar: 'martes', mie: 'miércoles', mié: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', sáb: 'sábado', dom: 'domingo' }
-      const orders = text
-        .split(/\s*;\s*|\n+/)
-        .map((order) =>
-          // "al vie a las 17:00" → "al viernes…": a veces Haiku abrevia el día.
-          order.replace(/\b(al|el|del|para el|hasta el)\s+(lun|mar|mie|mié|jue|vie|sab|sáb|dom)\.?(?=\s|$)/gi, (_, prep: string, abbr: string) => `${prep} ${DAY_ABBR[abbr.toLowerCase()]}`).trim(),
-        )
-        .filter(Boolean)
-      const intents: VoiceIntent[] = []
-      const notes: string[] = []
-      for (const order of orders) {
-        // Órdenes que solo escribe Haiku: anotar, editar tareas, ajustes, metas y lugares.
-        const app = parseAppOrder(order)
-        if (app?.op === 'anota') {
-          notes.push(app.text)
-          continue
-        }
-        if (app) {
-          intents.push({ kind: 'app', order: app })
-          continue
-        }
-        const reorganize = /^reorganiza\s*:?\s*(.+)$/i.exec(order)
-        if (reorganize) {
-          intents.push({ kind: 'replan', text: reorganize[1], updates: [] })
-          continue
-        }
-        intents.push(...parseVoiceCommands(order).filter((item) => item.kind !== 'ai' && item.kind !== 'capture' && item.kind !== 'unknown'))
-      }
-      // Todo lo nuevo junto, en una sola hoja (va al final, después de los cambios).
-      if (notes.length) intents.push({ kind: 'app', order: { op: 'anota', text: notes.join('. ') } })
+      // Haiku traduce el pedido a órdenes que la app sabe hacer (orders.ts).
+      const intents = ordersToIntents(text)
       if (intents.length) {
+        // Los cambios grandes se confirman antes (docs/04 §2d): Haiku pudo entender mal.
+        if (needsConfirmation(intents)) {
+          askToConfirm(intents)
+          return
+        }
         actOn(intents)
         return
       }
@@ -985,7 +1024,31 @@ export function useVoiceAssistant(): void {
   }
 
   /** Hace los pedidos en orden; la captura (abre la hoja) va al final. Dice todo junto. */
-  const actOn = (intents: VoiceIntent[]) => {
+  /** "Voy a borrar 5 tareas del martes y cambiar tus comidas. ¿Va?": espera tu sí. */
+  const askToConfirm = (intents: VoiceIntent[]) => {
+    const question = confirmationQuestion(intents, useAppStore.getState().tasks)
+    const yes: VoiceIntent = { kind: 'batch', intents }
+    const no: VoiceIntent = { kind: 'say', text: 'Va, no cambié nada.' }
+    holdChoice(
+      [
+        { label: 'Sí, hazlo', intent: yes },
+        { label: 'No', intent: no },
+      ],
+      (text) => {
+        const folded = foldSpeech(text)
+        if (isConfirmation(folded) || /^(?:si|hazlo|dale|adelante|sale|va)\b/.test(folded)) return yes
+        if (/^(?:no|cancela|mejor no|nel|espera|olvidalo)\b/.test(folded)) return no
+        return null
+      },
+      PRESET_CHOICE_MS,
+    )
+    playCue('oido')
+    say(question, { lines: ['confirma-cambios'], ms: PRESET_CHOICE_MS })
+  }
+
+  const actOn = (input: VoiceIntent[]) => {
+    // Lo que confirmaste con "sí" llega junto: se hace como si lo hubieras pedido así.
+    const intents = input.flatMap((intent) => (intent.kind === 'batch' ? intent.intents : [intent]))
     const clarifying = intents.some((intent) => intent.kind === 'clarify')
     if (!clarifying) {
       pendingChoice.current = null
@@ -1015,7 +1078,12 @@ export function useVoiceAssistant(): void {
       undo: replies.some((reply) => reply.undo),
       spoken: replies.map((reply) => reply.spoken ?? reply.text).join('. '),
       fallbackLine: replies.find((reply) => reply.fallbackLine)?.fallbackLine,
-      ...(replies.every((reply) => reply.lines?.length) ? { lines: replies.flatMap((reply) => reply.lines ?? []) } : {}),
+      ...(replies.every((reply) => reply.lines?.length)
+        ? { lines: replies.flatMap((reply) => reply.lines ?? []) }
+        : // Varios cambios a la vez: una sola frase grabada; el detalle queda en la pantalla.
+          replies.length > 1 && replies.every((reply) => reply.undo)
+          ? { lines: ['hecho-varias'] }
+          : {}),
       ...(replies.some((reply) => reply.hold) ? { ms: PRESET_CHOICE_MS } : clarifying ? { ms: CHOICE_MS } : {}),
     })
   }

@@ -75,6 +75,8 @@ export type VoiceIntent =
   | { kind: 'preset'; preset: PresetId; answers: PresetAnswers }
   /** Una orden de la app que solo escribe Haiku (editar tareas, ajustes, metas, lugares: orders.ts). */
   | { kind: 'app'; order: AppOrder }
+  /** Varias órdenes que se hacen juntas (lo que confirmaste con "sí"). */
+  | { kind: 'batch'; intents: VoiceIntent[] }
   /** "¿Cómo voy con mis metas?". */
   | { kind: 'goals' }
   /** "Avísame menos", "no me avises", "avísame más": qué tanto avisa Aura por su cuenta. */
@@ -252,7 +254,9 @@ export function parseVoiceCommand(raw: string, now: Date = new Date()): VoiceInt
   if (edit) return edit
 
   const complete = /^(?:marca(?:me|la|lo)?|pon(?:me|la|lo)?|tacha(?:me|la|lo)?)\s+(?:como\s+)?(?:hecha|hecho|terminada|terminado|lista|listo)\s*(?:la tarea\s+|la\s+|el\s+|lo de\s+)?(.*)$/.exec(folded) ??
-    /^(?:ya\s+)?(?:termine|acabe|hice)\s+(?:la tarea\s+|la\s+|el\s+|lo de\s+)?(.+)$/.exec(folded)
+    /^(?:ya\s+)?(?:termine|acabe|hice)\s+(?:la tarea\s+|la\s+|el\s+|lo de\s+)?(.+)$/.exec(folded) ??
+    // "marca Comprar despensa como hecha": así lo escribe Haiku (docs/04 §2b).
+    /^(?:marca|tacha)\s+(?:la tarea\s+)?(.+?)\s+como\s+(?:hecha|hecho|terminada|terminado|lista|listo)$/.exec(folded)
   if (complete) return { kind: 'complete', query: complete[1].trim() }
 
   // "Las tareas de hoy regrésalas a hoy y ponlas en un horario en que esté disponible": habla de

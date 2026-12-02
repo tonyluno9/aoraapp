@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest'
+import { confirmationQuestion, needsConfirmation } from './confirm'
+import { ordersToIntents, parseAppOrder } from './orders'
+import { planSpeech } from './dinamica'
+import type { Task } from '../types'
+
+const NOW = new Date(2026, 11, 2, 10, 0)
+const task = (id: string, title: string): Task => ({
+  id, title, category: 'personal', priority: 'media', status: 'programada', durationMin: 60,
+  scheduledAt: new Date(2026, 11, 3, 17, 0).toISOString(), deadline: null, locked: false, source: 'voz',
+})
+const TASKS = [task('a', 'Cita con el dentista'), task('b', 'Comprar despensa')]
+
+describe('Haiku: de sus órdenes a lo que hace la app', () => {
+  it('varias órdenes en una frase, lo nuevo al final', () => {
+    const intents = ordersToIntents('mueve Cita con el dentista al jueves a las 17:00 ; duración de Cita con el dentista: 60 minutos ; anota: comprar pan mañana', NOW)
+    expect(intents.map((intent) => (intent.kind === 'app' ? `app:${intent.order.op}` : intent.kind))).toEqual(['move', 'app:tarea', 'app:anota'])
+  })
+
+  it('dirección de un lugar', () => {
+    expect(parseAppOrder('dirección de Gimnasio: Smart Fit Insurgentes')).toEqual({ op: 'direccion', place: 'Gimnasio', query: 'Smart Fit Insurgentes' })
+  })
+})
+
+describe('confirmar antes de los cambios grandes', () => {
+  const intents = (text: string) => ordersToIntents(text, NOW)
+
+  it('lo simple se hace al instante', () => {
+    expect(needsConfirmation(intents('mueve Cita con el dentista al jueves a las 17:00'))).toBe(false)
+    expect(needsConfirmation(intents('borra Comprar despensa'))).toBe(false)
+    expect(needsConfirmation(intents('marca Comprar despensa como hecha ; anota: comprar pan'))).toBe(false)
+  })
+
+  it('borrar un día, cambiar tus ajustes, borrar varias o muchas cosas a la vez: pregunta', () => {
+    expect(needsConfirmation([{ kind: 'clear', week: false, pending: false, dateISO: '2026-12-03' }])).toBe(true)
+    expect(needsConfirmation(intents('comidas: Desayuno 08:00, Comida 14:00'))).toBe(true)
+    expect(needsConfirmation(intents('sueño: me duermo 23:00'))).toBe(true)
+    expect(needsConfirmation(intents('borra la meta leer'))).toBe(true)
+    expect(needsConfirmation(intents('borra Comprar despensa ; borra Cita con el dentista'))).toBe(true)
+    expect(needsConfirmation(intents('marca Comprar despensa como hecha ; pospón Cita con el dentista 30 minutos ; renombra Comprar despensa a Súper'))).toBe(true)
+  })
+
+  it('dice qué va a hacer, con los títulos de tu agenda', () => {
+    const question = confirmationQuestion(intents('borra Comprar despensa ; borra Cita con el dentista'), TASKS, NOW)
+    expect(question).toBe('Voy a borrar «Comprar despensa» y borrar «Cita con el dentista». ¿Va?')
+  })
+})
+
+describe('lo que hace Aura se oye con frases grabadas (también en el plan Gratis)', () => {
+  it('cada respuesta tiene su grabación', () => {
+    const cases: Array<[string, string]> = [
+      ['Moví «Cita con el dentista» al jueves a las 17:00', 'tarea-movida'],
+      ['Te aviso 30 min antes de «Cita con el dentista»', 'aviso-puesto'],
+      ['Ahora se llama «Súper»', 'tarea-renombrada'],
+      ['Listo, «Cita con el dentista» ahora dura 1 h.', 'tarea-editada'],
+      ['Listo, tus comidas: desayuno a las 08:00.', 'comidas-guardadas'],
+      ['Listo, te duermes a las 23:00. Protejo ese tiempo para que duermas.', 'sueno-guardado'],
+      ['Pausé tu meta «Leer».', 'meta-pausada'],
+      ['Borré tu meta «Leer».', 'meta-borrada'],
+      ['Va, no cambié nada.', 'cambios-cancelados'],
+      ['Borré «Comprar despensa»', 'tarea-borrada'],
+    ]
+    for (const [text, line] of cases) expect(planSpeech(text).line, text).toBe(line)
+  })
+})
+
+describe('cada orden que Haiku puede escribir la entiende la app', () => {
+  it('la lista de sus instrucciones (prompts/aura.ts)', () => {
+    const cases: Array<[string, string]> = [
+      ['mueve Cita con el dentista al jueves a las 17:00', 'move'],
+      ['mueve Cita con el dentista al hoy a las 17:00', 'move'],
+      ['pospón Cita con el dentista 30 minutos', 'postpone'],
+      ['borra Comprar despensa', 'remove'],
+      ['marca Comprar despensa como hecha', 'complete'],
+      ['renombra Comprar despensa a Súper', 'rename'],
+      ['recuérdame Cita con el dentista 30 minutos antes', 'reminder'],
+      ['pasa todas las tareas del martes al miércoles', 'move-day'],
+      ['acomoda hoy', 'tidy-day'],
+      ['hoy me levanto a las 10:00', 'day-change'],
+      ['hoy no puedo después de las 18:00', 'day-change'],
+      ['el sábado no puedo', 'day-change'],
+      ['meta: leer 3 veces por semana 20 minutos', 'goal'],
+      ['¿cómo voy con mis metas?', 'goals'],
+      ['reorganiza: lo de la escuela en la mañana', 'replan'],
+      ['recomiendame una hora para correr los martes y jueves', 'recommend'],
+      ['avisame menos', 'nudges'],
+      ['no me avises', 'nudges'],
+      ['que hiciste', 'navigate'],
+      ['abre semana', 'navigate'],
+      ['modo noche', 'theme'],
+      ['color verde', 'palette'],
+      ['deshaz', 'undo'],
+    ]
+    for (const [order, kind] of cases) {
+      const intents = ordersToIntents(order, NOW)
+      expect(intents.map((intent) => intent.kind), order).toContain(kind)
+    }
+  })
+})

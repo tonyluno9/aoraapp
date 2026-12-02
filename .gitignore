@@ -32,3 +32,6 @@ Thumbs.db
 # Herramientas locales
 .claude/
 coverage
+
+# Resultados de la medición de Aura (npm run evaluar:aura)
+evals/resultados/

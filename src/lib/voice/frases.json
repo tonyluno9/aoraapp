@@ -974,6 +974,188 @@
       ],
       "emocion": "neutral",
       "velocidad": 1.05
+    },
+    {
+      "id": "tarea-movida",
+      "muestra": "[tarea-movida]",
+      "dice": [
+        "Listo, ya la moví.",
+        "Va, ya quedó en su nuevo lugar."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "aviso-puesto",
+      "muestra": "[aviso-puesto]",
+      "dice": [
+        "Listo, te aviso antes."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tarea-renombrada",
+      "muestra": "[tarea-renombrada]",
+      "dice": [
+        "Listo, ya le cambié el nombre."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tarea-editada",
+      "muestra": "[tarea-editada]",
+      "dice": [
+        "Listo, ya la cambié.",
+        "Va, ya quedó."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "comidas-guardadas",
+      "muestra": "[comidas-guardadas]",
+      "dice": [
+        "Listo, guardé tus comidas. <#0.15#> No te pongo nada encima."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "sueno-guardado",
+      "muestra": "[sueno-guardado]",
+      "dice": [
+        "Listo, guardé tu horario de sueño. <#0.15#> Protejo ese tiempo para que descanses."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "horario-guardado",
+      "muestra": "[horario-guardado]",
+      "dice": [
+        "Listo, guardé tu horario."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "meta-pausada",
+      "muestra": "[meta-pausada]",
+      "dice": [
+        "Listo, pausé tu meta. <#0.15#> Cuando quieras la retomamos."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "meta-reanudada",
+      "muestra": "[meta-reanudada]",
+      "dice": [
+        "¡Bien! Reanudé tu meta, <#0.1#> y ya te agendé lo de esta semana."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "meta-borrada",
+      "muestra": "[meta-borrada]",
+      "dice": [
+        "Listo, borré la meta."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "lugar-agregado",
+      "muestra": "[lugar-agregado]",
+      "dice": [
+        "Listo, agregué el lugar. <#0.15#> Dime su dirección para calcular cuánto tardas."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "tareas-recorridas",
+      "muestra": "[tareas-recorridas]",
+      "dice": [
+        "Listo, recorrí tus tareas."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "cambios-cancelados",
+      "muestra": "[cambios-cancelados]",
+      "dice": [
+        "Va, no cambié nada."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "meta-no-encontrada",
+      "muestra": "[meta-no-encontrada]",
+      "dice": [
+        "Mmm, no encontré esa meta."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "lugar-no-encontrado",
+      "muestra": "[lugar-no-encontrado]",
+      "dice": [
+        "Mmm, no encontré ese lugar."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.05
+    },
+    {
+      "id": "hecho-varias",
+      "muestra": "[hecho-varias]",
+      "dice": [
+        "Listo, ya hice todo lo que me pediste. <#0.15#> Te lo dejo en la pantalla."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "confirma-cambios",
+      "muestra": "[confirma-cambios]",
+      "dice": [
+        "Antes de hacerlo, revisa lo que voy a cambiar. <#0.15#> ¿Le sigo?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "lugar-es-este",
+      "muestra": "[lugar-es-este]",
+      "dice": [
+        "Encontré esta dirección. <#0.15#> ¿Es este lugar?"
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
+    },
+    {
+      "id": "lugar-direccion-lista",
+      "muestra": "[lugar-direccion-lista]",
+      "dice": [
+        "Listo, guardé la dirección. <#0.15#> Ya puedo calcular cuánto tardas en llegar."
+      ],
+      "emocion": "happy",
+      "velocidad": 1.05
+    },
+    {
+      "id": "lugar-sin-direccion",
+      "muestra": "[lugar-sin-direccion]",
+      "dice": [
+        "Mmm, no encontré esa dirección. <#0.15#> Dímela de otra forma, o búscala en Ajustes."
+      ],
+      "emocion": "neutral",
+      "velocidad": 1.0
     }
   ]
 }

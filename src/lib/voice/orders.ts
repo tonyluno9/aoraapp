@@ -1,6 +1,9 @@
 import type { Category, PlaceKind, Priority, TransportModeId } from '../types'
 import type { Meal } from '../meals'
 import { transportIn } from '../placesVoice'
+import { parseVoiceCommands, type VoiceIntent } from './commands'
+import { dayFromText } from '../parser'
+import { dayKey } from '../dates'
 
 /**
  * Órdenes de la app que solo escribe Haiku (docs/04 §2c): con ellas Aura controla toda la app
@@ -18,6 +21,7 @@ import { transportIn } from '../placesVoice'
  *   pausa|reanuda|borra la meta <nombre>
  *   lugar: <nombre> (<tipo>)                 → un lugar nuevo (casa, escuela, trabajo, gimnasio, tienda, otro)
  *   voy a <lugar> en <medio>                 → en qué vas a ese lugar
+ *   dirección de <lugar>: <búsqueda>         → busca la dirección en el mapa y pregunta "¿es este?"
  */
 export type AppOrder =
   | { op: 'anota'; text: string }
@@ -28,6 +32,10 @@ export type AppOrder =
   | { op: 'meta'; query: string; action: 'pausa' | 'reanuda' | 'borra' }
   | { op: 'lugar'; name: string; kind: PlaceKind }
   | { op: 'viaje'; place: string; mode: TransportModeId }
+  /** "dirección de <lugar>: <lo que hay que buscar>": se busca en el mapa y se pregunta "¿es este?". */
+  | { op: 'direccion'; place: string; query: string }
+  /** La que eligió de lo que encontró el mapa (no la escribe Haiku: sale de la pregunta). */
+  | { op: 'direccion-elegida'; placeId: string; suggestionId: string; token: string; text: string }
 
 const fold = (text: string) =>
   text
@@ -62,6 +70,9 @@ function mealDuration(label: string): number {
 export function parseAppOrder(order: string): AppOrder | null {
   const text = order.trim()
   const folded = fold(text)
+
+  const address = /^direcci[oó]n\s+de\s+(.+?)\s*:\s*(.+)$/i.exec(text)
+  if (address) return { op: 'direccion', place: address[1].replace(/^(?:la|el|mi)\s+/i, '').trim(), query: address[2].trim() }
 
   const note = /^anota\s*:\s*(.+)$/i.exec(text)
   if (note) return { op: 'anota', text: note[1].trim() }
@@ -144,4 +155,52 @@ export function parseAppOrder(order: string): AppOrder | null {
     if (mode) return { op: 'viaje', place: trip[1].replace(/^(?:la|el|mi)\s+/i, '').trim(), mode }
   }
   return null
+}
+
+const DAY_ABBR: Record<string, string> = { lun: 'lunes', mar: 'martes', mie: 'miércoles', mié: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', sáb: 'sábado', dom: 'domingo' }
+
+/**
+ * Lo que respondió Haiku como "comando" ("mueve X al jueves a las 17:00 ; anota: comprar pan")
+ * en acciones de la app. Cada orden se lee con las mismas reglas de siempre o, si es de las que
+ * solo escribe Haiku, con `parseAppOrder`. Lo nuevo ("anota:") va junto y al final. La usan el
+ * asistente de voz y la medición con frases reales (evals/aura.eval.ts).
+ */
+export function ordersToIntents(text: string, now: Date = new Date()): VoiceIntent[] {
+  const orders = text
+    .split(/\s*;\s*|\n+/)
+    .map((order) =>
+      // "al vie a las 17:00" → "al viernes…": a veces Haiku abrevia el día.
+      order
+        .replace(/\b(al|el|del|para el|hasta el)\s+(lun|mar|mie|mié|jue|vie|sab|sáb|dom)\.?(?=\s|$)/gi, (_, prep: string, abbr: string) => `${prep} ${DAY_ABBR[abbr.toLowerCase()]}`)
+        .trim(),
+    )
+    .filter(Boolean)
+  const intents: VoiceIntent[] = []
+  const notes: string[] = []
+  for (const order of orders) {
+    const app = parseAppOrder(order)
+    if (app?.op === 'anota') {
+      notes.push(app.text)
+      continue
+    }
+    if (app) {
+      intents.push({ kind: 'app', order: app })
+      continue
+    }
+    const reorganize = /^reorganiza\s*:?\s*(.+)$/i.exec(order)
+    if (reorganize) {
+      intents.push({ kind: 'replan', text: reorganize[1], updates: [] })
+      continue
+    }
+    // "el sábado no puedo": ese día libre (así lo escribe Haiku; las reglas lo piden con motivo).
+    const blocked = /^((?:el\s+)?(?:hoy|mañana|manana|pasado mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo))\s+no\s+(?:puedo|podré|podre)(?:\s+nada)?$/i.exec(order)
+    const blockedDay = blocked ? dayFromText(blocked[1], now) : null
+    if (blockedDay) {
+      intents.push({ kind: 'day-change', updates: [{ kind: 'bloqueo-dia', date: dayKey(blockedDay.date) }] })
+      continue
+    }
+    intents.push(...parseVoiceCommands(order, now).filter((item) => item.kind !== 'ai' && item.kind !== 'capture' && item.kind !== 'unknown'))
+  }
+  if (notes.length) intents.push({ kind: 'app', order: { op: 'anota', text: notes.join('. ') } })
+  return intents
 }
