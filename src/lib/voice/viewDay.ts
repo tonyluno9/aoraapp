@@ -63,8 +63,8 @@ export function resolveDay(folded: string, now: Date): { date: Date; say: string
       return at(inWeek(addDays(monday(now), 7)), `Así va el ${name}`)
     }
     if (rest && !/^(?:que viene|proximo|siguiente)$/.test(rest)) return null
-    // Solo el día: el que sigue (hoy no cuenta: "el miércoles" dicho en miércoles es el próximo).
-    let date = addDays(today, 1)
+    // Solo el día: el que sigue, contando hoy ("muéstrame el miércoles" dicho en miércoles es hoy).
+    let date = today
     while (date.getDay() !== target) date = addDays(date, 1)
     return at(date, `Así va el ${name}`)
   }

@@ -15,6 +15,8 @@ describe('ver un día como lo diría una persona', () => {
     expect(to('muéstrame mi día de ayer')).toBe('/dia/2026-12-01')
     expect(to('abre antier')).toBe('/dia/2026-11-30')
     expect(to('muéstrame hoy')).toBe('/dia/2026-12-02')
+    expect(to('muéstrame el miércoles')).toBe('/dia/2026-12-02')
+    expect(to('muéstrame miércoles')).toBe('/dia/2026-12-02')
     expect(to('enséñame mañana')).toBe('/dia/2026-12-03')
   })
 

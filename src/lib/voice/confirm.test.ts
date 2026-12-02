@@ -132,3 +132,15 @@ describe('"borra todas las tareas" pregunta si también las pasadas', () => {
     expect(tasksToClear(tasks, NOW, { week: true, pending: true, future: true, past: true }).map((item) => item.id)).toEqual(['p', 'f', 'n'])
   })
 })
+
+describe('los días que escribe Haiku: el de hoy es hoy', () => {
+  // Miércoles 2 de diciembre.
+  it('"al miércoles" dicho en miércoles se mueve a hoy; una fecha, a esa fecha', () => {
+    const [move] = ordersToIntents('mueve Entregar los llaveros al miércoles a las 14:00', NOW)
+    expect(move).toMatchObject({ kind: 'move', dateISO: '2026-12-02', timeMin: 14 * 60 })
+    expect(ordersToIntents('mueve Entregar los llaveros al 9 de diciembre a las 14:00', NOW)[0]).toMatchObject({ dateISO: '2026-12-09' })
+    expect(ordersToIntents('mueve Entregar los llaveros al 2026-12-09 a las 14:00', NOW)[0]).toMatchObject({ dateISO: '2026-12-09' })
+    expect(ordersToIntents('mueve Entregar los llaveros al viernes a las 10:00', NOW)[0]).toMatchObject({ dateISO: '2026-12-04' })
+    expect(ordersToIntents('el sábado no puedo', NOW)[0]).toMatchObject({ kind: 'day-change' })
+  })
+})

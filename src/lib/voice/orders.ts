@@ -157,6 +157,33 @@ export function parseAppOrder(order: string): AppOrder | null {
   return null
 }
 
+const WEEKDAY_INDEX: Record<string, number> = { domingo: 0, lunes: 1, martes: 2, miercoles: 3, 'miércoles': 3, jueves: 4, viernes: 5, sabado: 6, 'sábado': 6 }
+const MONTH_NAMES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+
+/**
+ * Haiku a veces escribe solo el nombre del día ("al miércoles") pensando en el más cercano,
+ * contando hoy; las reglas lo leerían como el de la otra semana. Se cambia por su fecha
+ * ("al 9 de diciembre", o "a hoy"). Una fecha "2026-12-09" también se escribe así.
+ */
+function withDates(order: string, now: Date): string {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const spell = (date: Date) => (date.getTime() === today.getTime() ? 'hoy' : `${date.getDate()} de ${MONTH_NAMES[date.getMonth()]}`)
+  return order
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y: string, m: string, d: string) => spell(new Date(Number(y), Number(m) - 1, Number(d))))
+    .replace(
+      /\b(al|el|del|para el|hasta el|a)\s+(lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo)\b(?!\s+\d)(?!\s+(?:de la|que viene|pasado|próximo|proximo))/gi,
+      (_, prep: string, name: string) => {
+        const target = WEEKDAY_INDEX[name.toLowerCase()]
+        let date = today
+        while (date.getDay() !== target) date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
+        const spelled = spell(date)
+        const lower = prep.toLowerCase()
+        if (spelled === 'hoy') return lower === 'del' ? 'de hoy' : lower === 'al' || lower === 'a' ? 'a hoy' : 'hoy'
+        return `${prep} ${spelled}`
+      },
+    )
+}
+
 const DAY_ABBR: Record<string, string> = { lun: 'lunes', mar: 'martes', mie: 'miércoles', mié: 'miércoles', jue: 'jueves', vie: 'viernes', sab: 'sábado', sáb: 'sábado', dom: 'domingo' }
 
 /**
@@ -174,6 +201,7 @@ export function ordersToIntents(text: string, now: Date = new Date()): VoiceInte
         .replace(/\b(al|el|del|para el|hasta el)\s+(lun|mar|mie|mié|jue|vie|sab|sáb|dom)\.?(?=\s|$)/gi, (_, prep: string, abbr: string) => `${prep} ${DAY_ABBR[abbr.toLowerCase()]}`)
         .trim(),
     )
+    .map((order) => withDates(order, now))
     .filter(Boolean)
   const intents: VoiceIntent[] = []
   const notes: string[] = []
@@ -193,7 +221,7 @@ export function ordersToIntents(text: string, now: Date = new Date()): VoiceInte
       continue
     }
     // "el sábado no puedo": ese día libre (así lo escribe Haiku; las reglas lo piden con motivo).
-    const blocked = /^((?:el\s+)?(?:hoy|mañana|manana|pasado mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo))\s+no\s+(?:puedo|podré|podre)(?:\s+nada)?$/i.exec(order)
+    const blocked = /^((?:el\s+)?(?:hoy|mañana|manana|pasado mañana|lunes|martes|miércoles|miercoles|jueves|viernes|sábado|sabado|domingo|\d{1,2} de [a-z]+))\s+no\s+(?:puedo|podré|podre)(?:\s+nada)?$/i.exec(order)
     const blockedDay = blocked ? dayFromText(blocked[1], now) : null
     if (blockedDay) {
       intents.push({ kind: 'day-change', updates: [{ kind: 'bloqueo-dia', date: dayKey(blockedDay.date) }] })
