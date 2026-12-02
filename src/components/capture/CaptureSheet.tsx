@@ -114,6 +114,8 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const updatePlace = useAppStore((state) => state.updatePlace)
   /** "¿En qué vas a ir a la escuela?": la primera vez que una tarea va a un lugar sin medio. */
   const [trip, setTrip] = useState<TripState | null>(null)
+  // Si hay que preguntar en qué va, eso va primero y solo (sin la tarea debajo).
+  const asksTripFirst = trip?.step === 'pregunta'
   const tripRef = useRef<TripState | null>(null)
   tripRef.current = trip
 
@@ -1010,7 +1012,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       <Button variant="secondary" fullWidth onClick={onClose}>
         Cerrar
       </Button>
-    ) : phase === 'revision' ? (
+    ) : phase === 'revision' && asksTripFirst ? null : phase === 'revision' ? (
       <Button variant="primary" fullWidth onClick={confirm}>
         {drafts.length > 1 ? `Guardar ${drafts.length}` : 'Guardar'}
       </Button>
@@ -1157,7 +1159,21 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
 
         {phase === 'revision' && assistant && <AssistantResult outcome={assistant} onDone={onClose} />}
 
-        {phase === 'revision' && !blocked && !assistant && (
+        {/* "¿En qué vas a ir?" primero, sola: la tarea se muestra ya con el camino calculado. */}
+        {phase === 'revision' && !blocked && !assistant && asksTripFirst && trip && (
+          <TripQuestion
+            trip={trip}
+            prominent
+            onChoose={(chosen) => void chooseTrip(chosen)}
+            onAdjust={adjustTrip}
+            onSkip={() => {
+              stopEditListening()
+              setTrip(null)
+            }}
+          />
+        )}
+
+        {phase === 'revision' && !blocked && !assistant && !asksTripFirst && (
           <div className="flex flex-col gap-3">
             {outcome && (
               <div className="flex flex-wrap items-center gap-2">
@@ -1192,7 +1208,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
                 {outcome.notice}
               </p>
             )}
-            {trip && <TripQuestion trip={trip} onChoose={(chosen) => void chooseTrip(chosen)} onAdjust={adjustTrip} />}
+            {trip && !asksTripFirst && <TripQuestion trip={trip} onChoose={(chosen) => void chooseTrip(chosen)} onAdjust={adjustTrip} />}
             {outcome?.clarification && (
               <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
                 <p className="text-aux text-text">{outcome.clarification.question}</p>

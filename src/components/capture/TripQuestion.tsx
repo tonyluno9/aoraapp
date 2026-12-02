@@ -25,6 +25,9 @@ export type TripState =
 
 interface Props {
   trip: TripState
+  /** Antes de mostrar la tarea: la pregunta sola, grande (cómoda en el teléfono). */
+  prominent?: boolean
+  onSkip?: () => void
   onChoose: (mode: TransportModeId) => void
   /** Ajusta los minutos guardados (±5). */
   onAdjust: (delta: number) => void
@@ -34,7 +37,37 @@ interface Props {
  * "¿En qué vas a ir a la escuela?" (docs/06 §1b): la primera vez que una tarea va a un lugar sin
  * medio elegido. Con la respuesta se calcula una vez cuánto tardas desde casa y se guarda.
  */
-export function TripQuestion({ trip, onChoose, onAdjust }: Props) {
+export function TripQuestion({ trip, onChoose, onAdjust, prominent = false, onSkip }: Props) {
+  if (trip.step === 'pregunta' && prominent) {
+    return (
+      <div className="flex flex-col gap-4 py-2">
+        <div className="flex flex-col gap-1">
+          <p className="text-title font-medium text-text">¿En qué vas a ir {toPlace(trip.place)}?</p>
+          <p className="text-aux text-muted">
+            {trip.listening ? 'Te escucho…' : 'Lo calculo una vez con Maps y acomodo la tarea con el tiempo de camino.'}
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="En qué vas a ir">
+          {OPTIONS.map(({ mode, label, Icon }) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => onChoose(mode)}
+              className="flex min-h-[56px] items-center gap-2 rounded-button border border-line bg-surface px-3 text-body text-text transition-colors duration-150 ease-out hover:border-accent active:border-accent"
+            >
+              <Icon size={18} aria-hidden={true} />
+              {label}
+            </button>
+          ))}
+        </div>
+        {onSkip && (
+          <button type="button" onClick={onSkip} className="self-start text-aux text-muted underline underline-offset-4 hover:text-text">
+            Saltar por ahora
+          </button>
+        )}
+      </div>
+    )
+  }
   if (trip.step === 'pregunta') {
     return (
       <div className="flex flex-col gap-2 rounded-card border border-accent/40 bg-surface p-3">

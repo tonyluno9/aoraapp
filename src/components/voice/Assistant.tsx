@@ -221,9 +221,10 @@ export function AssistantOverlay() {
                     <p
                       onClick={() => setExpanded((value) => !value)}
                       className={cn(
-                        "text-aux nav:text-body",
+                        "text-body",
                         listening && !transcript ? "text-muted" : "text-text",
-                        !listening && !speaking && !expanded && "line-clamp-3",
+                        // En el teléfono cabe menos por línea: se ven más líneas antes de cortarse.
+                        !listening && !speaking && !expanded && "line-clamp-6 nav:line-clamp-4",
                       )}
                     >
                       {message}
@@ -252,13 +253,13 @@ export function AssistantOverlay() {
                   </div>
                 )}
                 {choices && (
-                  <span className="flex flex-wrap gap-2 pl-[42px]">
+                  <span className="grid grid-cols-2 gap-2 nav:flex nav:flex-wrap nav:pl-[42px]">
                     {choices.map((choiceLabel, index) => (
                       <button
                         key={choiceLabel}
                         type="button"
                         onClick={() => choose(index)}
-                        className="min-h-[36px] rounded-full border border-lineStrong px-3 text-aux text-text transition-colors duration-150 ease-out hover:border-accent hover:text-accent"
+                        className="min-h-[44px] rounded-button border border-lineStrong px-3 text-aux text-text transition-colors duration-150 ease-out hover:border-accent hover:text-accent active:border-accent nav:min-h-[36px] nav:rounded-full"
                       >
                         {choiceLabel}
                       </button>
