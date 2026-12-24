@@ -8,6 +8,7 @@ import { diffToOps, isDemoBlock, loadAll, stateToOps, supabaseSender, type Synce
 import { alreadyMigrated, migrateLocal } from './migrateLocal'
 import type { PreferencesRow } from './repos/rows'
 import { logActivity } from '@/store/useActivityStore'
+import { useChatStore } from '@/store/useChatStore'
 
 /**
  * Integración del store con la nube (solo en modo nube).
@@ -168,6 +169,7 @@ async function onSession(session: Session | null) {
   }
   if (userId === session.user.id) return
   userId = session.user.id
+  useChatStore.getState().claim(userId)
   const store = useAppStore.getState()
   store.signIn(session.user.email ?? store.user.email)
   if (!alreadyMigrated(userId)) {

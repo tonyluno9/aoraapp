@@ -1,3 +1,5 @@
+import { diffSnapshots, takeSnapshot } from '@/lib/chat/changes'
+import { useChatStore } from '@/store/useChatStore'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, useReducedMotion } from 'framer-motion'
@@ -8,21 +10,19 @@ import { planContextFrom, useAppStore, visibleTasks } from '@/store/useAppStore'
 import { useUIStore } from '@/store/useUIStore'
 import { QuotaMeter } from '@/components/ui/QuotaMeter'
 import { usePlanContext } from '@/lib/usePlanContext'
-import { analyzePhrase, hasExplicitDuration, isListPhrase } from '@/lib/parser'
-import { applyLearnedDurations } from '@/lib/learning'
-import { applyScienceDefaults, scienceWarning } from '@/lib/science'
+import { analyzePhrase, isListPhrase } from '@/lib/parser'
 import { WeekImpact } from './WeekImpact'
 import { DEMO_DICTATION, STAGE_LABEL, type AIStage } from '@/lib/fakeAI'
-import type { ParsedTask, PhraseAnalysis } from '@/lib/parser'
+import type { PhraseAnalysis } from '@/lib/parser'
 import { decideRoute, needsAI, routeCapture, type CaptureOutcome } from '@/lib/ai/router'
 import { currentRouterDeps } from '@/lib/ai/deps'
 import type { ReviewField } from '@/lib/ai/confidence'
 import { AIBadge } from '@/components/assistant/AIBadge'
 import { AssistantResult } from '@/components/assistant/AssistantResult'
-import { applyProfileUpdatesToState, describeProfileUpdate } from '@/lib/profile'
+import { describeProfileUpdate } from '@/lib/profile'
 import { findPresenceClash, planCaptured } from '@/lib/scheduler'
 import { speechSupported, startSpeech, type SpeechSession } from '@/lib/speech'
-import { atMinutes, dayKey, formatLongDate, formatTime, startOfDay, toDate } from '@/lib/dates'
+import { atMinutes, formatLongDate, formatTime, startOfDay, toDate } from '@/lib/dates'
 import type { Task } from '@/lib/types'
 import { cn } from '@/lib/cn'
 import { speakLine } from '@/lib/voice/speak'
@@ -32,7 +32,7 @@ import { isAgendaOrder, parseVoiceCommands, type VoiceIntent } from '@/lib/voice
 import { useVoiceStore } from '@/store/useVoiceStore'
 import { playCue } from '@/lib/sounds'
 import { applyDayChange } from '@/lib/dayChange'
-import { splitLongTasks } from '@/lib/sessions'
+import { planParsed, savePlanned, type DraftExtras } from '@/lib/planParsed'
 import { ParsedTaskCard, type CaptureDraft } from './ParsedTaskCard'
 import { VoiceWave } from './VoiceWave'
 import { TripQuestion, tripLineId, type TripState } from './TripQuestion'
@@ -53,26 +53,6 @@ type EditStatus = 'idle' | 'escuchando' | 'pensando'
 /** Tras un sonido, cuánto esperar antes de que hable Aura (que no se encimen). */
 const AFTER_CUE_MS = 350
 type Mode = 'texto' | 'voz'
-
-/** Campos del intérprete que la tarjeta no muestra pero la tarea sí guarda. */
-type DraftExtras = Pick<
-  Task,
-  'placeId' | 'attendance' | 'setupMin' | 'teardownMin' | 'resourceId' | 'recurrenceRule' | 'notes' | 'reminderMin'
-> & { placeAlias?: string }
-
-function extrasOf(item: ParsedTask): DraftExtras {
-  const extras: DraftExtras = {}
-  if (item.placeId) extras.placeId = item.placeId
-  if (item.placeId && item.placeAlias) extras.placeAlias = item.placeAlias
-  if (item.attendance) extras.attendance = item.attendance
-  if (item.setupMin !== undefined) extras.setupMin = item.setupMin
-  if (item.teardownMin !== undefined) extras.teardownMin = item.teardownMin
-  if (item.resourceId) extras.resourceId = item.resourceId
-  if (item.recurrenceRule) extras.recurrenceRule = item.recurrenceRule
-  if (item.reminderMin !== undefined) extras.reminderMin = item.reminderMin
-  if (item.notes) extras.notes = item.notes
-  return extras
-}
 
 type Draft = CaptureDraft & DraftExtras & { review?: ReviewField[] }
 
@@ -109,7 +89,6 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const tasks = useAppStore((state) => state.tasks)
   const integrations = useAppStore((state) => state.integrations)
   const availability = useAppStore((state) => state.availability)
-  const addTask = useAppStore((state) => state.addTask)
   const applyProfileUpdates = useAppStore((state) => state.applyProfileUpdates)
   const updatePlace = useAppStore((state) => state.updatePlace)
   /** "¿En qué vas a ir a la escuela?": la primera vez que una tarea va a un lugar sin medio. */
@@ -315,86 +294,11 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     shownOutcome.current = { routed, said }
     const analyzed = routed.analysis
     setAnalysis(analyzed)
-    // Lo largo (estudiar 6 horas) va en sesiones repartidas antes de la fecha límite.
-    // Con lo que AORA aprendió de tus tiempos reales (src/lib/learning.ts): lo que siempre te toma
-    // más (o menos) de lo que calculas se agenda con el tiempo de verdad, si no dijiste cuánto dura.
-    const profileNow = useAppStore.getState().profile
-    const learned = applyScienceDefaults(applyLearnedDurations(analyzed.tasks, profileNow.learnedDurations, hasExplicitDuration).tasks, hasExplicitDuration)
-    const parsed = splitLongTasks(learned, new Date(), profileNow.focusBlockMin)
-    const state = useAppStore.getState()
-
-    const asTask = (item: ParsedTask): Task => ({
-      id: item.id,
-      title: item.title,
-      category: item.category,
-      priority: item.priority,
-      status: item.scheduledAt ? 'programada' : 'pendiente',
-      durationMin: item.durationMin,
-      scheduledAt: item.scheduledAt ?? null,
-      deadline: item.deadline,
-      locked: false,
+    const next: Draft[] = planParsed(analyzed.tasks, {
+      updates: analyzed.profileUpdates,
+      afterIds: routed.afterIds,
       source: fromVoice ? 'voz' : 'texto',
-      ...extrasOf(item),
-    })
-
-    // Se planea como si lo que se entendió del perfil ya estuviera guardado ("el coche está
-    // en el taller y mañana voy al gimnasio"): se guarda de verdad al confirmar.
-    const now = new Date()
-    const preview = applyProfileUpdatesToState(state, analyzed.profileUpdates, now)
-
-    // Las tareas con hora dicha ocupan su lugar: las flexibles de la misma frase no deben caer
-    // encima. Las demás se acomodan una por una: si la persona dijo un día ("mañana
-    // entregar…"), se busca hueco desde ese día y no antes. Las secuencias ("lo imprimo y
-    // luego lo entrego") van después de la anterior.
-    // "El sábado no puedo, tengo torneo": el torneo es la razón de bloquear el sábado, así que va
-    // ese día aunque el día quede cerrado para lo demás.
-    const blocked = new Set(
-      analyzed.profileUpdates.flatMap((update) => (update.kind === 'bloqueo-dia' ? [update.date] : [])),
-    )
-    const onBlockedDay = (item: ParsedTask) => {
-      const when = item.scheduledAt ?? item.preferredDay
-      return Boolean(when) && blocked.has(dayKey(when as string))
-    }
-    const context = planContextFrom({ ...state, ...preview }, now)
-    const toPlan = (items: ParsedTask[], ctx: typeof context) =>
-      planCaptured(
-        items.map((item) => ({ task: asTask(item), preferredDay: item.preferredDay, afterId: routed.afterIds[item.id] })),
-        tasks,
-        ctx,
-      )
-    const regular = toPlan(parsed.filter((item) => !onBlockedDay(item)), context)
-    const reasons = toPlan(parsed.filter(onBlockedDay), planContextFrom(state, now))
-    const result = {
-      placements: [...regular.placements, ...reasons.placements],
-      conflicts: [...regular.conflicts, ...reasons.conflicts],
-    }
-
-    const next: Draft[] =
-      parsed.map((item) => {
-        const placement = result.placements.find((entry) => entry.taskId === item.id)
-        const conflict = result.conflicts.find((entry) => entry.taskId === item.id)
-        return {
-          id: item.id,
-          title: item.title,
-          category: item.category,
-          priority: item.priority,
-          durationMin: item.durationMin,
-          scheduledAt: item.scheduledAt ?? placement?.scheduledAt ?? null,
-          deadline: item.deadline,
-          explanation: `${
-            item.scheduledAt
-              ? `Respetamos la hora que dijiste: ${formatTime(item.scheduledAt)}.`
-              : (placement?.explanation ?? 'Sin hueco disponible; queda en pendientes.')
-          }${item.notes ? ` ${item.notes}` : ''}${(() => {
-            // Una hora que pusiste y va contra lo que dice la ciencia del sueño: se avisa (docs/18).
-            const warning = item.scheduledAt ? scienceWarning({ ...item, scheduledAt: item.scheduledAt }, profileNow.bedtimeMin) : null
-            return warning ? ` ${warning}` : ''
-          })()}`,
-          conflict: conflict?.reason,
-          review: routed.review[item.id],
-          ...extrasOf(item),
-        }
-      })
+    }).map((draft) => ({ ...draft, review: routed.review[draft.id] ?? undefined }))
     presented.current = next
     draftsRef.current = next
     setDrafts(next)
@@ -582,6 +486,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
   const confirm = () => {
     // Lo de antes, para poder deshacer exactamente lo que se guardó.
     const before = useAppStore.getState()
+    const chatBefore = takeSnapshot()
     const snapshot = {
       profile: before.profile,
       places: before.places,
@@ -598,41 +503,16 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
     const changesDay = updates.some((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')
     const dayChange = changesDay ? applyDayChange(updates) : null
     if (!changesDay && updates.length > 0) applyProfileUpdates(updates)
-    // "A la Facultad de Ingeniería" con tu Escuela: ese nombre se queda de apodo del lugar.
-    for (const draft of drafts) {
-      if (!draft.placeId || !draft.placeAlias) continue
-      const place = useAppStore.getState().places.find((item) => item.id === draft.placeId)
-      if (!place) continue
-      const aliases = place.aliases ?? []
-      if (aliases.some((alias) => alias.toLowerCase() === draft.placeAlias!.toLowerCase())) continue
-      updatePlace(place.id, { aliases: [...aliases, draft.placeAlias].slice(-12) })
-    }
-    const created: string[] = []
-    for (const draft of drafts) {
-      const task = addTask({
-        title: draft.title.trim() || 'Tarea nueva',
-        category: draft.category,
-        priority: draft.priority,
-        status: draft.scheduledAt ? 'programada' : 'pendiente',
-        durationMin: draft.durationMin,
-        scheduledAt: draft.scheduledAt,
-        deadline: draft.deadline,
-        locked: false,
-        source: mode === 'voz' ? 'voz' : 'texto',
-        recurrence: null,
-        placeId: draft.placeId,
-        attendance: draft.attendance,
-        setupMin: draft.setupMin,
-        teardownMin: draft.teardownMin,
-        resourceId: draft.resourceId,
-        ...(draft.recurrenceRule ? { recurrenceRule: draft.recurrenceRule } : {}),
-        ...(draft.notes ? { notes: draft.notes } : {}),
-        ...(draft.reminderMin !== undefined ? { reminderMin: draft.reminderMin } : {}),
-      })
-      created.push(task.id)
-    }
+    const created = savePlanned(
+      drafts.map((draft) => ({ ...draft, explanation: draft.explanation ?? '' })),
+      mode === 'voz' ? 'voz' : 'texto',
+    ).map((task) => task.id)
     const moved = dayChange?.moved.length ?? 0
     const count = drafts.length
+    // Lo que se guardó aquí también queda en la plática.
+    const changes = diffSnapshots(chatBefore, takeSnapshot())
+    if (lastPhrase && !fromAssistant.current) useChatStore.getState().add({ who: 'tu', text: lastPhrase.slice(0, 600) })
+    if (changes.length) useChatStore.getState().add({ who: 'aura', text: 'Listo, lo guardé.', changes: changes.slice(0, 40) })
     // "Agrega a pendientes que…": quedó en tus pendientes y además con hora en la semana.
     const toPendingList = count > 0 && isListPhrase(lastPhrase) && drafts.every((draft) => draft.scheduledAt)
     stopEditListening()
@@ -655,7 +535,7 @@ export function CaptureSheet({ open, onClose }: CaptureSheetProps) {
       durationMs: 8000,
       onAction: () => {
         const state = useAppStore.getState()
-        for (const id of created) state.removeTask(id)
+        for (const id of created) state.removeSeries(id)
         dayChange?.undo()
         if (updates.length > 0) useAppStore.setState(snapshot)
         toast({ message: 'Deshice lo que guardé' })

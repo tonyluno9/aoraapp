@@ -4,6 +4,9 @@ import {
   Brain,
   Target,
   AudioLines,
+  BarChart3,
+  Gauge,
+  Inbox,
   CalendarClock,
   Car,
   Link2,
@@ -34,6 +37,15 @@ export interface SettingsItem {
 
 export const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = [
   {
+    title: 'Tu semana',
+    items: [
+      { to: '/resumen', label: 'Resumen', icon: Gauge },
+      { to: '/pendientes', label: 'Pendientes', icon: Inbox },
+      { to: '/metas', label: 'Metas', icon: Target },
+      { to: '/repaso', label: 'Repaso semanal', icon: BarChart3 },
+    ],
+  },
+  {
     title: 'Tú',
     items: [
       { to: '/ajustes/perfil', label: 'Perfil', icon: UserRound },
@@ -41,7 +53,6 @@ export const SETTINGS_GROUPS: Array<{ title: string; items: SettingsItem[] }> = 
       { to: '/ajustes/horario', label: 'Horario', icon: CalendarClock },
       { to: '/ajustes/preferencias', label: 'Preferencias', icon: SlidersHorizontal },
       { to: '/ajustes/memoria', label: 'Lo que Aura sabe de ti', icon: Brain },
-      { to: '/metas', label: 'Metas', icon: Target },
       { to: '/aura', label: 'Aura: avisos y lo que hizo', icon: AudioLines },
     ],
   },

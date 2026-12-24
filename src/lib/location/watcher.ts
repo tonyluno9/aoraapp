@@ -13,6 +13,8 @@ export const MIN_INTERVAL_MS = 30 * 1000
 export const HIGH_ACCURACY_MAX_MS = 10 * 60 * 1000
 
 export interface WatcherOptions {
+  /** Pedir una lectura cada tanto: quieto en un lugar, el navegador deja de avisar. */
+  pollMs?: () => number | null
   onFix: (fix: PositionFix) => void
   onError?: (message: string) => void
   geolocation?: Geolocation
@@ -33,10 +35,37 @@ export function createLocationWatcher(options: WatcherOptions) {
   let high = false
   let highUntil = 0
   let lastFixAt = 0
+  let pollTimer: ReturnType<typeof setTimeout> | undefined
 
   function clear() {
     if (watchId !== null && geo) geo.clearWatch(watchId)
     watchId = null
+    clearTimeout(pollTimer)
+  }
+
+  const receive = (position: GeolocationPosition) => {
+    const now = Date.now()
+    if (now - lastFixAt < MIN_INTERVAL_MS) return
+    lastFixAt = now
+    options.onFix({
+      lat: position.coords.latitude,
+      lng: position.coords.longitude,
+      accuracy: position.coords.accuracy,
+      timestamp: position.timestamp,
+      speed: position.coords.speed,
+    })
+    if (high && now > highUntil) setHighAccuracy(false)
+  }
+
+  function schedulePoll() {
+    clearTimeout(pollTimer)
+    const every = options.pollMs?.()
+    if (!every) return
+    pollTimer = setTimeout(() => {
+      if (!running || !geo || (doc && doc.visibilityState !== 'visible')) return
+      geo.getCurrentPosition(receive, () => undefined, { enableHighAccuracy: high, maximumAge: 30000, timeout: 30000 })
+      schedulePoll()
+    }, every)
   }
 
   function watch() {
@@ -45,22 +74,11 @@ export function createLocationWatcher(options: WatcherOptions) {
     if (doc && doc.visibilityState !== 'visible') return
     if (high && Date.now() > highUntil) high = false
     watchId = geo.watchPosition(
-      (position) => {
-        const now = Date.now()
-        if (now - lastFixAt < MIN_INTERVAL_MS) return
-        lastFixAt = now
-        options.onFix({
-          lat: position.coords.latitude,
-          lng: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-          timestamp: position.timestamp,
-          speed: position.coords.speed,
-        })
-        if (high && now > highUntil) setHighAccuracy(false)
-      },
+      receive,
       (error) => options.onError?.(ERRORS[error.code] ?? 'No pude usar la ubicación.'),
       { enableHighAccuracy: high, maximumAge: 60000, timeout: 30000 },
     )
+    schedulePoll()
   }
 
   const onVisibility = () => watch()

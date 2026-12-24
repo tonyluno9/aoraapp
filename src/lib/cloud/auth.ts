@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js'
 import { appUrl } from './mode'
 import { getSupabase } from './supabase'
 import { clearConversation } from '../voice/conversation'
+import { useVisitStore } from '@/store/useVisitStore'
 
 /**
  * Acceso con Supabase Auth: Google, Apple, enlace por correo y cuenta anónima
@@ -72,6 +73,7 @@ export async function linkIdentity(provider: 'google' | 'apple'): Promise<AuthRe
 export async function signOutCloud(): Promise<void> {
   // La plática reciente con Aura no se queda en un teléfono del que ya saliste.
   clearConversation()
+  useVisitStore.getState().clear()
   const client = await getSupabase()
   if (!client) return
   await client.auth.signOut().catch(() => undefined)

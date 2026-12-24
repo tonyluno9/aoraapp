@@ -10,6 +10,7 @@ import { usePlanContext } from '@/lib/usePlanContext'
 import { planContextFrom } from '@/store/useAppStore'
 import { leaveFor } from '@/lib/dayPlan'
 import { useAppStore } from '@/store/useAppStore'
+import { repeats } from '@/lib/recurrence'
 import { useTaskActions } from '@/lib/useTaskActions'
 import { computeDayCapacity } from '@/lib/capacity'
 import { planTasks } from '@/lib/scheduler'
@@ -22,7 +23,7 @@ export function TaskDetailScreen() {
   const availability = useAppStore((state) => state.availability)
   const updateTask = useAppStore((state) => state.updateTask)
   const moveTask = useAppStore((state) => state.moveTask)
-  const { complete, postpone, remove } = useTaskActions()
+  const { complete, postpone, remove, removeAll } = useTaskActions()
   const { plan, capacity: capacityOptions } = usePlanContext()
   const [confirming, setConfirming] = useState(false)
 
@@ -36,7 +37,7 @@ export function TaskDetailScreen() {
           description="Puede que la hayas eliminado o que el enlace sea viejo."
           action={
             <Link to="/hoy" className={buttonClasses({ variant: 'primary' })}>
-              Volver a Inicio
+              Volver al chat
             </Link>
           }
         />
@@ -133,21 +134,33 @@ export function TaskDetailScreen() {
             <Button variant="ghost" onClick={() => setConfirming(false)}>
               Cancelar
             </Button>
+            {repeats(task) && (
+              <Button
+                variant="danger"
+                onClick={() => {
+                  setConfirming(false)
+                  removeAll(task)
+                  navigate(-1)
+                }}
+              >
+                Toda la serie
+              </Button>
+            )}
             <Button
               variant="danger"
               onClick={() => {
                 setConfirming(false)
                 remove(task)
-                navigate('/hoy')
+                navigate(-1)
               }}
             >
-              Eliminar
+              {repeats(task) ? 'Solo este día' : 'Eliminar'}
             </Button>
           </>
         }
       >
         <p className="text-body text-muted">
-          &ldquo;{task.title}&rdquo; dejará de aparecer en Inicio y en Calendario.
+          &ldquo;{task.title}&rdquo; {repeats(task) ? 'se repite. ¿La quito solo este día o todos?' : 'dejará de aparecer en tu calendario.'}
         </p>
       </Modal>
     </Screen>

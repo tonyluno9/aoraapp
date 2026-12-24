@@ -2,6 +2,7 @@ import type { Task } from '../types'
 import { addDays, startOfDay, toDate } from '../dates'
 import { unplacedTasks } from '../weekInsights'
 import { foldSpeech } from './commands'
+import { useVoiceStore } from '@/store/useVoiceStore'
 
 /**
  * Lo que Aura toca de los datos (docs/09 §4.4): qué tareas borra un "limpia mi semana" y qué
@@ -79,15 +80,22 @@ export function findTask(tasks: Task[], query: string, preferOpen = true): Task 
  * el botón Deshacer. `run` lo regresa y devuelve qué decir.
  */
 let lastUndo: (() => string) | null = null
+let undoCount = 0
 
-export function rememberUndo(run: () => string): void {
+/** Cada deshacer tiene su id: en el chat solo lo ofrece el mensaje al que le toca. */
+export function rememberUndo(run: () => string): string {
   lastUndo = run
+  undoCount += 1
+  const id = `undo-${Date.now().toString(36)}-${undoCount}`
+  useVoiceStore.getState().setUndoId(id)
+  return id
 }
 
 /** Deshace lo último; null si no había nada. */
 export function runUndo(): string | null {
   const run = lastUndo
   lastUndo = null
+  useVoiceStore.getState().setUndoId(null)
   return run ? run() : null
 }
 

@@ -19,6 +19,8 @@ import { buildDayPlan, type DayPlanContext } from '@/lib/dayPlan'
 import { sleepWindow } from '@/lib/profile'
 import { CapacityRing } from '@/components/brand/CapacityRing'
 import { cn } from '@/lib/cn'
+import { visitSpan } from '@/lib/location/visits'
+import { useVisitStore } from '@/store/useVisitStore'
 import { DayColumn } from './DayColumn'
 import { TimeGutter } from './TimeGutter'
 
@@ -90,6 +92,13 @@ export function WeekGrid({
     const sleep = sleepWindow(ctx.profile)
     earliest = Math.min(earliest, sleep.endMin - 60)
     latest = Math.max(latest, sleep.startMin > sleep.endMin ? Math.min(24 * 60, sleep.startMin + 60) : latest)
+  }
+  const visits = useVisitStore((state) => state.visits)
+  const pendingVisits = useMemo(() => visits.filter((visit) => visit.status === 'pendiente').map((visit) => ({ visit, ...visitSpan(visit) })), [visits])
+  for (const item of pendingVisits) {
+    if (!days.some((day) => dayKey(day) === item.day)) continue
+    earliest = Math.min(earliest, item.startMin)
+    latest = Math.max(latest, item.endMin)
   }
   for (const plan of plans) {
     for (const leg of plan.travel) earliest = Math.min(earliest, leg.departMin)
@@ -277,6 +286,7 @@ export function WeekGrid({
               date={day}
               index={index}
               tasks={tasksOfDay(day, tasks)}
+              visits={pendingVisits.filter((item) => item.day === dayKey(day))}
               availability={availability}
               plan={plans[index]}
               places={places}

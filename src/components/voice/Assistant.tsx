@@ -6,7 +6,7 @@ import { ListeningRing } from "@/components/brand/ListeningRing";
 import { useUIStore } from "@/store/useUIStore";
 import { useVoiceStore, type VoiceStatus } from "@/store/useVoiceStore";
 import { runUndo } from "@/lib/voice/actions";
-import { HOME_PATH } from "@/components/layout/navItems";
+import { isChatPath } from "@/lib/chat/path";
 import { cn } from "@/lib/cn";
 import { useSpeaking } from "@/lib/voice/useSpeaking";
 
@@ -93,8 +93,8 @@ export function AssistantPill() {
 /**
  * Lo que oye, lo que piensa y lo que contesta, como un mensaje de Aura arriba de cualquier
  * pantalla (docs/09 §4.4): su nombre, el texto en grande y una barra del color de la app que
- * recorre el borde. Mientras le pregunta a Haiku, el aro del logo se llena y se vacía. En Inicio
- * no repite lo que va oyendo (ya lo muestra el aro grande).
+ * recorre el borde. Mientras le pregunta a Haiku, el aro del logo se llena y se vacía. En el chat
+ * no sale: ahí la conversación ya lo muestra.
  */
 export function AssistantOverlay() {
   const status = useVoiceStore((state) => state.status);
@@ -107,14 +107,15 @@ export function AssistantOverlay() {
   const choose = useVoiceStore((state) => state.choose);
   const location = useLocation();
   const reduceMotion = useReducedMotion();
-  const onHome = location.pathname === HOME_PATH;
+  // En el chat todo se ve en la conversación (docs/20): el mensaje flotante sobra.
+  const onChat = isChatPath(location.pathname);
   // Mientras pregunta algo, se ve la pregunta con sus opciones, no lo que va oyendo.
-  const listening = status === "atento" && !onHome && !choices && !thinking;
+  const listening = status === "atento" && !choices && !thinking;
   const message = listening ? transcript || "Dime…" : feedback;
   // Con la hoja de captura abierta, la hoja ya muestra (y dice) cómo quedan las tareas: el
   // mensaje no se pone encima. Si Aura pregunta o escucha, sí se ve.
   const captureOpen = useUIStore((state) => state.captureOpen);
-  const visible = Boolean(message) && (!captureOpen || listening || Boolean(choices));
+  const visible = !onChat && Boolean(message) && (!captureOpen || listening || Boolean(choices));
   // Largo y ya no habla: se ve corto (tres líneas) y se abre al tocarlo.
   const [expanded, setExpanded] = useState(false);
   useEffect(() => setExpanded(false), [feedback]);

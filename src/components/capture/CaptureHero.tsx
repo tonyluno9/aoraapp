@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { CornerDownLeft, Mic, MicOff } from 'lucide-react'
 import { useUIStore } from '@/store/useUIStore'
 import { useVoiceStore } from '@/store/useVoiceStore'
@@ -24,12 +25,14 @@ function useOnline(): boolean {
 }
 
 /**
- * Lo primero de Inicio (docs/09 §4.3 y §4.4): el aro que escucha y, justo debajo, la caja para
+ * Lo primero del Resumen (docs/09 §4.3 y §4.4): el aro que escucha y, justo debajo, la caja para
  * escribir. El aro es el asistente: se llena con la voz y toma el pedido tras «Aura» (o al
- * tocarlo); la caja abre la hoja con el texto y lo acomoda.
+ * tocarlo); lo que escribes en la caja sigue en el chat.
  */
 export function CaptureHero({ className }: { className?: string }) {
-  const startCapture = useUIStore((state) => state.startCapture)
+  const openCapture = useUIStore((state) => state.openCapture)
+  const handOff = useVoiceStore((state) => state.handOff)
+  const navigate = useNavigate()
   const online = useOnline()
   const canDictate = speechSupported()
   const [text, setText] = useState('')
@@ -64,14 +67,14 @@ export function CaptureHero({ className }: { className?: string }) {
 
   const submit = () => {
     const value = text.trim()
-    // Aura espera una respuesta ("¿a qué hora te gustaría ir?"): lo escrito le contesta a ella.
-    if (value && useVoiceStore.getState().choices) {
-      useVoiceStore.getState().handOff(value)
-      setText('')
+    if (!value) {
+      openCapture()
       return
     }
-    startCapture(value ? { mode: 'texto', text: value, autorun: true } : { mode: 'texto' })
+    // Hay una sola plática (docs/20): lo que escribes aquí sigue en el chat.
     setText('')
+    navigate('/hoy')
+    window.setTimeout(() => handOff(value, true), 50)
   }
 
   return (

@@ -10,6 +10,8 @@ import { useTaskActions } from '@/lib/useTaskActions'
 import { usePlanContext } from '@/lib/usePlanContext'
 import { computeDayCapacity, tasksOfDay } from '@/lib/capacity'
 import { buildDayPlan } from '@/lib/dayPlan'
+import { visitSpan } from '@/lib/location/visits'
+import { useVisitStore } from '@/store/useVisitStore'
 import { STATE_LABEL } from '@/lib/types'
 import { dayKey, formatDuration, formatLongDate, formatTime, minutesToClock } from '@/lib/dates'
 
@@ -33,6 +35,7 @@ export function DayDetail({ day, hideTitle }: DayDetailProps) {
   const capacity = computeDayCapacity(day, tasks, availability, capacityOptions)
   const dayTasks = tasksOfDay(day, tasks)
   const dayPlan = buildDayPlan(day, tasks, plan)
+  const hasVisits = useVisitStore((state) => state.visits.some((visit) => visit.status === 'pendiente' && visitSpan(visit).day === dayKey(day)))
 
   return (
     <div className="flex flex-col gap-5">
@@ -66,7 +69,7 @@ export function DayDetail({ day, hideTitle }: DayDetailProps) {
         )}
       </Card>
 
-      {dayTasks.length === 0 ? (
+      {dayTasks.length === 0 && !hasVisits ? (
         <EmptyState
           title={capacity.availableMin === 0 ? 'Día libre' : 'Nada agendado este día'}
           description="Dilo con tus palabras y AORA lo acomoda en tus huecos reales."

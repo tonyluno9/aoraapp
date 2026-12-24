@@ -90,6 +90,8 @@ export type VoiceIntent =
   | { kind: 'app'; order: AppOrder }
   /** Varias órdenes que se hacen juntas (lo que confirmaste con "sí"). */
   | { kind: 'batch'; intents: VoiceIntent[] }
+  /** Lo que confirmaste de un cambio grande de Aura (src/lib/chat/agent.ts). */
+  | { kind: 'do'; run: () => Promise<string> }
   /** "¿Cómo voy con mis metas?". */
   | { kind: 'goals' }
   /** "Avísame menos", "no me avises", "avísame más": qué tanto avisa Aura por su cuenta. */
@@ -178,7 +180,8 @@ const SCREENS: Screen[] = [
   { to: '/ajustes/plan', say: 'Tu plan', words: /\b(mi plan|uso de ia)\b/ },
   { to: '/ajustes/preferencias', say: 'Preferencias', words: /\b(preferencias)\b/ },
   { to: '/ajustes', say: 'Tus ajustes', words: /\b(ajustes|configuracion|configuraciones|perfil)\b/ },
-  { to: '/hoy', say: 'Inicio', words: /\b(inicio|pantalla principal|principio)\b/ },
+  { to: '/resumen', say: 'Aquí está tu resumen', words: /\b(tablero)\b/ },
+  { to: '/hoy', say: 'Aquí está el chat', words: /\b(inicio|pantalla principal|principio|chat|platica|conversacion)\b/ },
 ]
 
 /** Verbos de "llévame a": si la frase empieza así, es para moverse, no una tarea. */
@@ -1020,9 +1023,14 @@ export const INSTANT_KINDS = new Set<VoiceIntent['kind']>([
   'clarify', 'trip-mode', 'preset', 'ai',
 ])
 
+const PRESET_MAX_WORDS = 9
+
 export function throughAura(intents: VoiceIntent[], text: string, aiAvailable: boolean): VoiceIntent[] {
   if (!aiAvailable || !text.trim()) return intents
-  if (intents.every((intent) => INSTANT_KINDS.has(intent.kind))) return intents
+  // Un preset contesta "quiero ir al gimnasio"; si en el mismo mensaje viene más ("voy a la escuela
+  // de 8 a 12, lavar ropa y quiero ir al gym"), lo entiende Aura completo.
+  const long = text.trim().split(/\s+/).length > PRESET_MAX_WORDS
+  if (intents.every((intent) => INSTANT_KINDS.has(intent.kind) && !(long && intent.kind === 'preset'))) return intents
   // Sin IA o si Haiku no lo traduce a nada: lo que entendieron las reglas.
   return [{ kind: 'ai', text, fallback: { kind: 'unknown' }, fallbacks: intents.filter((intent) => intent.kind !== 'ai') }]
 }

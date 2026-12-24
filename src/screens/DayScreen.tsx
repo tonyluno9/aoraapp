@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 import { Screen } from '@/components/layout/Screen'
+import { VisitsCard } from '@/components/visits/VisitsCard'
 import { DayDetail } from '@/components/calendar/DayDetail'
 import { Button } from '@/components/ui'
 import { addDays, dayKey, startOfDay, toDate } from '@/lib/dates'
@@ -35,6 +36,7 @@ export function DayScreen() {
           </div>
         </div>
 
+        <VisitsCard day={day} />
         <DayDetail day={day} />
       </div>
     </Screen>

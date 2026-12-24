@@ -75,7 +75,8 @@ export function CommandPalette() {
     }
 
     const base: Command[] = [
-      { id: 'nav-hoy', label: 'Ir a Inicio', hint: 'Captura y tu semana', icon: Sun, run: go('/hoy') },
+      { id: 'nav-hoy', label: 'Ir al chat', hint: 'Pídele algo a Aura', icon: Wand2, run: go('/hoy') },
+      { id: 'nav-resumen', label: 'Ir a Resumen', hint: 'Cómo va tu semana', icon: Sun, run: go('/resumen') },
       {
         id: 'nav-semana',
         label: 'Ir a Calendario',

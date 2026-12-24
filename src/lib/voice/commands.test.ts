@@ -256,6 +256,11 @@ describe('Aura funciona con Haiku: todo lo que hay que entender pasa por él', (
     }
   })
 
+  it('un mensaje con varias cosas no se lo queda un preset', () => {
+    const said = 'voy a la escuela entre semana de 8 a 12, necesito estudiar mate mañana, lavar ropa y quiero ir al gym'
+    expect(review(said)).toEqual([expect.objectContaining({ kind: 'ai', text: said })])
+  })
+
   it('anotar, recordar y preguntar también van a Haiku, con las reglas de respaldo', () => {
     for (const said of ['agrega una tarea que sea checar stand clickers', 'recuérdame pagar la luz mañana a las 9', '¿qué tengo mañana?', 'tengo que llamar a Ana']) {
       const [intent] = review(said)

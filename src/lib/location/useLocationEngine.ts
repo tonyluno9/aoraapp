@@ -8,6 +8,10 @@ import { showLocalNotification } from '@/lib/notifications/local'
 import { createArrivalTracker, type ArrivalEvent, type GeoPlace, type PositionFix } from './arrival'
 import { evaluateReminders, nearAnyCandidate } from './proximity'
 import { createLocationWatcher } from './watcher'
+import { useVisitStore } from '@/store/useVisitStore'
+
+/** Con las visitas encendidas, una lectura cada 3 minutos aunque no te muevas. */
+const VISIT_POLL_MS = 3 * 60_000
 
 /** Ventana de tareas candidatas: de 60 min antes a 120 min después de su inicio. */
 const BEFORE_MS = 60 * 60 * 1000
@@ -31,8 +35,9 @@ export function tasksAtArrival(tasks: Task[], placeId: string, at: number): Task
 
 /**
  * Une la ubicación con el store: al llegar al lugar de una tarea la completa (si así lo
- * pidió la persona) o pregunta, y dispara los recordatorios por lugar. Solo corre si la
- * persona activó la ubicación y hay candidatos; nunca guarda posiciones.
+ * pidió la persona) o pregunta, dispara los recordatorios por lugar y nota las visitas que no
+ * estaban planeadas. Solo corre si la persona activó la ubicación y hay candidatos (o encendió
+ * las visitas); nunca guarda el recorrido.
  */
 export function useLocationEngine(): void {
   const toast = useToast()
@@ -63,12 +68,17 @@ export function useLocationEngine(): void {
     // `minute` fuerza el recálculo aunque no cambien las tareas.
   }, [tasks, places, reminders, minute])
 
+  const visitsOn = useVisitStore((state) => state.enabled)
+  useEffect(() => useVisitStore.getState().prune(), [minute])
+
   const candidateKey = candidates.map((place) => `${place.id}:${place.lat}:${place.lng}:${place.radiusM}`).join('|')
 
   useEffect(() => {
-    if (!enabled || candidates.length === 0) return
+    if (!enabled || (candidates.length === 0 && !visitsOn)) return
     const watcher = createLocationWatcher({
+      pollMs: () => (visitsOn ? VISIT_POLL_MS : null),
       onFix: (fix) => {
+        if (visitsOn) useVisitStore.getState().observe(fix)
         const state = useAppStore.getState()
         const events = tracker.current.update(fix, candidates, Date.now())
         for (const event of events) if (event.type === 'llegada') onArrival(event)
@@ -138,7 +148,7 @@ export function useLocationEngine(): void {
       }
     }
     // Se reinicia solo si cambian los lugares candidatos o el permiso.
-  }, [enabled, candidateKey])
+  }, [enabled, visitsOn, candidateKey])
 }
 
 /** Minuto actual; cambia cada 60 s para volver a revisar los candidatos. */

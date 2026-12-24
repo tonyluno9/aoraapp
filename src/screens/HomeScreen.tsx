@@ -21,7 +21,7 @@ import { DEMO_DICTATION } from '@/lib/fakeAI'
 import { addDays, dayKey, formatLongDate, greeting, startOfDay } from '@/lib/dates'
 
 /**
- * Inicio (docs/09 §4): primero la captura (micrófono grande y caja para escribir), luego el
+ * Resumen (antes Inicio, docs/09 §4): primero la captura (micrófono grande y caja para escribir), luego el
  * tablero de la semana, lo que sigue (máximo dos) y la lista de hoy plegada.
  *
  * Captura y semana son una sola superficie partida por una línea fina; lo que sigue se lee

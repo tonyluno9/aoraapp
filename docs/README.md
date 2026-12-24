@@ -20,6 +20,7 @@
 | 13 | [Estado del trabajo](13-estado.md) | **Léelo primero:** qué quedó hecho, qué se probó, qué falta y tus decisiones pendientes. |
 | 14 | [Qué falta y manual](14-manual-de-pendientes.md) | Lista de todo lo que falta (tú, código, pruebas) y el manual paso a paso para completarlo. |
 | 15 | [La voz de AORA](15-voz.md) | La voz elegida, cómo suena natural (tonos, risas, respiraciones), las tres capas y dónde habla. |
+| 20 | [Un solo chat con Aura](20-chat.md) | La pantalla principal: cómo se atiende un mensaje, herramientas, deshacer, confirmaciones y mensajes por su cuenta. |
 | — | [Investigación de apps](investigacion-apps.md) | Cómo están hechas las apps de tareas y calendario reconocidas y qué tomamos. *(Lo escribe otro agente.)* |
 
 ## Convenciones

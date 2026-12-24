@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAppStore } from '@/store/useAppStore'
 import { useUIStore } from '@/store/useUIStore'
 import { useVoiceStore } from '@/store/useVoiceStore'
@@ -34,6 +34,15 @@ import { bestTranscript, cloudListening, transcribe } from './transcribe'
 import { confirmationQuestion, needsConfirmation } from './confirm'
 import { isConfirmation } from './draftEdits'
 import { placeDetails } from '../cloud/places'
+import { useChatStore } from '@/store/useChatStore'
+import { diffSnapshots, takeSnapshot, undoSnapshots, type Change, type Snapshot } from '../chat/changes'
+import { runAgent, type AgentOutcome, type ChatStep } from '../chat/agent'
+import { isChatPath } from '../chat/path'
+import { ruleOf } from '../recurrence'
+import { describeRule } from '../recurrenceLabel'
+import { planParsed, savePlanned } from '../planParsed'
+import { routeCapture } from '../ai/router'
+import { currentRouterDeps } from '../ai/deps'
 import { usePlacePicker } from '@/components/places/PlacePickerSheet'
 import {
   AFTER_MEAL_MIN, GYM_TRAINING, WINDOW_IDEAL, gymBedBuffer, gymGoal, gymLateWarning, gymPlace, gymTipLine, nextStep, presetQuestion,
@@ -70,6 +79,8 @@ const CHOICE_MS = 12000
  * hasta que contestas o dices "cancela".
  */
 const PRESET_CHOICE_MS = 180_000
+/** En el chat una pregunta sigue abierta más: los botones están en la conversación. */
+const CHAT_CHOICE_MS = 15 * 60_000
 /** Lo que se oye hasta este tiempo después de que Aura dejó de hablar es el eco de su voz. */
 const ECHO_TAIL_MS = 700
 const FEEDBACK_MS = 2600
@@ -100,6 +111,9 @@ function usePageVisible(): boolean {
   return visible
 }
 
+/** En desarrollo se puede probar el chat con un modelo de mentira: window.__aoraChat. */
+const fakeStep = () => (import.meta.env.DEV ? (window as unknown as { __aoraChat?: ChatStep }).__aoraChat : undefined)
+
 /**
  * El asistente que escucha siempre con la app abierta (docs/09 §4.4). Vive en AppShell: abre el
  * micrófono (para el aro) y el reconocimiento continuo, espera «Aura» y convierte lo que sigue
@@ -120,23 +134,48 @@ export function useVoiceAssistant(): void {
   // Segmento donde se oyó «Aura» (null: esperando el siguiente). Sin valor: no está atento.
   const awakeRef = useRef<{ segment: number | null } | null>(null)
   const awakeTimer = useRef<number | undefined>(undefined)
+  const choiceTimer = useRef<number | undefined>(undefined)
   const feedbackTimer = useRef<number | undefined>(undefined)
   const listeningRef = useRef(false)
   const pendingWake = useRef(false)
 
   const voice = useVoiceStore.getState
 
+  // En el chat (docs/20) todo pasa en la conversación: lo que contesta no te cambia de pantalla,
+  // deja un "Ver" en su mensaje.
+  const { pathname } = useLocation()
+  const pathRef = useRef(pathname)
+  pathRef.current = pathname
+  const onChat = () => isChatPath(pathRef.current)
+  const linkRef = useRef<string | null>(null)
+  const go = (to: string) => {
+    linkRef.current = to
+    if (!onChat()) navigate(to)
+  }
+  /** Lo último se lo escribieron: contesta escrito, sin voz. */
+  const typedRef = useRef(false)
+
   /** Lo muestra en la pastilla y, si la persona quiere, lo dice en voz alta. */
-  const say = (message: string | null, options: { undo?: boolean; spoken?: string; ms?: number; fallbackLine?: string; lines?: string[] } = {}) => {
+  const say = (message: string | null, options: { undo?: boolean; spoken?: string; ms?: number; fallbackLine?: string; lines?: string[]; changes?: Change[]; link?: string } = {}) => {
     window.clearTimeout(feedbackTimer.current)
     voice().setFeedback(message, options.undo)
     if (!message) return
     // La plática reciente, para que Haiku entienda "no, mejor a las 6" (docs/09 §4.4b).
     recordTurn('aura', message)
+    const link = options.link ?? linkRef.current ?? undefined
+    linkRef.current = null
+    const undoId = options.undo ? voice().undoId : null
+    useChatStore.getState().add({
+      who: 'aura',
+      text: message,
+      ...(options.changes?.length ? { changes: options.changes.slice(0, 40) } : {}),
+      ...(link ? { link } : {}),
+      ...(undoId ? { undoId } : {}),
+    })
     // Las respuestas largas se quedan lo que tarda leerlas; una pregunta, lo que espera respuesta.
     const readMs = options.ms ?? Math.max(options.undo ? UNDO_MS : FEEDBACK_MS, message.length * 65)
     feedbackTimer.current = window.setTimeout(() => voice().setFeedback(null), readMs)
-    if (!useAppStore.getState().voiceReplies) return
+    if (!useAppStore.getState().voiceReplies || typedRef.current) return
     // Frases grabadas (presets, docs/19): una tras otra, sin voz generada ni cuota.
     if (options.lines?.length) {
       const [first, ...rest] = options.lines
@@ -196,15 +235,19 @@ export function useVoiceAssistant(): void {
     ms = CHOICE_MS,
     prompt?: string,
   ) => {
-    pendingChoice.current = { options, at: Date.now(), free, ms, prompt }
+    // En el chat la pregunta se queda a la vista: hay tiempo para leerla. El micrófono sí se
+    // cansa de esperar a su hora.
+    const openMs = onChat() ? Math.max(ms, CHAT_CHOICE_MS) : ms
+    pendingChoice.current = { options, at: Date.now(), free, ms: openMs, prompt }
     voice().setChoices(options.map((option) => option.label))
-    beAwake(null, false)
-    window.clearTimeout(awakeTimer.current)
-    awakeTimer.current = window.setTimeout(() => {
+    if (!typedRef.current) beAwake(null, false)
+    window.clearTimeout(choiceTimer.current)
+    choiceTimer.current = window.setTimeout(() => {
       pendingChoice.current = null
       voice().setChoices(null)
-      sleep()
-    }, ms)
+    }, openMs)
+    window.clearTimeout(awakeTimer.current)
+    awakeTimer.current = window.setTimeout(sleep, ms)
   }
 
   /**
@@ -262,7 +305,7 @@ export function useVoiceAssistant(): void {
       if (addedPlace && gym) useAppStore.getState().removePlace(gym.id)
       return `Quité tu rutina de ${routine}`
     })
-    navigate('/metas')
+    go('/metas')
     playCue('listo')
     const hh = `${String(Math.floor(preferredMin / 60)).padStart(2, '0')}:${String(preferredMin % 60).padStart(2, '0')}`
     const placed = created.plan.tasks.length
@@ -331,7 +374,7 @@ export function useVoiceAssistant(): void {
       addedPlace ? 'Agregué tu Escuela a tus lugares: ponle la dirección y te digo a qué hora salir.' : null,
     ]
     if (answers.horario === 'foto') navigate('/ajustes/horario?importar=1')
-    else navigate('/metas')
+    else go('/metas')
     playCue('listo')
     return { text: parts.filter(Boolean).join(' '), undo: true, lines: [catalogTipLine(id, answers)] }
   }
@@ -349,7 +392,7 @@ export function useVoiceAssistant(): void {
     switch (order.op) {
       case 'anota':
         // Lo nuevo se anota en la hoja de captura (Haiku lo vuelve a leer con la agenda).
-        startCapture({ mode: 'texto', text: order.text, autorun: true, decided: true })
+        capture(order.text)
         return null
       case 'tarea': {
         const found = resolveTask(store.tasks, order.query)
@@ -582,7 +625,7 @@ export function useVoiceAssistant(): void {
           // "Pon la lavadora mañana": no había tarea con ese nombre, así que es algo nuevo.
           if (intent.kind === 'move' && intent.captureIfMissing) {
             playCue('oido')
-            startCapture({ mode: 'texto', text: intent.captureIfMissing, autorun: true, decided: true })
+            capture(intent.captureIfMissing)
             return null
           }
           return notFound(intent.query)
@@ -646,7 +689,7 @@ export function useVoiceAssistant(): void {
       case 'answer': {
         // Además de decirlo, abre donde se ve: el día, Pendientes, el calendario, Sueño…
         const to = answerRoute(intent)
-        if (to) navigate(to)
+        if (to) go(to)
         return { text: answerFor(intent, store), fallbackLine: 'respuesta-en-pantalla' }
       }
       case 'day-change': {
@@ -657,7 +700,7 @@ export function useVoiceAssistant(): void {
           return 'Regresé tu día como estaba'
         })
         const first = intent.updates[0]
-        if (first && 'date' in first) navigate(`/dia/${first.date}`)
+        if (first && 'date' in first) go(`/dia/${first.date}`)
         const what = intent.updates.map((update) => describeProfileUpdate(update)).join('; ')
         playCue('listo')
         return { text: `Listo: ${what}. ${describeDayChange(result)}`, undo: true, fallbackLine: 'respuesta-en-pantalla' }
@@ -679,7 +722,7 @@ export function useVoiceAssistant(): void {
             back?.undo()
             return 'Regresé todo como estaba'
           })
-          navigate(`/dia/${toISO}`)
+          go(`/dia/${toISO}`)
           playCue('listo')
           const toLabel = formatRelativeDay(toDate(`${toISO}T12:00:00`)).toLowerCase()
           const what = intent.updates.length ? ` ${capitalize(intent.updates.map((update) => describeProfileUpdate(update)).join('; '))}.` : ''
@@ -726,7 +769,7 @@ export function useVoiceAssistant(): void {
           created.undo()
           return `Quité la meta ${draft.title}`
         })
-        navigate('/metas')
+        go('/metas')
         playCue('listo')
         const sessions = created.plan.tasks
           .slice(0, 3)
@@ -795,7 +838,7 @@ export function useVoiceAssistant(): void {
           for (const id of created) current.removeTask(id)
           return 'Quité lo que agendé'
         })
-        navigate('/semana')
+        go('/semana')
         playCue('listo')
         return withTripQuestion(
           {
@@ -854,7 +897,7 @@ export function useVoiceAssistant(): void {
         return { text: said[intent.level] }
       }
       case 'goals': {
-        navigate('/metas')
+        go('/metas')
         const active = (store.profile.goals ?? []).filter((goal) => goal.status === 'activa')
         if (!active.length) return { text: 'Aún no tienes metas. Dime, por ejemplo, "quiero ir al gym 3 veces por semana".' }
         const now = new Date()
@@ -870,7 +913,7 @@ export function useVoiceAssistant(): void {
         // "Acomódame hoy": lo que ya pasó sin hacerse o se encima va a sus horas libres; sin IA.
         const result = tidyDay(intent.dateISO)
         const label = formatRelativeDay(toDate(`${intent.dateISO}T12:00:00`)).toLowerCase()
-        navigate(`/dia/${intent.dateISO}`)
+        go(`/dia/${intent.dateISO}`)
         if (!result.moved.length) {
           const left = store.tasks.some(
             (task) => task.scheduledAt && dayKey(task.scheduledAt) === intent.dateISO && task.status !== 'completada',
@@ -898,7 +941,7 @@ export function useVoiceAssistant(): void {
           result.undo()
           return `Regresé las tareas a ${fromLabel}`
         })
-        navigate(`/dia/${intent.toISO}`)
+        go(`/dia/${intent.toISO}`)
         playCue('listo')
         const list = result.moved.slice(0, 3).map((move) => `${move.title} a las ${formatTime(move.to as string)}`)
         const more = result.moved.length > 3 ? ` y ${result.moved.length - 3} más` : ''
@@ -920,6 +963,22 @@ export function useVoiceAssistant(): void {
         return { text: OFF_TOPIC }
       case 'say':
         return { text: intent.text }
+      case 'do': {
+        // Lo que confirmaste: se hace y se cuenta con su tarjeta y su deshacer.
+        const before = takeSnapshot()
+        voice().setThinking(true)
+        void intent.run().then(
+          (text) => {
+            voice().setThinking(false)
+            tellChanges(text, before)
+          },
+          () => {
+            voice().setThinking(false)
+            say('No pude hacerlo. Inténtalo otra vez.')
+          },
+        )
+        return null
+      }
       case 'batch':
         // actOn ya las separa; aquí no llega.
         return null
@@ -959,7 +1018,7 @@ export function useVoiceAssistant(): void {
         return { text: 'Le pregunto a tu semana' }
       case 'capture':
         playCue('oido')
-        startCapture({ mode: 'texto', text: intent.text, autorun: true, decided: true })
+        capture(intent.text)
         return null
       case 'stop':
         setEnabled(false)
@@ -981,6 +1040,100 @@ export function useVoiceAssistant(): void {
    * siempre) o dice la respuesta. Sin IA, hace el `fallback`.
    */
   const thinking = useRef<AbortController | null>(null)
+
+  /** Dice algo con la tarjeta de lo que cambió desde `before`, y deja listo su deshacer. */
+  const tellChanges = (text: string, before: Snapshot, link?: string, extra: { ms?: number } = {}) => {
+    const after = takeSnapshot()
+    const changes = diffSnapshots(before, after)
+    if (changes.length) {
+      rememberUndo(() => {
+        undoSnapshots(before, after)
+        return 'Listo, lo dejé como estaba'
+      })
+      logActivity('voz', text)
+      playCue('listo')
+    }
+    say(text, { undo: changes.length > 0, changes, link, fallbackLine: 'respuesta-en-pantalla', ...extra })
+  }
+
+  /** Anota tareas en el mismo chat, sin abrir la hoja; en otra pantalla, la hoja para revisarlas. */
+  const capture = (text: string) => {
+    if (!onChat()) {
+      startCapture({ mode: 'texto', text, autorun: true, decided: true })
+      return
+    }
+    void (async () => {
+      voice().setThinking(true)
+      const before = takeSnapshot()
+      const routed = await routeCapture(text, currentRouterDeps()).finally(() => voice().setThinking(false))
+      if (routed.blocked) {
+        say(routed.blocked.message)
+        return
+      }
+      const { tasks, profileUpdates } = routed.analysis
+      if (routed.clarification) {
+        const { question, options } = routed.clarification
+        holdChoice(options.map((label) => ({ label, intent: { kind: 'capture', text: `${text}, ${label}` } })), undefined, PRESET_CHOICE_MS)
+        say(question, { ms: PRESET_CHOICE_MS })
+        return
+      }
+      if (!tasks.length && !profileUpdates.length) {
+        say(routed.notice ?? `No entendí bien. ${CAN_DO}`)
+        return
+      }
+      const source = typedRef.current ? 'texto' : 'voz'
+      const changesDay = profileUpdates.some((update) => update.kind === 'disponibilidad-dia' || update.kind === 'bloqueo-dia')
+      const drafts = planParsed(tasks, { updates: profileUpdates, afterIds: routed.afterIds, source })
+      if (changesDay) applyDayChange(profileUpdates)
+      else if (profileUpdates.length) useAppStore.getState().applyProfileUpdates(profileUpdates)
+      const created = savePlanned(drafts, source)
+      useAppStore.getState().expandRecurrences(28)
+      const first = created[0]
+      const firstRule = first ? ruleOf(first) : null
+      const clash = drafts.find((draft) => draft.conflict)?.conflict
+      const text1 = !first
+        ? 'Listo, lo guardé.'
+        : created.length > 1
+          ? `Listo, agendé ${created.length} cosas.`
+          : first.scheduledAt && firstRule
+            ? `Listo, «${first.title}» quedó ${describeRule(firstRule).toLowerCase()} a las ${formatTime(first.scheduledAt)}, desde ${formatRelativeDay(toDate(first.scheduledAt)).toLowerCase()}.`
+          : first.scheduledAt
+            ? `Listo, «${first.title}» quedó ${formatRelativeDay(toDate(first.scheduledAt)).toLowerCase()} a las ${formatTime(first.scheduledAt)}.`
+            : `Listo, «${first.title}» quedó en tus pendientes.`
+      const reply = withTripQuestion({ text: `${text1}${clash ? ` ${clash}` : ''}` }, useAppStore.getState().places.find((place) => place.id === first?.placeId))
+      tellChanges(reply.text, before, first?.scheduledAt ? `/dia/${dayKey(first.scheduledAt)}` : first ? '/pendientes' : undefined)
+    })()
+  }
+
+  /** Lo que contestó Aura con sus herramientas (docs/20): respuesta, pregunta o permiso. */
+  const finishAgent = (outcome: Exclude<AgentOutcome, { kind: 'unavailable' }>, before: Snapshot) => {
+    if (outcome.kind === 'cancelled') {
+      // Llegó otro pedido a media faena: que quede a la vista lo que alcanzó a hacer.
+      const changes = diffSnapshots(before, takeSnapshot())
+      if (changes.length) useChatStore.getState().add({ who: 'aura', text: 'Esto alcancé a hacer antes de tu siguiente mensaje.', changes: changes.slice(0, 40) })
+      return
+    }
+    if (outcome.kind === 'ask') {
+      holdChoice(
+        outcome.options.map((label) => ({ label, intent: { kind: 'ai', text: label, fallback: { kind: 'unknown' } } })),
+        // Cualquier otra respuesta también le contesta, salvo "cancela", "deshaz" o abrir algo.
+        (text) =>
+          parseVoiceCommands(text).every((intent) => ['stop', 'cancel', 'undo', 'navigate', 'theme', 'palette'].includes(intent.kind))
+            ? null
+            : { kind: 'ai', text, fallback: { kind: 'unknown' } },
+        PRESET_CHOICE_MS,
+      )
+      tellChanges(outcome.question, before, undefined, { ms: PRESET_CHOICE_MS })
+      return
+    }
+    if (outcome.kind === 'confirm') {
+      askYesNo({ kind: 'do', run: outcome.run })
+      tellChanges(outcome.question, before, undefined, { ms: PRESET_CHOICE_MS })
+      return
+    }
+    tellChanges(outcome.text, before, outcome.link)
+    if (outcome.open) navigate(outcome.open)
+  }
   const askAI = async (intent: Extract<VoiceIntent, { kind: 'ai' }>) => {
     thinking.current?.abort()
     const controller = new AbortController()
@@ -988,12 +1141,39 @@ export function useVoiceAssistant(): void {
     voice().setFeedback('Déjame ver…')
     voice().setThinking(true)
     // Al instante, mientras Haiku piensa (1–2 s): que se note que te oyó.
-    if (useAppStore.getState().voiceReplies) speakLine('pensando')
-    const outcome = await askAura(intent.text, controller.signal).finally(() => {
-      if (thinking.current === controller) voice().setThinking(false)
+    if (useAppStore.getState().voiceReplies && !typedRef.current) speakLine('pensando')
+    // Primero Aura con herramientas (docs/20): consulta, actúa y revisa. Si no se pudo ni empezar,
+    // la ruta de siempre (una sola respuesta de Haiku y, sin IA, las reglas).
+    const before = takeSnapshot()
+    const agent = await runAgent(intent.text, {
+      source: typedRef.current ? 'texto' : 'voz',
+      signal: controller.signal,
+      pickPlace: (placeId, query) => usePlacePicker.getState().open(placeId, query),
+      step: fakeStep(),
     })
+    const settle = () => {
+      if (thinking.current !== controller) return
+      thinking.current = null
+      voice().setThinking(false)
+    }
+    if (agent.kind !== 'unavailable') {
+      settle()
+      heardRef.current = null
+      const learned = (useAppStore.getState().profile.memories ?? []).filter((memory) => !(before.profile.memories ?? []).some((item) => item.text === memory.text))
+      if (learned.length) logActivity('memoria', `Aprendí: ${learned.map((memory) => memory.text).join(' · ')}`)
+      finishAgent(agent, before)
+      return
+    }
     if (controller.signal.aborted) return
-    thinking.current = null
+    if (agent.error === 'off_topic') {
+      settle()
+      say(agent.message, { fallbackLine: 'respuesta-en-pantalla' })
+      return
+    }
+    // Tras esperar de más no se hace esperar otra vez: lo que entendieron las reglas.
+    const outcome = agent.error === 'timeout' ? { ok: false as const } : await askAura(intent.text, controller.signal)
+    if (controller.signal.aborted) return
+    settle()
     if (!outcome.ok) {
       // Sin IA (modo local, sin internet, sin cuota): lo que entendieron las reglas.
       if (intent.fallbacks) {
@@ -1027,8 +1207,9 @@ export function useVoiceAssistant(): void {
     }
     if (kind === 'tarea' && text) {
       playCue('oido')
-      say(reply, { fallbackLine: 'respuesta-en-pantalla' })
-      startCapture({ mode: 'texto', text, autorun: true, decided: true })
+      // En el chat contesta cuando ya quedó, con su tarjeta.
+      if (!onChat()) say(reply, { fallbackLine: 'respuesta-en-pantalla' })
+      capture(text)
       return
     }
     if (kind === 'comando' && text) {
@@ -1053,7 +1234,7 @@ export function useVoiceAssistant(): void {
     // Una respuesta de Haiku sobre tu día, tus pendientes o tu semana también abre donde se ve.
     if (kind === 'respuesta') {
       const to = routeForQuestion(intent.text)
-      if (to) navigate(to)
+      if (to) go(to)
     }
     say(reply, { fallbackLine: 'respuesta-en-pantalla' })
   }
@@ -1070,6 +1251,7 @@ export function useVoiceAssistant(): void {
    */
   const actHeardRef = useRef<(text: string) => void>(() => undefined)
   actHeardRef.current = (text: string) => {
+    typedRef.current = false
     const start = requestStartRef.current
     requestStartRef.current = null
     const instant = parseVoiceCommands(text).every((intent) => intent.kind === 'stop' || intent.kind === 'cancel' || intent.kind === 'undo')
@@ -1089,6 +1271,7 @@ export function useVoiceAssistant(): void {
   actRef.current = (text: string) => {
     heardRef.current = text
     recordTurn('tu', text)
+    useChatStore.getState().add({ who: 'tu', text })
     // ¿Contesta una pregunta de Aura? ("la primera", "tarea", "cambiar la app").
     const choice = pendingChoice.current
     if (choice && Date.now() - choice.at < choice.ms) {
@@ -1120,14 +1303,20 @@ export function useVoiceAssistant(): void {
       }
     }
     // Lo que cambia tareas lo revisa Haiku antes de hacerlo (sin IA, las reglas).
-    actOn(throughAura(parseVoiceCommands(text), text, CLOUD_ENABLED))
+    actOn(throughAura(parseVoiceCommands(text), text, CLOUD_ENABLED || Boolean(fakeStep())))
   }
 
   /** Hace los pedidos en orden; la captura (abre la hoja) va al final. Dice todo junto. */
   /** "Voy a borrar 5 tareas del martes y cambiar tus comidas. ¿Va?": espera tu sí. */
   const askToConfirm = (intents: VoiceIntent[]) => {
     const question = confirmationQuestion(intents, useAppStore.getState().tasks)
-    const yes: VoiceIntent = { kind: 'batch', intents }
+    askYesNo({ kind: 'batch', intents })
+    playCue('oido')
+    say(question, { lines: ['confirma-cambios'], ms: PRESET_CHOICE_MS })
+  }
+
+  /** Deja abierta la pregunta "¿Va?"; `yes` es lo que se hace si dice que sí. */
+  const askYesNo = (yes: VoiceIntent) => {
     const no: VoiceIntent = { kind: 'say', text: 'Va, no cambié nada.' }
     holdChoice(
       [
@@ -1142,8 +1331,6 @@ export function useVoiceAssistant(): void {
       },
       PRESET_CHOICE_MS,
     )
-    playCue('oido')
-    say(question, { lines: ['confirma-cambios'], ms: PRESET_CHOICE_MS })
   }
 
   const actOn = (input: VoiceIntent[]) => {
@@ -1152,11 +1339,23 @@ export function useVoiceAssistant(): void {
     const clarifying = intents.some((intent) => intent.kind === 'clarify')
     if (!clarifying) {
       pendingChoice.current = null
+      window.clearTimeout(choiceTimer.current)
       voice().setChoices(null)
       sleep()
     }
     const ordered = [...intents.filter((intent) => intent.kind !== 'capture'), ...intents.filter((intent) => intent.kind === 'capture')]
+    const before = takeSnapshot()
     const results = ordered.map((intent) => ({ intent, reply: run(intent) }))
+    const after = takeSnapshot()
+    // Al deshacer no hace falta tarjeta: ya dice qué regresó.
+    const changes = intents.some((intent) => intent.kind === 'undo') ? [] : diffSnapshots(before, after)
+    // Varios cambios juntos se deshacen juntos (uno solo conserva su propio mensaje).
+    if (changes.length && results.filter((item) => item.reply?.undo).length > 1) {
+      rememberUndo(() => {
+        undoSnapshots(before, after)
+        return 'Listo, lo dejé todo como estaba'
+      })
+    }
     // "Lo que hizo Aura" (docs/17 §3.4): cada cambio que hizo por voz, con lo que dijo.
     for (const { intent, reply } of results) {
       if (reply && CHANGES.has(intent.kind)) logActivity('voz', reply.text)
@@ -1176,6 +1375,7 @@ export function useVoiceAssistant(): void {
     }
     say(replies.map((reply) => reply.text).join('. '), {
       undo: replies.some((reply) => reply.undo),
+      changes,
       spoken: replies.map((reply) => reply.spoken ?? reply.text).join('. '),
       fallbackLine: replies.find((reply) => reply.fallbackLine)?.fallbackLine,
       ...(replies.every((reply) => reply.lines?.length)
@@ -1191,7 +1391,11 @@ export function useVoiceAssistant(): void {
   // Un pedido que le pasa otra parte de la app ("no era eso, muéstrame mi semana" en la revisión).
   const handoff = useVoiceStore((state) => state.handoff)
   useEffect(() => {
-    if (handoff) actRef.current(handoff.text)
+    // Se atiende una sola vez, aunque la app se vuelva a montar.
+    if (!handoff || useVoiceStore.getState().handoff !== handoff) return
+    useVoiceStore.setState({ handoff: null })
+    typedRef.current = handoff.typed
+    actRef.current(handoff.text)
   }, [handoff])
 
   // Tocó una opción de la pregunta en la pastilla.
@@ -1201,7 +1405,11 @@ export function useVoiceAssistant(): void {
     const choice = pendingChoice.current
     if (!choice) return
     const option = choice.options[chosen.index]
-    if (option) actOn([option.intent])
+    if (!option) return
+    recordTurn('tu', option.label)
+    useChatStore.getState().add({ who: 'tu', text: option.label })
+    heardRef.current = null
+    actOn([option.intent])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chosen])
 
@@ -1362,6 +1570,7 @@ export function useVoiceAssistant(): void {
     () => () => {
       window.clearTimeout(awakeTimer.current)
       window.clearTimeout(feedbackTimer.current)
+      window.clearTimeout(choiceTimer.current)
     },
     [],
   )

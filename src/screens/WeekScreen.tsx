@@ -8,6 +8,7 @@ import { Screen } from '@/components/layout/Screen'
 import { WeekGrid } from '@/components/calendar/WeekGrid'
 import { WeekStrip } from '@/components/calendar/WeekStrip'
 import { MonthGrid } from '@/components/calendar/MonthGrid'
+import { VisitsCard } from '@/components/visits/VisitsCard'
 import { DayDetail } from '@/components/calendar/DayDetail'
 import { Button, Card, EmptyState, Skeleton, useToast } from '@/components/ui'
 import { Segmented } from '@/components/ui/Segmented'
@@ -292,6 +293,7 @@ export function WeekScreen() {
           <Skeleton className="h-[520px] w-full" />
         ) : (
           <motion.div key={`${view}-${periodKey}`} {...enter} className="flex flex-col gap-5" {...swipeHandlers}>
+            <VisitsCard />
             {view === 'dia' && <DayDetail day={selected} hideTitle />}
 
             {view === 'mes' && (
@@ -393,6 +395,7 @@ export function WeekScreen() {
                 <Card className="flex flex-wrap items-center gap-x-5 gap-y-2 text-micro text-muted">
                   <Legend swatch={<span className="h-3 w-[3px] rounded-full bg-accent" />} label="Flexible: se puede mover" />
                   <Legend swatch={<span className="h-3 w-[3px] rounded-full bg-line" />} label="Fijo o hecho" />
+                  <Legend swatch={<span className="h-3 w-4 rounded-[4px] border border-dashed border-muted bg-line" />} label="Visita sin confirmar" />
                   <Legend swatch={<span className="h-3 w-4 rounded-[4px] border border-dashed border-lineStrong" />} label="Traslado" />
                   <Legend swatch={<span className="pattern-machine h-3 w-2 rounded-full" />} label="Máquina trabajando sola" />
                   <Legend swatch={<span className="h-3 w-4 rounded-[4px] border border-accent bg-accentDim" />} label="Arrancar o recoger" />

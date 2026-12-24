@@ -1,3 +1,5 @@
+import { useChatStore } from '@/store/useChatStore'
+
 /**
  * La plática reciente con Aura (docs/09 §4.4b): lo que dijo la persona y lo que contestó Aura en
  * los últimos 30 minutos, máximo 8 turnos. Se le manda a Haiku para entender "no, mejor a las 6"
@@ -116,6 +118,7 @@ export function conversationLines(now: number = Date.now(), skipLastUser?: strin
 
 /** Borra la plática ("olvida lo que hablamos", al cerrar sesión). */
 export function clearConversation(): void {
+  useChatStore.getState().clear()
   turns = []
   save()
   clearExpired()

@@ -85,7 +85,7 @@ describe('cada respuesta abre donde se ve', () => {
     expect(ask('dia', '2026-12-01')).toBe('/dia/2026-12-01')
     expect(ask('libre', '2026-12-02')).toBe('/dia/2026-12-02')
     expect(ask('estado')).toBe('/semana')
-    expect(ask('siguiente')).toBe('/hoy')
+    expect(ask('siguiente')).toBe('/resumen')
     expect(ask('sueno')).toBe('/ajustes/sueno')
     expect(ask('consejo-estres')).toBeNull()
   })

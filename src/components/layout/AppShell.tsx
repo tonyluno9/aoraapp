@@ -15,11 +15,15 @@ import { usePlanContext } from '@/lib/usePlanContext'
 import { useNotificationActions } from '@/lib/notifications/useNotificationActions'
 import { ArrivalPrompt } from '@/components/location/ArrivalPrompt'
 import { AssistantOverlay } from '@/components/voice/Assistant'
+import { NameVisitSheet } from '@/components/visits/NameVisitSheet'
 import { PlacePickerSheet } from '@/components/places/PlacePickerSheet'
 import { useVoiceAssistant } from '@/lib/voice/useVoiceAssistant'
 import { Tour } from '@/components/tour/Tour'
 import { DeepSetup } from '@/components/tour/DeepSetup'
 import { useGoalEngine } from '@/lib/useGoalEngine'
+import { useProactive } from '@/lib/chat/useProactive'
+import { isChatPath } from '@/lib/chat/path'
+import { cn } from '@/lib/cn'
 
 export function AppShell() {
   const location = useLocation()
@@ -38,7 +42,7 @@ export function AppShell() {
   // El asistente que escucha con la app abierta, si la persona lo encendió (docs/09 §4.4).
   useVoiceAssistant()
 
-  // El tutorial sale solo la primera vez que llega a Inicio (docs/09 §4.6).
+  // El tutorial sale solo la primera vez que llega al chat (docs/09 §4.6).
   const tourDone = useAppStore((state) => state.tourDone)
   const setTour = useUIStore((state) => state.setTour)
   useEffect(() => {
@@ -46,8 +50,17 @@ export function AppShell() {
     const timer = window.setTimeout(() => setTour(true), 1200)
     return () => window.clearTimeout(timer)
   }, [tourDone, captureOpen, location.pathname, setTour])
+  // Lo que se repite ("todas las tardes de 6 a 9") aparece en todos sus días al instante, sin
+  // esperar al trabajo nocturno del servidor. Si no falta ninguna, no cambia nada.
+  const allTasks = useAppStore((state) => state.tasks)
+  const expandRecurrences = useAppStore((state) => state.expandRecurrences)
+  useEffect(() => {
+    if (authed && onboarded) expandRecurrences(28)
+  }, [allTasks, authed, onboarded, expandRecurrences])
   // Las metas avanzan solas (docs/17 §3.3): una vez al día agenda lo que falta de la semana.
   useGoalEngine(authed && onboarded)
+  // Aura empieza la plática: tu día, mañana y lo que quedó sin marcar (docs/20 §6).
+  useProactive(authed && onboarded)
   // Ubicación (solo si la persona la activó) y avisos con la app abierta.
   useLocationEngine()
   useNotifications()
@@ -106,7 +119,11 @@ export function AppShell() {
           id="contenido"
           ref={mainRef}
           tabIndex={-1}
-          className="flex-1 pb-28 focus:outline-none focus-visible:ring-0 nav:pb-10"
+          className={cn(
+            'flex-1 focus:outline-none focus-visible:ring-0',
+            // El chat llega hasta la barra: su caja para escribir va pegada a ella.
+            isChatPath(location.pathname) ? 'pb-[calc(4.5rem+env(safe-area-inset-bottom))] nav:pb-0' : 'pb-28 nav:pb-10',
+          )}
         >
           <Outlet />
         </main>
@@ -116,6 +133,7 @@ export function AppShell() {
       <CaptureSheet open={captureOpen} onClose={closeSheet} />
       <AssistantOverlay />
       <PlacePickerSheet />
+      <NameVisitSheet />
       <CommandPalette />
       <ArrivalPrompt />
       <Tour />

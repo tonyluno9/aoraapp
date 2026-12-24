@@ -60,5 +60,15 @@ export function useTaskActions() {
     })
   }
 
-  return { complete, postpone, remove }
+  /** Quita algo que se repite con todos sus días. */
+  const removeAll = (task: Task) => {
+    const removed = useAppStore.getState().removeSeries(task.id)
+    toast({
+      message: removed.length > 1 ? `Quité las ${removed.length} repeticiones` : 'Tarea eliminada',
+      actionLabel: 'Deshacer',
+      onAction: () => useAppStore.getState().restoreTasks(removed),
+    })
+  }
+
+  return { complete, postpone, remove, removeAll }
 }

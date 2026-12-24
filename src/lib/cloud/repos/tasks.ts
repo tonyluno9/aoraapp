@@ -29,6 +29,7 @@ export function recurrenceToRow(rule: RecurrenceRule | null): RecurrenceJson | n
     time_min: null,
     until: rule.until ? dayKey(rule.until) : null,
     count: null,
+    ...(rule.skip?.length ? { skip: rule.skip } : {}),
   }
 }
 
@@ -38,6 +39,7 @@ export function recurrenceFromRow(json: RecurrenceJson | null): RecurrenceRule |
   if (json.by_day.length > 0) rule.days = json.by_day
   if (json.by_month_day !== null) rule.dayOfMonth = json.by_month_day
   if (json.until) rule.until = new Date(`${json.until}T23:59:00`).toISOString()
+  if (Array.isArray(json.skip) && json.skip.length) rule.skip = json.skip
   return rule
 }
 

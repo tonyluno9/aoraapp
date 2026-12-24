@@ -1,3 +1,4 @@
+import { repeats } from './recurrence'
 import type { Task } from './types'
 import { dayKey, formatTime, startOfDay, toDate } from './dates'
 import { findPresenceClash, planCaptured, type PlanContext } from './scheduler'
@@ -54,6 +55,10 @@ export function findProposals(tasks: Task[], ctx: Omit<PlanContext, 'from'>, now
     let reason = ''
     let preferred = startOfDay(toDate(task.scheduledAt as string))
     // Lo de hace más de 3 días ya no se propone (si importa, está en Pendientes).
+    // Lo que se repite a una hora fija la eligió la persona: el de ayer no se pasa a hoy, y solo
+    // choca con otras tareas, no con su propia rutina.
+    const fixed = repeats(task)
+    if (fixed && at < today) continue
     if (at < today && at >= today - 3 * 86_400_000) {
       kind = 'pendiente'
       reason = `Quedó sin hacer ${describeDay(task.scheduledAt as string, now)}.`
@@ -64,7 +69,7 @@ export function findProposals(tasks: Task[], ctx: Omit<PlanContext, 'from'>, now
       const clash = findPresenceClash(
         { scheduledAt: task.scheduledAt as string, durationMin: task.durationMin, attendance: task.attendance, setupMin: task.setupMin, teardownMin: task.teardownMin },
         others,
-        ctx.availability,
+        fixed ? { ...ctx.availability, fixedBlocks: [] } : ctx.availability,
       )
       if (clash) {
         kind = 'choque'

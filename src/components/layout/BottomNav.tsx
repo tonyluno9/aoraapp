@@ -4,29 +4,34 @@ import { ListeningRing } from '@/components/brand/ListeningRing'
 import { VOICE_COPY, isLive, useAssistantPress } from '@/components/voice/Assistant'
 import { useVoiceStore } from '@/store/useVoiceStore'
 import { cn } from '@/lib/cn'
-import { HOME_PATH, MOBILE_NAV } from './navItems'
+import { isChatPath } from '@/lib/chat/path'
+import { useUnseen } from '@/lib/chat/useUnseen'
+import { HOME_PATH, MAIN_NAV } from './navItems'
 
 /**
- * Inicio · Calendario · (el aro) · Pendientes · Tú (docs/09 §3.2). El centro es el asistente que
- * escucha (docs/09 §4.4); en Inicio se oculta porque ya está el aro grande.
+ * Chat · Calendario · Tú (docs/20 §2) y, fuera del chat, el aro para hablarle a Aura sin cambiar
+ * de pantalla. En el chat no hace falta: el aro ya está junto a la caja.
  */
 export function BottomNav() {
   const location = useLocation()
-  const onHome = location.pathname === HOME_PATH || location.pathname === '/capturar'
+  const onChat = isChatPath(location.pathname)
   const status = useVoiceStore((state) => state.status)
   const press = useAssistantPress()
 
   return (
     <nav
       aria-label="Navegación principal"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-end border-t border-line bg-surface/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur nav:hidden"
+      className={cn(
+        onChat ? 'grid-cols-3' : 'grid-cols-4',
+        'fixed inset-x-0 bottom-0 z-30 grid items-end border-t border-line bg-surface/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 backdrop-blur nav:hidden',
+      )}
     >
-      {MOBILE_NAV.slice(0, 2).map((item) => (
+      {MAIN_NAV.map((item) => (
         <NavItem key={item.to} {...item} />
       ))}
 
-      <div className="flex justify-center">
-        {!onHome && (
+      {!onChat && (
+        <div className="flex justify-center">
           <button
             type="button"
             onClick={press}
@@ -36,18 +41,15 @@ export function BottomNav() {
           >
             <ListeningRing size={44} live={isLive(status)} awake={status === 'atento'} />
           </button>
-        )}
-      </div>
-
-      {MOBILE_NAV.slice(2).map((item) => (
-        <NavItem key={item.to} {...item} />
-      ))}
+        </div>
+      )}
     </nav>
   )
 }
 
 function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
   const location = useLocation()
+  const unseen = useUnseen()
   // "Tú" también queda activo en sus subpantallas y en Conexiones y Planes.
   const forceActive =
     to === '/ajustes' && (location.pathname.startsWith('/conexiones') || location.pathname.startsWith('/planes'))
@@ -66,11 +68,16 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: L
         <>
           <span
             className={cn(
-              'flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ease-out',
+              'relative flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ease-out',
               (isActive || forceActive) && 'bg-accentDim text-accent',
             )}
           >
             <Icon size={18} aria-hidden="true" />
+            {to === HOME_PATH && unseen && !isActive && (
+              <span className="absolute right-2.5 top-0.5 h-2 w-2 rounded-full bg-accent">
+                <span className="sr-only">Mensaje nuevo</span>
+              </span>
+            )}
           </span>
           {label}
         </>

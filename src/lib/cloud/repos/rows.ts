@@ -57,6 +57,8 @@ export interface RecurrenceJson {
   time_min: number | null
   until: string | null
   count: number | null
+  /** Días que se quitaron de la serie (YYYY-MM-DD). */
+  skip?: string[]
 }
 
 export interface PlaceRow {

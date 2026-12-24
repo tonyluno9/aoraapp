@@ -84,7 +84,7 @@ export function answerRoute(intent: Extract<VoiceIntent, { kind: 'answer' }>): s
     case 'sobrecarga':
       return '/semana'
     case 'siguiente':
-      return '/hoy'
+      return '/resumen'
     case 'sueno':
       return '/ajustes/sueno'
     default:

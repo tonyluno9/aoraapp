@@ -139,7 +139,6 @@ Proyecto de Supabase **aora** (`bfwnbaxgqjncphawldsd`), con Anthropic y Google c
 - La lógica de agendar está unificada en `planTasks`. Solo `nextSlotFor` (pantalla de detalle) sigue por el camino viejo.
 - Las tareas desatendidas modelan arranque y recoger, no pasos intermedios (cambiar filamento cada 4 h).
 - Repeticiones: diaria, semanal por días y mensual por día. "Cada tercer jueves" requiere la IA.
-- Borrar una instancia de una serie vuelve a aparecer al expandirla, porque aún no se guardan excepciones.
 - Falta preguntar "¿dónde es 'Natación'?" durante la captura, y las acciones sobre un traslado que no cabe.
 - `npm audit` sigue marcando vulnerabilidades de herramientas de desarrollo. Arreglarlas requiere subir Vite y React Router de versión mayor; queda para después.
 - Notion fijado a la versión de API 2022-06-28. Detalles a confirmar de Todoist, iCloud y Microsoft Graph en [10](10-puesta-en-marcha.md).

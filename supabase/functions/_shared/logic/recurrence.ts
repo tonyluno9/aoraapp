@@ -15,6 +15,8 @@ export interface RecurrenceRule {
   time_min?: number | null
   until?: string | null
   count?: number | null
+  /** Días que la persona quitó o movió: no se vuelven a crear. */
+  skip?: string[]
 }
 
 export interface Occurrence {
@@ -46,8 +48,13 @@ function monthsBetween(a: string, b: string): number {
 export function matchesRule(rule: RecurrenceRule, anchor: string, date: string): boolean {
   if (date < anchor) return false
   if (rule.until && date > rule.until) return false
+  if (rule.skip?.includes(date)) return false
   const interval = Math.max(1, Math.floor(rule.interval ?? 1))
-  if (rule.freq === 'daily') return daysBetween(anchor, date) % interval === 0
+  // "Entre semana" es diaria con días: los demás no cuentan.
+  if (rule.freq === 'daily') {
+    if (rule.by_day && rule.by_day.length > 0 && !rule.by_day.includes(weekday(date))) return false
+    return daysBetween(anchor, date) % interval === 0
+  }
   if (rule.freq === 'weekly') {
     const days = rule.by_day && rule.by_day.length > 0 ? rule.by_day : [weekday(anchor)]
     if (!days.includes(weekday(date))) return false

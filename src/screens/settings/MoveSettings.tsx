@@ -1,3 +1,4 @@
+import { useVisitStore } from '@/store/useVisitStore'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Plus, ShieldCheck, Trash2 } from 'lucide-react'
@@ -426,10 +427,14 @@ export function LocationSettings() {
   const unmute = useAppStore((state) => state.unmuteArrivalPlace)
   const [busy, setBusy] = useState(false)
   const minor = profile.age !== undefined && profile.age < 18
+  const visitsOn = useVisitStore((state) => state.enabled)
+  const setVisits = useVisitStore((state) => state.setEnabled)
+  const homeSet = places.some((place) => place.kind === 'casa' && place.lat !== undefined)
 
   const toggle = async (next: boolean) => {
     if (!next) {
       setProfile({ locationEnabled: false })
+      setVisits(false)
       return
     }
     setBusy(true)
@@ -453,6 +458,31 @@ export function LocationSettings() {
           </p>
         </div>
         <Toggle checked={Boolean(profile.locationEnabled)} busy={busy} onChange={(next) => void toggle(next)} label="Usar mi ubicación" />
+      </Card>
+
+      <Card className="flex items-center justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <p className="text-body text-text">Notar visitas que no planeé</p>
+          <p className="text-aux text-muted">
+            Si pasas 10 minutos o más en un lugar que no estaba en tu agenda, aparece en gris en tu calendario y tú decides si se registra.
+            {visitsOn && !homeSet ? ' Guarda la dirección de tu casa para que también note lugares nuevos.' : ''}
+          </p>
+          {visitsOn && !homeSet && (
+            <Link to="/ajustes/lugares" className="w-fit text-aux text-text underline underline-offset-4">
+              Guardar mi casa
+            </Link>
+          )}
+        </div>
+        <Toggle
+          checked={visitsOn && Boolean(profile.locationEnabled)}
+          busy={busy}
+          onChange={(next) => {
+            if (!next) setVisits(false)
+            else if (profile.locationEnabled) setVisits(true)
+            else void toggle(true).then(() => setVisits(Boolean(useAppStore.getState().profile.locationEnabled)))
+          }}
+          label="Notar visitas que no planeé"
+        />
       </Card>
 
       <Card className="flex flex-col gap-3">
@@ -486,8 +516,8 @@ export function LocationSettings() {
         <div className="flex flex-col gap-1">
           <p className="text-body text-text">Solo guardamos tus lugares, no tu recorrido.</p>
           <p className="text-aux text-muted">
-            La posición se usa en tu dispositivo para saber si llegaste a uno de tus lugares. No guardamos un historial de
-            dónde has estado.
+            La posición se usa en tu dispositivo para saber si llegaste a uno de tus lugares. Las visitas sin confirmar se
+            quedan solo aquí y se borran a los 3 días; a tu cuenta va únicamente lo que confirmas.
           </p>
           <Link to="/ajustes/recordatorios" className="w-fit text-aux text-text underline underline-offset-4">
             Recordatorios por lugar

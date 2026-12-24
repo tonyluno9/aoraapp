@@ -7,6 +7,7 @@ import { WelcomeScreen } from '@/screens/WelcomeScreen'
 import { SignInScreen } from '@/screens/SignInScreen'
 import { ScheduleSetupScreen } from '@/screens/ScheduleSetupScreen'
 import { HomeScreen } from '@/screens/HomeScreen'
+import { ChatScreen } from '@/screens/ChatScreen'
 import { DayScreen } from '@/screens/DayScreen'
 import { ReviewScreen } from '@/screens/ReviewScreen'
 import { WeekScreen } from '@/screens/WeekScreen'
@@ -69,9 +70,11 @@ export default function App() {
             <Route path="/entrar" element={<SignInScreen />} />
 
             <Route element={<AppShell />}>
-              <Route path="/hoy" element={<HomeScreen />} />
+              <Route path="/hoy" element={<ChatScreen />} />
+              <Route path="/resumen" element={<HomeScreen />} />
+              <Route path="/chat" element={<Navigate to="/hoy" replace />} />
               <Route path="/inicio" element={<Navigate to="/hoy" replace />} />
-              <Route path="/capturar" element={<HomeScreen />} />
+              <Route path="/capturar" element={<ChatScreen />} />
               <Route path="/semana" element={<WeekScreen />} />
               <Route path="/calendario" element={<CalendarAlias />} />
               <Route path="/dia/:fecha" element={<DayScreen />} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from './types'
-import { expandRecurring, instanceId, occursOn, ruleFromLegacy } from './recurrence'
+import { detachFromSeries, seriesIds, expandRecurring, instanceId, occursOn, ruleFromLegacy } from './recurrence'
 import { deriveStatus } from './status'
 import { atMinutes } from './dates'
 
@@ -25,6 +25,39 @@ function task(patch: Partial<Task> = {}): Task {
 
 const days = (tasks: Task[]) =>
   tasks.map((item) => new Date(item.scheduledAt as string)).map((date) => `${date.getDate()} ${date.getHours()}`)
+
+describe('detachFromSeries', () => {
+  const full = () => expandRecurring([task({ recurrenceRule: { freq: 'diaria' } })], MONDAY, 3)
+  const id = (list: Task[], index: number) => list[index].id
+
+  it('borrar una repetición no la vuelve a crear y deja las demás', () => {
+    const list = full()
+    const gone = id(list, 2)
+    const after = detachFromSeries(list, gone).filter((item) => item.id !== gone)
+    expect(expandRecurring(after, MONDAY, 3)).toHaveLength(3)
+  })
+
+  it('borrar el primer día pasa la regla al siguiente', () => {
+    const list = full()
+    const after = detachFromSeries(list, id(list, 0)).filter((item) => item.id !== id(list, 0))
+    expect(after[0].recurrenceRule).toEqual({ freq: 'diaria' })
+    expect(after.slice(1).every((item) => item.seriesId === after[0].id)).toBe(true)
+    expect(expandRecurring(after, MONDAY, 5)).toHaveLength(5)
+  })
+
+  it('sin repeticiones creadas todavía, la crea para heredarle la regla', () => {
+    const only = [task({ recurrenceRule: { freq: 'semanal' } })]
+    const after = detachFromSeries(only, only[0].id)
+    expect(after).toHaveLength(2)
+    expect(after[0].recurrenceRule).toBeUndefined()
+    expect(after[1].recurrenceRule).toMatchObject({ freq: 'semanal' })
+  })
+
+  it('seriesIds junta la serie completa', () => {
+    const list = full()
+    expect(seriesIds(list, id(list, 2))).toHaveLength(4)
+  })
+})
 
 describe('expandRecurring', () => {
   it('una semanal antigua se repite el mismo día de la semana a la misma hora', () => {

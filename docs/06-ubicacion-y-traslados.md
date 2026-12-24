@@ -240,9 +240,19 @@ stateDiagram-v2
 - Lugar no guardado ("la panadería"): búsqueda con `places` alrededor de casa o de la posición actual; la persona elige.
 - Un recordatorio ligado a una tarea se desactiva cuando la tarea se completa.
 
+## 7b. Visitas que no estaban planeadas
+
+`src/lib/location/visits.ts` y `src/store/useVisitStore.ts`. Se enciende aparte, en Ajustes → Ubicación, y viene apagado.
+
+- **Qué cuenta:** 10 minutos o más en el mismo punto (150 m), sin tarea ni bloque fijo que lo explique 45 minutos antes o después. Tu casa y los lugares silenciados no cuentan.
+- **App cerrada:** la web no escucha la ubicación. Si la abres en un lugar y la vuelves a abrir ahí antes de 2 horas, se asume que seguías. Para notarlo todo con el teléfono guardado hace falta la app nativa.
+- **Cómo se ve:** bloque gris punteado en el calendario, una lista «¿Registro estas visitas?» y un mensaje en el chat. Un toque la confirma como tarea hecha; si el lugar no tiene nombre, lo pide y puede guardarlo.
+- **Lugares desconocidos:** solo si tu casa tiene dirección; si no, estar en casa parecería una visita.
+- **Privacidad:** en el dispositivo se guardan la estancia actual y las visitas sin confirmar (un punto y dos horas cada una, no el recorrido). Se borran a los 3 días, al apagar la opción y al cerrar sesión. A la cuenta va solo lo confirmado.
+
 ## 9. Batería y privacidad
 
-- **Nada de recorrido:** las posiciones viven en memoria (últimas 5 para `en_ruta`), nunca en localStorage, nunca se envían al servidor. Se guardan solo eventos (`completed_at`, `location_reminders.last_fired_at`).
+- **Nada de recorrido:** las posiciones viven en memoria (últimas 5 para `en_ruta`) y nunca se envían al servidor. La única excepción en localStorage son las visitas de §7b, si las encendiste. Se guardan solo eventos (`completed_at`, `location_reminders.last_fired_at`).
 - **El servidor no recibe coordenadas** salvo al guardar un lugar a propósito.
 - **Batería:** sin candidatos no hay `watchPosition`; precisión baja por defecto; alta solo cerca y por 10 min; procesar cada 30 s; en nativo, geocercas del sistema (no GPS continuo).
 - **Transparencia:** Perfil → Privacidad muestra "Ubicación: activa solo con la app abierta / en segundo plano", qué lugares hay y un botón para apagarla.

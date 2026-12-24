@@ -93,6 +93,8 @@ export interface RecurrenceRule {
   dayOfMonth?: number
   /** ISO; última fecha en la que puede haber repetición. */
   until?: string
+  /** Días (YYYY-MM-DD) que se quitaron o se movieron: esa repetición no se vuelve a crear. */
+  skip?: string[]
 }
 
 export type PlaceKind = 'casa' | 'escuela' | 'trabajo' | 'gimnasio' | 'tienda' | 'otro'

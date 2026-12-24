@@ -116,6 +116,9 @@ deno_version = 2
 [functions.ai]
 verify_jwt = true
 
+[functions.chat]
+verify_jwt = true
+
 [functions.travel]
 verify_jwt = true
 

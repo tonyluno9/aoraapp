@@ -46,7 +46,12 @@ export function deterministicUuid(text: string): string {
 
 /** Id de fila para un id local del usuario. */
 export function rowId(userId: string, localId: string): string {
-  return isUuid(localId) ? localId.toLowerCase() : deterministicUuid(`${userId}|${localId}`)
+  if (isUuid(localId)) return localId.toLowerCase()
+  // Una repetición ("serie@2026-12-01") da el mismo id en todos los dispositivos, venga la serie
+  // con su id corto (donde se creó) o con su UUID (donde se bajó).
+  const instance = /^(.+)@(\d{4}-\d{2}-\d{2})$/.exec(localId)
+  if (instance) return deterministicUuid(`${userId}|${rowId(userId, instance[1])}@${instance[2]}`)
+  return deterministicUuid(`${userId}|${localId}`)
 }
 
 /** Igual que `rowId`, pero respeta `undefined` y `null` (referencias opcionales). */

@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useUIStore } from '@/store/useUIStore'
+import { useVoiceStore } from '@/store/useVoiceStore'
 
-/** Atajos globales: ⌘K paleta, N nueva tarea, T Inicio, W semana, Espacio dicta en Inicio. */
+/** Atajos globales: ⌘K paleta, N nueva tarea, T chat, W semana, Espacio le habla a Aura en el chat. */
 export function useShortcuts(): void {
   const navigate = useNavigate()
   const togglePalette = useUIStore((state) => state.togglePalette)
   const openCapture = useUIStore((state) => state.openCapture)
-  const startCapture = useUIStore((state) => state.startCapture)
+  const wake = useVoiceStore((state) => state.wake)
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
@@ -29,11 +30,11 @@ export function useShortcuts(): void {
       if (document.querySelector('[role="dialog"]')) return
 
       const key = event.key.toLowerCase()
-      // Espacio en Inicio empieza a dictar (sin robarle el Espacio a un botón o enlace enfocado).
+      // Espacio en el chat empieza a escuchar (sin robarle el Espacio a un botón o enlace enfocado).
       const onControl = !!target && target.closest('button, a, [role="button"], [role="switch"], summary') !== null
       if (key === ' ' && !onControl && /\/(hoy|capturar)\/?$/.test(window.location.pathname)) {
         event.preventDefault()
-        startCapture({ mode: 'voz' })
+        wake()
         return
       }
       if (key === 'n') {
@@ -48,5 +49,5 @@ export function useShortcuts(): void {
 
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
-  }, [navigate, openCapture, startCapture, togglePalette])
+  }, [navigate, openCapture, togglePalette, wake])
 }

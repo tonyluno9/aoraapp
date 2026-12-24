@@ -83,7 +83,7 @@ AORA guarda cosas personales: tu horario, tus lugares, cuánto duermes y las lla
 
 - Opt-in explícito con pantalla previa que explica para qué; se puede apagar en Perfil → Privacidad.
 - Solo en primer plano en la web; en nativo, geocercas del sistema con permiso "Siempre" solo si la persona activa "avisos con la app cerrada".
-- **Se guardan lugares, nunca el recorrido.** Las posiciones no salen del dispositivo ni se escriben en disco ([06](06-ubicacion-y-traslados.md) §9).
+- **Se guardan lugares, nunca el recorrido.** Las posiciones no salen del dispositivo ni se escriben en disco, salvo el punto de las visitas sin confirmar, si la persona las encendió ([06](06-ubicacion-y-traslados.md) §9).
 - Las tareas compartidas **no** comparten lugares con coordenadas ni datos de llegada: el otro ve título, hora y el nombre del lugar.
 - El feed ICS no incluye direcciones ni notas.
 

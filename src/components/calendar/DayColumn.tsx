@@ -5,7 +5,9 @@ import { formatDuration, formatLongDate, minutesOfDay, minutesToClock } from '@/
 import { MODE_LABEL } from '@/lib/travel'
 import { ModeIcon, sourceLabel } from '@/components/travel/ModeIcon'
 import { cn } from '@/lib/cn'
+import type { Visit } from '@/lib/location/visits'
 import { TaskBlock } from './TaskBlock'
+import { VisitBlock } from './VisitBlock'
 
 export interface LaidOutTask {
   task: Task
@@ -65,6 +67,8 @@ interface DayColumnProps {
   date: Date
   index: number
   tasks: Task[]
+  /** Visitas sin confirmar de ese día: van en gris. */
+  visits?: Array<{ visit: Visit; startMin: number; endMin: number }>
   availability: Availability
   plan: DayPlan
   places: Place[]
@@ -82,6 +86,13 @@ interface DayColumnProps {
   onBlockKeyMove: (task: Task, dayDelta: number, minuteDelta: number) => void
 }
 
+interface VisitItem {
+  key: string
+  visit: Visit
+  startMin: number
+  endMin: number
+}
+
 interface RenderItem {
   key: string
   task: Task
@@ -94,6 +105,7 @@ export function DayColumn({
   date,
   index,
   tasks,
+  visits = [],
   availability,
   plan,
   places,
@@ -131,7 +143,10 @@ export function DayColumn({
         endMin: segment.endMin,
       })),
   )
-  const laidOut = layoutItems(items)
+  const seen: VisitItem[] = visits
+    .filter((item) => item.endMin > rangeStartMin && item.startMin < rangeEndMin)
+    .map((item) => ({ key: item.visit.id, visit: item.visit, startMin: item.startMin, endMin: item.endMin }))
+  const laidOut = layoutItems<RenderItem | VisitItem>([...items, ...seen])
 
   const hours: number[] = []
   for (let minute = rangeStartMin + 60; minute < rangeEndMin; minute += 60) hours.push(minute)
@@ -272,6 +287,19 @@ export function DayColumn({
 
       {laidOut.map(({ item, col, cols }) => {
         const inset = hasLanes ? laneWidth + 2 : 0
+        if ('visit' in item) {
+          return (
+            <VisitBlock
+              key={item.key}
+              visit={item.visit}
+              placeName={item.visit.placeId ? placeName(item.visit.placeId) : null}
+              top={y(item.startMin)}
+              height={span(item.startMin, item.endMin)}
+              widthPct={100 / cols}
+              leftPct={(100 / cols) * col}
+            />
+          )
+        }
         return (
           <TaskBlock
             key={item.key}

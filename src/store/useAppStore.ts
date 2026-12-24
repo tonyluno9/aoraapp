@@ -23,7 +23,7 @@ import { SEED_INTEGRATIONS, SEED_PLACES, SEED_TRANSPORT, buildSeed } from '@/lib
 import { DEFAULT_PROFILE, applyExtraUpdates, applyProfileUpdatesToState } from '@/lib/profile'
 import { getTravelLookup } from '@/lib/travel/cache'
 import { deriveStatus } from '@/lib/status'
-import { expandRecurring } from '@/lib/recurrence'
+import { detachFromSeries, expandRecurring, repeats, seriesIds } from '@/lib/recurrence'
 import { observeCompletion } from '@/lib/learning'
 import {
   planAllPending,
@@ -152,6 +152,8 @@ export interface AppState {
   /** Devuelve la tarea eliminada para poder deshacer exactamente esa. */
   removeTask: (id: string) => Task | null
   restoreTask: (task: Task) => void
+  /** Quita la tarea con todas sus repeticiones (deshacer algo recién creado, "toda la serie"). */
+  removeSeries: (id: string) => Task[]
 
   scheduleAllPending: () => ScheduleResult
   /** Devuelve false si no se pudo aplicar (por ejemplo, ya no cabe en el día destino). */
@@ -351,10 +353,26 @@ export const useAppStore = create<AppState>()(
             patch.title !== undefined && patch.title.trim().length === 0
               ? { ...patch, title: undefined }
               : patch
+          const target = state.tasks.find((task) => task.id === id)
+          const newRule = 'recurrenceRule' in safe
+          let tasks = state.tasks
+          if (target && newRule && repeats(target)) {
+            // Cambió cada cuándo se repite: las repeticiones que faltan se vuelven a crear.
+            const now = Date.now()
+            const others = new Set(seriesIds(tasks, id).filter((item) => item !== id))
+            tasks = tasks.filter(
+              (task) => !others.has(task.id) || task.status === 'completada' || !task.scheduledAt || toDate(task.scheduledAt).getTime() < now,
+            )
+          } else if (target && 'scheduledAt' in safe && safe.scheduledAt !== target.scheduledAt) {
+            // Mover un día de algo que se repite mueve solo ese día.
+            tasks = moveable(tasks, id)
+          }
           return {
-            tasks: state.tasks.map((task) => {
+            tasks: tasks.map((task) => {
               if (task.id !== id) return task
               const next = { ...task, ...safe, title: safe.title?.trim() || task.title }
+              // Con regla propia deja de ser la repetición de otra.
+              if (newRule && next.seriesId && next.seriesId !== next.id) next.seriesId = undefined
               // Si cambió la hora y no se dijo el estado, el estado sigue a la hora.
               if ('scheduledAt' in safe && safe.status === undefined && task.status !== 'completada') {
                 next.status = next.scheduledAt ? 'programada' : 'pendiente'
@@ -383,8 +401,9 @@ export const useAppStore = create<AppState>()(
 
       moveTask: (id, scheduledAtISO) =>
         set((state) => ({
-          // Una tarea bloqueada (evento de calendario) no se mueve.
-          tasks: state.tasks.map((task) =>
+          // Una tarea bloqueada (evento de calendario) no se mueve. De una que se repite se mueve
+          // solo ese día.
+          tasks: moveable(state.tasks, id).map((task) =>
             task.id === id && !task.locked
               ? {
                   ...task,
@@ -397,7 +416,7 @@ export const useAppStore = create<AppState>()(
 
       postponeTask: (id, minutes) =>
         set((state) => ({
-          tasks: state.tasks.map((task) => {
+          tasks: moveable(state.tasks, id).map((task) => {
             // Una completada o una bloqueada no se pospone.
             if (task.id !== id || task.locked || task.status === 'completada') return task
             const base = task.scheduledAt ? toDate(task.scheduledAt) : new Date()
@@ -406,9 +425,18 @@ export const useAppStore = create<AppState>()(
           }),
         })),
 
+      // De algo que se repite se quita solo ese día: los demás siguen y ese no vuelve a salir.
       removeTask: (id) => {
-        const removed = get().tasks.find((task) => task.id === id) ?? null
-        set((state) => ({ tasks: state.tasks.filter((task) => task.id !== id) }))
+        const tasks = detachFromSeries(get().tasks, id)
+        const removed = tasks.find((task) => task.id === id) ?? null
+        set({ tasks: tasks.filter((task) => task.id !== id) })
+        return removed
+      },
+
+      removeSeries: (id) => {
+        const ids = new Set(seriesIds(get().tasks, id))
+        const removed = get().tasks.filter((task) => ids.has(task.id))
+        if (removed.length) set((state) => ({ tasks: state.tasks.filter((task) => !ids.has(task.id)) }))
         return removed
       },
 
@@ -536,8 +564,16 @@ export const useAppStore = create<AppState>()(
 
       removeTasks: (ids) => {
         const wanted = new Set(ids)
-        const removed = get().tasks.filter((task) => wanted.has(task.id))
-        if (removed.length) set((state) => ({ tasks: state.tasks.filter((task) => !wanted.has(task.id)) }))
+        const current = get().tasks
+        if (!current.some((task) => wanted.has(task.id))) return []
+        // Si se van todas las de una serie, se va la serie; si no, solo esos días.
+        const tasks = ids.reduce((list, id) => {
+          const task = list.find((item) => item.id === id)
+          if (!task || !repeats(task)) return list
+          return seriesIds(list, id).every((item) => wanted.has(item)) ? list : detachFromSeries(list, id)
+        }, current)
+        const removed = tasks.filter((task) => wanted.has(task.id))
+        set({ tasks: tasks.filter((task) => !wanted.has(task.id)) })
         return removed
       },
 
@@ -687,6 +723,12 @@ export const useAppStore = create<AppState>()(
     },
   ),
 )
+
+/** La lista con esa tarea ya fuera de su serie, lista para moverla sola (las fijas no se tocan). */
+function moveable(tasks: Task[], id: string): Task[] {
+  const task = tasks.find((item) => item.id === id)
+  return task && !task.locked && task.status !== 'completada' && repeats(task) ? detachFromSeries(tasks, id) : tasks
+}
 
 /** Contexto del planeador con todo lo que sabe el estado. */
 export function planContextFrom(
